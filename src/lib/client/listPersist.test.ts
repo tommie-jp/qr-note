@@ -37,6 +37,7 @@ const EXTRAS = {
   trashCount: 0,
   trashedMatches: 0,
   registerHref: null,
+  hiddenCount: 0,
 }
 
 function value(count: number, page: number): ListValue {

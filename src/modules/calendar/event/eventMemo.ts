@@ -10,6 +10,7 @@
 // 行を組み直さないことが、本文を正本と言い続ける条件
 import { parsePropToken } from '@/lib/markdown/props'
 import { parseSearchExpr } from '@/lib/search/parse'
+import { calendarScopedQuery, EVENT_TAG } from './eventScope'
 import { addDays } from './eventTime'
 import type { EventPriority } from './parseEvent'
 import type { SearchExpr } from '@/lib/search/types'
@@ -34,7 +35,6 @@ function managedKeys(input: EventInput): readonly string[] {
 }
 const HEADING = /^#(?:\s+(.*))?$/
 const FENCE = /^\s*(`{3,}|~{3,})/
-const DEFAULT_TAG = '予定'
 const DONE_KEY = 'done'
 
 function cleanTitle(title: string): string {
@@ -246,11 +246,12 @@ export function requiredTags(query: string): string[] {
   return expr === null ? [] : [...new Set(walk(expr))]
 }
 
-// 新しい予定の本文。タグはいま見ているカレンダーの検索式が求めるもの全部
-// (足した予定が、見ているカレンダーに必ず出る)。無ければ #予定
+// 新しい予定の本文。タグはいま見ているカレンダーが引く式 (検索窓の式に #予定 を
+// AND したもの。docs/132) が求めるもの全部 — 足した予定が、見ているカレンダーに
+// 必ず出る。式が #予定 を否定している (`!#予定`) などで 1 つも無ければ #予定
 export function newEventMemo(input: EventInput, query: string): string {
-  const tags = requiredTags(query)
-  const tagLine = (tags.length > 0 ? tags : [DEFAULT_TAG]).map((t) => `#${t}`).join(' ')
+  const tags = requiredTags(calendarScopedQuery(query))
+  const tagLine = (tags.length > 0 ? tags : [EVENT_TAG]).map((t) => `#${t}`).join(' ')
   return `# ${cleanTitle(input.title)}\n\n${tagLine}\n${eventTokens(input).join(' ')}\n`
 }
 

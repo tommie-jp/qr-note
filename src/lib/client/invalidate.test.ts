@@ -41,7 +41,7 @@ function seed(): void {
     page: 1,
     pageCount: 1,
     circuitThumbs: {},
-    extras: { props: { rows: [], omitted: 0 }, progress: { done: 0, total: 0 }, trashCount: 0, trashedMatches: 0, registerHref: null },
+    extras: { props: { rows: [], omitted: 0 }, progress: { done: 0, total: 0 }, trashCount: 0, trashedMatches: 0, registerHref: null, hiddenCount: 0 },
     etag: null,
     etagThrough: 1,
   })

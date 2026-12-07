@@ -92,6 +92,50 @@ function hasUnclosedQuote(query: string): boolean {
   return [...query].filter((char) => char === QUOTE).length % 2 === 1
 }
 
+// --- 暗黙の絞り (docs/132) ---
+//
+// 一覧は予定を出さず、カレンダーは予定だけを出す。**どちらも式 `q` だけから
+// 決まる書き換え**にしてある (narrowToChecks と同じ考え方。印を URL に足すと、
+// 印を知らない前後ナビや控えが別の集合を見る)。検索窓の `q` は書き換えない —
+// 書き換えるのは検索を撃つ直前。
+//
+// **式がそのタグに触れていれば何もしない** (否定の中・OR の枝も数える)。
+// `#予定` と書けば一覧にも予定が出るし、`!#予定` と書けばカレンダーにも
+// 予定でない日付つきノートが出る。Gmail が `in:trash` と書いたときだけゴミ箱を
+// 探すのと同じ逃げ道。2 度通しても変わらないのもこの判定のおかげ。
+//
+// 足す語は**先頭**に置く。語数の上限 (capTerms) は先頭から数えるので、後ろに
+// 置くと上限いっぱいの式で絞りだけが丸められ、予定が一覧に漏れる。先頭なら
+// 丸められるのは利用者の 10 語目 (もともと 11 語目からは丸めていた)。
+function queryMentionsTag(query: string, tag: string): boolean {
+  const expr = parseSearchExpr(query)
+  return expr !== null && someTerm(expr, (term) => term.kind === 'tag' && term.value === tag, true)
+}
+
+function scopeByTag(query: string, tag: string, scopeTerm: string): string {
+  if (queryMentionsTag(query, tag)) {
+    return query
+  }
+  const trimmed = query.trim()
+  // 括弧だけのような「絞り込みにならない式」も空と同じ (包むと `!#予定 (())`)
+  if (parseSearchExpr(trimmed) === null) {
+    return scopeTerm
+  }
+  // 閉じ忘れの引用は閉じてから包む (理由は narrowToChecks)
+  const closed = hasUnclosedQuote(trimmed) ? `${trimmed}${QUOTE}` : trimmed
+  return `${scopeTerm} (${closed})`
+}
+
+// そのタグのノートを除いた式 (一覧)。tag は正規化済みの名前 (NFKC・小文字)
+export function excludeTagUnlessMentioned(query: string, tag: string): string {
+  return scopeByTag(query, tag, `!#${tag}`)
+}
+
+// そのタグのノートだけに絞った式 (カレンダー、一覧の「除外した分だけを見る」)
+export function requireTagUnlessMentioned(query: string, tag: string): string {
+  return scopeByTag(query, tag, `#${tag}`)
+}
+
 // 最上位の AND に並んでいる項。AND でなければ式そのものが唯一の項。
 function conjuncts(expr: SearchExpr): SearchExpr[] {
   return expr.op === 'and' ? expr.children : [expr]

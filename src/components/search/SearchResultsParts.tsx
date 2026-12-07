@@ -70,6 +70,7 @@ export function ResultsSummaryRow({
         sortAction={setSortAction}
         slideshow={slideshow}
         trashCount={extras.trashCount}
+        hiddenCount={extras.hiddenCount}
       />
     </div>
   );

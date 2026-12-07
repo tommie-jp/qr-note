@@ -1,3 +1,4 @@
+import { listScopedQuery } from '@/modules/listScope'
 import { cookies } from 'next/headers'
 import { findListNeighbors } from '@/lib/items/read'
 import { SORT_COOKIE, resolveSort } from '@/lib/prefs/sortMode'
@@ -45,5 +46,7 @@ export async function findItemNeighbors(
   itemId: string,
   { query, sort }: ListParams,
 ): Promise<ItemListContext['neighbors']> {
-  return query ? findListNeighbors(query, sort, itemId) : { prev: null, next: null }
+  // 一覧と同じ集合を歩く (予定を除く。docs/132)。カレンダーから開いたノートは
+  // 端末が #予定 を足した式を送ってくるので、ここでは書き換わらない (NoteNav)
+  return query ? findListNeighbors(listScopedQuery(query), sort, itemId) : { prev: null, next: null }
 }

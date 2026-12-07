@@ -76,7 +76,8 @@ function isExtras(value: unknown): value is SearchExtras {
     typeof props === 'object' && props !== null && Array.isArray(props.rows) && typeof props.omitted === 'number' &&
     typeof progress === 'object' && progress !== null && typeof progress.done === 'number' &&
     typeof progress.total === 'number' && typeof v.trashCount === 'number' &&
-    typeof v.trashedMatches === 'number' && (v.registerHref === null || typeof v.registerHref === 'string')
+    typeof v.trashedMatches === 'number' && (v.registerHref === null || typeof v.registerHref === 'string') &&
+    typeof v.hiddenCount === 'number'
   )
 }
 

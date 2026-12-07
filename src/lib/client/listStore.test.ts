@@ -36,6 +36,7 @@ const EXTRAS = {
   trashCount: 0,
   trashedMatches: 0,
   registerHref: null,
+  hiddenCount: 0,
 }
 
 function page(items: ItemDto[], pageNo: number, extras: unknown) {

@@ -51,6 +51,14 @@ describe('GET /api/calendar', () => {
     expect(loadMonthEvents).toHaveBeenCalledWith('#予定', '2026-11')
   })
 
+  test('検索式に #予定 を AND して引く。空の式は #予定 だけ (docs/132)', async () => {
+    await GET(request('?q=%23仕事&month=2026-11'))
+    await GET(request('?month=2026-11'))
+
+    expect(loadMonthEvents).toHaveBeenNthCalledWith(1, '#予定 (#仕事)', '2026-11')
+    expect(loadMonthEvents).toHaveBeenNthCalledWith(2, '#予定', '2026-11')
+  })
+
   test('未ログインは 401 で、DB まで届かない', async () => {
     mocks.sessionToken = null
 

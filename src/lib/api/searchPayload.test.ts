@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   searchItemsPage: vi.fn(),
   searchItemProps: vi.fn(),
   countTaskProgress: vi.fn(),
+  countSearchItems: vi.fn(),
   countTrashedItems: vi.fn(),
   countTrashedMatches: vi.fn(),
   loadCircuitThumbs: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock('@/lib/items/search', () => ({
   searchItemsPage: mocks.searchItemsPage,
   searchItemProps: mocks.searchItemProps,
   countTaskProgress: mocks.countTaskProgress,
+  countSearchItems: mocks.countSearchItems,
 }))
 vi.mock('@/lib/items/trash', () => ({
   countTrashedItems: mocks.countTrashedItems,
@@ -54,6 +56,7 @@ beforeEach(() => {
   mocks.searchItemProps.mockResolvedValue({ rows: [{ itemId: ITEM.itemId }], omitted: 0 })
   mocks.countTaskProgress.mockResolvedValue({ done: 1, total: 2 })
   mocks.countTrashedItems.mockResolvedValue(4)
+  mocks.countSearchItems.mockResolvedValue(3)
   mocks.countTrashedMatches.mockResolvedValue(2)
   mocks.loadCircuitThumbs.mockResolvedValue({ [ITEM.itemId]: ['<svg/>'] })
 })
@@ -90,7 +93,7 @@ describe('loadSearchPayload', () => {
     const { meta } = await loadSearchPayload({ query: '', page: 1, through: 3, sort: 'title', view: 'compact' })
 
     // Assert
-    expect(mocks.searchItems).toHaveBeenCalledWith('', 3, 'title')
+    expect(mocks.searchItems).toHaveBeenCalledWith('!#予定', 3, 'title')
     expect(mocks.searchItemsPage).not.toHaveBeenCalled()
     expect(meta.page).toBe(3)
   })
@@ -103,6 +106,48 @@ describe('loadSearchPayload', () => {
     // Assert
     expect(tag.payload.extras?.props.rows).toHaveLength(1)
     expect(todo.payload.extras?.progress).toEqual({ done: 1, total: 2 })
+  })
+
+  // 一覧の暗黙の絞り (docs/132)
+  test('予定を除いた式で引き、外した予定の件数を付属情報に載せる', async () => {
+    // Act
+    const { payload } = await loadSearchPayload({ query: '抵抗', page: 1, sort: 'updated', view: 'compact' })
+
+    // Assert
+    expect(mocks.searchItemsPage).toHaveBeenCalledWith('!#予定 (抵抗)', 1, 'updated', 1)
+    expect(mocks.countSearchItems).toHaveBeenCalledWith('#予定 (抵抗)')
+    expect(payload.extras?.hiddenCount).toBe(3)
+  })
+
+  test('式が #予定 に触れていれば書き換えず、外した件数も数えない', async () => {
+    // Act
+    const { payload } = await loadSearchPayload({ query: '#予定 歯医者', page: 1, sort: 'updated', view: 'compact' })
+
+    // Assert
+    expect(mocks.searchItemsPage).toHaveBeenCalledWith('#予定 歯医者', 1, 'updated', 1)
+    expect(mocks.countSearchItems).not.toHaveBeenCalled()
+    expect(payload.extras?.hiddenCount).toBe(0)
+  })
+
+  test('特性表・進捗・ゴミ箱の一致も予定を除いた式で引く (件数と行が食い違わない)', async () => {
+    // Arrange
+    mocks.searchItemsPage.mockResolvedValue({ items: [], total: 0, page: 1, pageCount: 1 })
+
+    // Act
+    await loadSearchPayload({ query: '#英単語 is:todo', page: 1, sort: 'updated', view: 'compact' })
+
+    // Assert
+    expect(mocks.searchItemProps).toHaveBeenCalledWith('!#予定 (#英単語 is:todo)', 'updated')
+    expect(mocks.countTaskProgress).toHaveBeenCalledWith('!#予定 (#英単語 is:todo)')
+    expect(mocks.countTrashedMatches).toHaveBeenCalledWith('!#予定 (#英単語 is:todo)')
+  })
+
+  test('続きのページでは外した件数を数えない', async () => {
+    // Act
+    await loadSearchPayload({ query: '抵抗', page: 2, sort: 'updated', view: 'compact' })
+
+    // Assert
+    expect(mocks.countSearchItems).not.toHaveBeenCalled()
   })
 
   test('0 件ならタグにできる語の新規登録の導線と、ゴミ箱の一致を返す', async () => {

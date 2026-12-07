@@ -7,6 +7,7 @@ import type { Item } from "@/generated/prisma/client";
 import { parseStoredProps } from "@/lib/markdown/props";
 import { newItemId } from "@/lib/items/itemId";
 import { dayToAdd } from "./event/addDay";
+import { calendarScopedQuery } from "./event/eventScope";
 import { isMonth, jstToday } from "./event/monthLayout";
 import { parseEvent } from "./event/parseEvent";
 import { CAL_PARAM, calendarEntryHref, eventNoteHref } from "./client/calendarUrl";
@@ -18,6 +19,9 @@ export const CalendarView = dynamic(() => import("./client/CalendarView"), { loa
 export const EventForm = dynamic(() => import("./client/EventForm"), { loading });
 
 export const CALENDAR_PARAM = CAL_PARAM;
+
+// カレンダーが引く式 (検索窓の式に #予定 を AND。docs/132)
+export const calendarScopeQuery = calendarScopedQuery;
 
 export function calendarEnterHref(query: string): string {
   return calendarEntryHref(query, jstToday().slice(0, 7));

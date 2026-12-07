@@ -42,7 +42,7 @@ test.describe('タッチでのドラッグ', () => {
       [B, '10:00'],
     ] as const) {
       const created = await page.request.put(`/api/items/${note.id}`, {
-        data: { memo: `# ${note.heading}\n\n#${TAG}\ndate=${DAY} start=${start}\n`, base: 'new', checkpoint: false },
+        data: { memo: `# ${note.heading}\n\n#予定 #${TAG}\ndate=${DAY} start=${start}\n`, base: 'new', checkpoint: false },
       })
       expect(created.ok()).toBe(true)
     }

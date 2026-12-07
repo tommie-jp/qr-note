@@ -18,6 +18,8 @@ import { SORT_COOKIE } from "@/lib/prefs/sortMode";
 import { parseViewMode, VIEW_MODE_COOKIE } from "@/lib/prefs/viewMode";
 import type { Sort } from "@/lib/validation";
 import type { ViewMode } from "@/lib/prefs/viewMode";
+import { buildSearchUrl } from "@/lib/search/url";
+import { LIST_HIDDEN, listHiddenQuery } from "@/modules/listScope";
 import { RESULT_VIEWS } from "@/modules/registry";
 
 // cookie を書くサーバーアクション。db.ts を巻き込まないよう prop で受ける
@@ -35,6 +37,8 @@ interface ResultsToolbarProps {
   slideshow?: boolean;
   // ゴミ箱の件数。0 ならゴミ箱へのリンクを出さない
   trashCount?: number;
+  // 一覧から外している予定のうち、検索式に当たる件数 (docs/132)。0 なら出さない
+  hiddenCount?: number;
 }
 
 // 検索結果の見出し行 (件数の右) に並べる操作 (docs/86 §4-11)。
@@ -58,7 +62,7 @@ export function ResultsToolbar({
   viewAction,
   sortAction,
   slideshow = false,
-  trashCount = 0,
+  ...counts
 }: ResultsToolbarProps) {
   const { selectMode, enter, exit } = useSelectMode();
   // provider の外 (オフライン一覧など) では出さない
@@ -103,7 +107,7 @@ export function ResultsToolbar({
         variant="inline"
       />
       {selectModeButton(selectMode, selectMode ? exit : enter)}
-      {trashCount > 0 && trashLink(trashCount)}
+      {tailLinks(query, sort, counts)}
       {/* 選択中は出さない (一覧のどこを押しても選択にする流儀。docs/116 §1) */}
       {slideshow && viewer !== null && !selectMode && slideshowButton(viewer.startSlideshow)}
     </ToolbarStrip>
@@ -154,6 +158,44 @@ function trashLink(trashCount: number) {
     >
       <TrashIcon small />({trashCount})
     </Link>
+  );
+}
+
+// 一覧から外している分 (予定) だけの一覧へ (docs/132)。
+//
+// 一覧は予定を黙って外すので、**外した数をここに出す** — 無いと「検索したのに
+// 出ない」に気づく手がかりが無い。ゴミ箱と同じく、0 件なら出さず末尾に置く
+// (出入りで他の釦が動かない)。押した先は `#予定 (式)` の一覧で、検索窓に
+// その式が入る (式が #予定 に触れていれば外さない、という約束がそのまま見える)
+function hiddenLink(query: string, sort: Sort, hiddenCount: number) {
+  const hiddenQuery = listHiddenQuery(query);
+  if (hiddenQuery === null) {
+    return null;
+  }
+  const label = `${LIST_HIDDEN.label} ${hiddenCount} 件は一覧から外しています。押すと${LIST_HIDDEN.label}だけを表示`;
+  return (
+    <Link
+      href={buildSearchUrl(hiddenQuery, 1, sort)}
+      aria-label={label}
+      title={label}
+      className="inline-flex items-center self-center px-1 text-xs whitespace-nowrap text-blue-600"
+    >
+      {LIST_HIDDEN.label}({hiddenCount})
+    </Link>
+  );
+}
+
+// 件数が 0 なら出ない 2 つ (ゴミ箱・外している予定)
+function tailLinks(
+  query: string,
+  sort: Sort,
+  { trashCount = 0, hiddenCount = 0 }: Pick<ResultsToolbarProps, "trashCount" | "hiddenCount">,
+) {
+  return (
+    <>
+      {trashCount > 0 && trashLink(trashCount)}
+      {hiddenCount > 0 && hiddenLink(query, sort, hiddenCount)}
+    </>
   );
 }
 

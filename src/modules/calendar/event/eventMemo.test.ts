@@ -21,6 +21,17 @@ describe('newEventMemo', () => {
     )
   })
 
+  test('検索式に #予定 が無くても #予定 を足す (カレンダーが引く式のタグ。docs/132)', () => {
+    expect(newEventMemo(timed, '#仕事')).toBe(
+      '# 歯医者\n\n#予定 #仕事\ndate=2026-11-05 start=10:00 end=11:00\n',
+    )
+  })
+
+  test('#予定 を否定した式では、式のタグだけ (無ければ #予定)', () => {
+    expect(newEventMemo(allDay, '!#予定 #記念日')).toBe('# 歯医者\n\n#記念日\ndate=2026-11-05\n')
+    expect(newEventMemo(allDay, '!#予定')).toBe('# 歯医者\n\n#予定\ndate=2026-11-05\n')
+  })
+
   test('タグの無い検索式なら #予定', () => {
     expect(newEventMemo(allDay, '')).toBe('# 歯医者\n\n#予定\ndate=2026-11-05\n')
   })

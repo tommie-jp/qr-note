@@ -1,5 +1,6 @@
 "use client";
 
+import { listScopedQuery } from "@/modules/listScope";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { BusyNotice } from "@/components/chrome/BusyNotice";
 import { BOX_CLASS } from "@/components/ui";
@@ -123,7 +124,7 @@ export function OfflineApp() {
   // 正規化 (NFKC) は打鍵のたびに全件へ掛かるので、索引は 1 度だけ作る
   const index = useMemo(() => buildOfflineIndex(snapshot?.items ?? []), [snapshot]);
   const results = useMemo(
-    () => sortOfflineItems(filterOfflineItems(index, route.query), sort),
+    () => sortOfflineItems(filterOfflineItems(index, listScopedQuery(route.query)), sort),
     [index, route.query, sort],
   );
   const circuits = useMemo(

@@ -170,7 +170,8 @@ describe('neighbors', () => {
   test('検索語があれば前後を引き、解決した検索語と並びを添える', async () => {
     const res = await call(neighbors.GET, { query: '?q=%20抵抗%20&sort=title' })
 
-    expect(findListNeighbors).toHaveBeenCalledWith('抵抗', 'title', ID)
+    // 一覧と同じ集合 (予定を除く。docs/132) を歩く。返す query は検索窓の式のまま
+    expect(findListNeighbors).toHaveBeenCalledWith('!#予定 (抵抗)', 'title', ID)
     expect((await res.json()).data).toEqual({ prev: PREV, next: null, query: '抵抗', sort: 'title' })
   })
 
@@ -179,7 +180,7 @@ describe('neighbors', () => {
 
     await call(neighbors.GET, { query: '?q=abc' })
 
-    expect(findListNeighbors).toHaveBeenCalledWith('abc', 'accessed', ID)
+    expect(findListNeighbors).toHaveBeenCalledWith('!#予定 (abc)', 'accessed', ID)
   })
 
   test('検索語が無ければ前後とも null で、検索しない', async () => {

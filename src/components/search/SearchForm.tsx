@@ -69,6 +69,7 @@ export function SearchForm({
           窓の flex-1 の基準が 2 段に割れる (SearchFormProps の leading 参照) */}
       {leading}
       <SearchInputBox
+        placeholder={activeView?.searchPlaceholder}
         query={query}
         dropdown={dropdown}
         inputRef={inputRef}

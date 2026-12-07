@@ -33,6 +33,11 @@ export async function countItemsWhere(where: Prisma.Sql): Promise<number> {
   return rows[0]?.count ?? 0
 }
 
+// 検索式に当たる件数だけを数える (一覧から外した予定の件数。docs/132)
+export function countSearchItems(query: string): Promise<number> {
+  return countItemsWhere(buildWhere(query))
+}
+
 // 総数とページ数を数え、page を 1〜pageCount の整数に収める
 async function countPages(
   where: Prisma.Sql,

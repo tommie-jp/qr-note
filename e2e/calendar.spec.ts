@@ -15,6 +15,8 @@ const NOTE2 = e2eNote(46, `眼科 ${Date.now() % 100000}`)
 // 題名に URL を持つ予定 (自動リンク・︙ のメニューの削除。docs/126 §1-37・§1-38)
 const LINK_URL = 'https://example.com/e2e-cal'
 const NOTE3 = e2eNote(47, `資料 ${LINK_URL}`)
+// 一覧から外れることを確かめる予定 (docs/132)
+const NOTE4 = e2eNote(48, `外す予定 ${Date.now() % 100000}`)
 // 他の予定と混ざらないよう、このテストだけのタグで絞ったカレンダーを開く
 const TAG = 'zze2ecal'
 const QUERY = `#${TAG}`
@@ -100,6 +102,7 @@ test.describe('予定カレンダー', () => {
     await removeE2eNote(page, NOTE)
     await removeE2eNote(page, NOTE2)
     await removeE2eNote(page, NOTE3)
+    await removeE2eNote(page, NOTE4)
     await closePage(page)
   })
 
@@ -107,6 +110,7 @@ test.describe('予定カレンダー', () => {
     const page = await newLoggedInPage(browser)
     await removeE2eNote(page, NOTE)
     await removeE2eNote(page, NOTE2)
+    await removeE2eNote(page, NOTE4)
     await removeE2eNote(page, NOTE3)
     // 設定のテストが途中で落ちても既定へ戻す
     await page.request.put('/api/calendar/settings', { data: DEFAULT_PREFS })
@@ -602,7 +606,7 @@ test.describe('予定カレンダー', () => {
   test('︙ をドラッグすると日の中の順を変えられ、本文に order= が入る (↑ ↓ でも)', async ({ page }) => {
     // 同じ日の 10:00 に 2 件目 (時刻順では NOTE (13:00) より上)
     const created = await page.request.put(`/api/items/${NOTE2.id}`, {
-      data: { memo: `# ${NOTE2.heading}\n\n#${TAG}\ndate=${DAY} start=10:00\n`, base: 'new', checkpoint: false },
+      data: { memo: `# ${NOTE2.heading}\n\n#予定 #${TAG}\ndate=${DAY} start=10:00\n`, base: 'new', checkpoint: false },
     })
     expect(created.ok()).toBe(true)
     await openCalendar(page)
@@ -756,7 +760,7 @@ test.describe('予定カレンダー', () => {
     // 外へは出さない (開いたことだけ確かめる)
     await page.context().route('https://example.com/**', (route) => route.fulfill({ body: 'ok' }))
     const created = await page.request.put(`/api/items/${NOTE3.id}`, {
-      data: { memo: `# ${NOTE3.heading}\n\n#${TAG}\ndate=${DAY}\n`, base: 'new', checkpoint: false },
+      data: { memo: `# ${NOTE3.heading}\n\n#予定 #${TAG}\ndate=${DAY}\n`, base: 'new', checkpoint: false },
     })
     expect(created.ok()).toBe(true)
     await openCalendar(page)
@@ -913,5 +917,45 @@ test.describe('予定カレンダー', () => {
     await searchResults(page).getByRole('button', { name: 'カレンダー' }).click()
     await expect(page).toHaveURL(/cal=\d{4}-\d{2}/)
     await expect(calendar(page)).toBeVisible()
+  })
+
+  // 一覧は予定を出さず、カレンダーは #予定 を自分で足す (docs/132)
+  test('カレンダーとの往復で検索窓に #予定 が残らず、一覧は予定を外して件数だけ出す', async ({ page }) => {
+    // Arrange: 予定 1 件 (このテストだけのタグ付き)
+    const created = await page.request.put(`/api/items/${NOTE4.id}`, {
+      data: { memo: `# ${NOTE4.heading}\n\n#予定 #${TAG}\ndate=${DAY}\n`, base: 'new', checkpoint: false },
+    })
+    expect(created.ok()).toBe(true)
+    const searchBox = page.getByRole('combobox')
+
+    // Act: 検索窓が空の一覧からカレンダーへ
+    await page.clock.setFixedTime(new Date(`${E2E_TODAY}T12:00:00+09:00`))
+    await page.goto('/')
+    await expectHydrated(searchResults(page).getByRole('button', { name: 'カレンダー' }))
+    await searchResults(page).getByRole('button', { name: 'カレンダー' }).click()
+
+    // Assert: q は付かず、検索窓は空のまま。それでも予定は出る
+    await expect(page).toHaveURL(/\/\?cal=\d{4}-\d{2}$/)
+    await expect(searchBox).toHaveValue('')
+    await expect(dayCell(page, DAY)).toContainText(NOTE4.heading)
+
+    // 一覧へ戻っても検索窓は空
+    await calendar(page).getByRole('button', { name: '一覧', exact: true }).click()
+    await expect(page).not.toHaveURL(/cal=/)
+    await expect(searchBox).toHaveValue('')
+
+    // タグで絞った一覧に予定は出ず、帯に外した件数が出る
+    await page.goto(`/?q=${encodeURIComponent(QUERY)}`)
+    const hidden = searchResults(page).getByRole('link', { name: /予定 \d+ 件は一覧から外しています/ })
+    await expect(hidden).toBeVisible()
+    await expect(searchResults(page).getByText(NOTE4.heading)).toHaveCount(0)
+
+    // 押すと予定だけの一覧 (式に #予定 が入るので、もう外さない)
+    await hidden.click()
+    await expect(searchBox).toHaveValue(`#予定 (${QUERY})`)
+    await expect(searchResults(page).getByText(NOTE4.heading).first()).toBeVisible()
+    await expect(hidden).toHaveCount(0)
+
+    await removeE2eNote(page, NOTE4)
   })
 })

@@ -2,12 +2,14 @@ import { describe, expect, test } from 'vitest'
 import { and, not, or, t, tag, task } from '@/test/searchExpr'
 import { parseSearchExpr } from './parse'
 import {
+  excludeTagUnlessMentioned,
   narrowToChecks,
   queryHasTagTerm,
   queryTracksTaskProgress,
+  requireTagUnlessMentioned,
   stripTaskTerms,
 } from './rewrite'
-import type { SearchExpr } from './types'
+import { MAX_SEARCH_TERMS, type SearchExpr } from './types'
 
 describe('queryHasTagTerm', () => {
   test('is true for a tag query', () => {
@@ -178,5 +180,85 @@ describe('narrowToChecks', () => {
     expect(parseSearchExpr(narrowToChecks('#a OR "b c'))).toEqual(
       and(or(tag('a'), t('b c')), or(task('todo'), task('done'))),
     )
+  })
+})
+
+// 一覧と表示 (カレンダー) の暗黙の絞り (docs/132)
+describe('excludeTagUnlessMentioned', () => {
+  test('空の式は除外の語だけになる', () => {
+    expect(excludeTagUnlessMentioned('', '予定')).toBe('!#予定')
+    expect(excludeTagUnlessMentioned('   ', '予定')).toBe('!#予定')
+  })
+
+  test('式を括弧で包んで除外を AND する (OR が最上位でも全体に掛かる)', () => {
+    const scoped = excludeTagUnlessMentioned('抵抗 OR コンデンサ', '予定')
+    expect(parseSearchExpr(scoped)).toEqual({
+      op: 'and',
+      children: [
+        { op: 'not', child: { op: 'term', term: { kind: 'tag', value: '予定' } } },
+        {
+          op: 'or',
+          children: [
+            { op: 'term', term: { kind: 'text', value: '抵抗' } },
+            { op: 'term', term: { kind: 'text', value: 'コンデンサ' } },
+          ],
+        },
+      ],
+    })
+  })
+
+  test('式がそのタグに触れていれば書き換えない (否定の中・OR の枝も)', () => {
+    for (const query of ['#予定', '#仕事 #予定', '!#予定', '#仕事 OR !(#予定 抵抗)']) {
+      expect(excludeTagUnlessMentioned(query, '予定')).toBe(query)
+    }
+  })
+
+  test('別のタグ・同じ字の本文検索は「触れている」に数えない', () => {
+    expect(excludeTagUnlessMentioned('#予定表', '予定')).toBe('!#予定 (#予定表)')
+    expect(excludeTagUnlessMentioned('予定', '予定')).toBe('!#予定 (予定)')
+  })
+
+  test('閉じ忘れの引用は閉じてから包む (足した語が引用に食われない)', () => {
+    const scoped = excludeTagUnlessMentioned('"abc def', '予定')
+    expect(parseSearchExpr(scoped)).toEqual({
+      op: 'and',
+      children: [
+        { op: 'not', child: { op: 'term', term: { kind: 'tag', value: '予定' } } },
+        { op: 'term', term: { kind: 'text', value: 'abc def' } },
+      ],
+    })
+  })
+
+  test('絞り込みにならない式 (括弧だけ) は空と同じに扱う', () => {
+    expect(excludeTagUnlessMentioned('()', '予定')).toBe('!#予定')
+  })
+
+  test('語数の上限ちょうどの式でも除外は残る (先頭に置くので丸められない)', () => {
+    const query = Array.from({ length: MAX_SEARCH_TERMS }, (_, i) => `w${i}`).join(' ')
+    const expr = parseSearchExpr(excludeTagUnlessMentioned(query, '予定'))
+    expect(expr?.op === 'and' && expr.children[0]).toEqual({
+      op: 'not',
+      child: { op: 'term', term: { kind: 'tag', value: '予定' } },
+    })
+  })
+
+  test('書き換えた式をもう一度通しても変わらない', () => {
+    const once = excludeTagUnlessMentioned('抵抗', '予定')
+    expect(excludeTagUnlessMentioned(once, '予定')).toBe(once)
+  })
+})
+
+describe('requireTagUnlessMentioned', () => {
+  test('空の式はそのタグだけになる', () => {
+    expect(requireTagUnlessMentioned('', '予定')).toBe('#予定')
+  })
+
+  test('式にタグを AND する', () => {
+    expect(requireTagUnlessMentioned('#仕事', '予定')).toBe('#予定 (#仕事)')
+  })
+
+  test('式がそのタグに触れていれば書き換えない', () => {
+    expect(requireTagUnlessMentioned('#予定 #仕事', '予定')).toBe('#予定 #仕事')
+    expect(requireTagUnlessMentioned('!#予定', '予定')).toBe('!#予定')
   })
 })

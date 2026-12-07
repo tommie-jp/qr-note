@@ -25,7 +25,11 @@ interface SearchInputBoxProps {
   handlers: SearchFormView["handlers"];
   suggestHandlers: SearchFormView["suggestHandlers"];
   compositionHandlers: SearchFormView["compositionHandlers"];
+  // 窓が空のときの薄い文字。表示 (カレンダーなど) が決めていればそれを出す
+  placeholder?: string;
 }
+
+const DEFAULT_PLACEHOLDER = "部品番号・メモ・URL を全文検索（スペースで AND、|で OR、#でタグ）";
 
 // 入力窓と、右端に重ねる ✕・候補の一覧
 export function SearchInputBox({
@@ -35,6 +39,7 @@ export function SearchInputBox({
   handlers,
   suggestHandlers,
   compositionHandlers,
+  placeholder = DEFAULT_PLACEHOLDER,
 }: SearchInputBoxProps) {
   return (
     /* min-w-[10rem] ではなく px で持つ。テキストサイズ (docs/61) は root の
@@ -45,6 +50,7 @@ export function SearchInputBox({
       <SearchQueryInput
         query={query}
         expanded={dropdown !== null}
+        placeholder={placeholder}
         inputRef={inputRef}
         handlers={handlers}
         compositionHandlers={compositionHandlers}
@@ -71,8 +77,10 @@ function SearchQueryInput({
   inputRef,
   handlers,
   compositionHandlers,
+  placeholder,
 }: Pick<SearchInputBoxProps, "query" | "inputRef" | "handlers" | "compositionHandlers"> & {
   expanded: boolean;
+  placeholder: string;
 }) {
   return (
     <input
@@ -86,7 +94,7 @@ function SearchQueryInput({
       onClick={handlers.onClick}
       onFocus={handlers.onFocus}
       onBlur={handlers.onBlur}
-      placeholder="部品番号・メモ・URL を全文検索（スペースで AND、|で OR、#でタグ）"
+      placeholder={placeholder}
       autoComplete="off"
       role="combobox"
       aria-expanded={expanded}

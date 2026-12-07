@@ -8,8 +8,8 @@ describe('calendarUrl', () => {
     expect(withCalendarMonth(new URL('http://h/?q=a&cal=2026-11'), null)).toBe('/?q=a')
   })
 
-  test('calendarEntryHref は空の検索語に #予定 を補う', () => {
-    expect(calendarEntryHref(' ', '2026-11')).toBe('/?q=%23%E4%BA%88%E5%AE%9A&cal=2026-11')
+  test('calendarEntryHref は検索語をそのまま持ち越す (空なら q を載せない。docs/132)', () => {
+    expect(calendarEntryHref(' ', '2026-11')).toBe('/?cal=2026-11')
     expect(calendarEntryHref('#仕事', '2026-11')).toBe('/?q=%23%E4%BB%95%E4%BA%8B&cal=2026-11')
   })
 

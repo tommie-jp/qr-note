@@ -13,6 +13,7 @@ import {
   CalendarView,
   calendarEnterHref,
   calendarNewItemHref,
+  calendarScopeQuery,
   refreshCalendar,
   EventForm,
   isEventNote,
@@ -38,6 +39,11 @@ export interface ResultView {
   icon: ReactNode;
   // 一覧からこの表示へ移る URL
   enterHref: (query: string) => string;
+  // この表示が実際に引く式 (docs/132)。検索窓の式に表示の絞りを足したもの。
+  // 無ければ検索窓の式のまま。前後ナビが、表示と同じ集合を歩くのに使う
+  scopeQuery?: (query: string) => string;
+  // 表示を出している間の検索窓の薄い文字 (何を探す窓かが変わるので)
+  searchPlaceholder?: string;
   // 検索窓の＋で開く URL (この表示を出している間だけ。無ければ普通の新規ノート)。
   // 押したときに呼ぶ
   newItemHref?: (query: string, params: ParamsLike) => string;
@@ -55,6 +61,8 @@ export const RESULT_VIEWS: readonly ResultView[] = [
     label: "カレンダー",
     icon: <CalendarIcon />,
     enterHref: calendarEnterHref,
+    scopeQuery: calendarScopeQuery,
+    searchPlaceholder: "予定を検索（空なら #予定 のすべて）",
     newItemHref: calendarNewItemHref,
     refresh: refreshCalendar,
     keepsPanes: true,
