@@ -14,6 +14,7 @@ import { attachmentBlocks } from "./attachmentBlocks";
 import { fenceBlocks } from "./fenceBlocks";
 import { mathBlocks } from "./mathBlocks";
 import { tableBlocks } from "./tableBlocks";
+import { textColorMarks } from "./textColorMarks";
 
 // 拡張の入れ替え口。**配列ごと差し替えない**のが要点 —
 // @uiw/react-codemirror は extensions の**参照**が変わるたびに拡張一式を
@@ -63,6 +64,8 @@ export function livePreviewExtension(): Extension {
     fenceBlocks(),
     // カーソルの無いインライン数式を KaTeX で描く (同上。mathBlocks.ts)
     mathBlocks(),
+    // 文字の色・蛍光ペン `{red:文字}` を色付きで見せる (textColorMarks.ts)
+    textColorMarks(),
   ];
 }
 

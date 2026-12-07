@@ -4,7 +4,12 @@ import { useRef, useState } from "react";
 import { SlotMenu } from "@/components/bottombar/SlotMenu";
 import { SLOT_MENU_ITEM_CLASS } from "@/components/ui";
 import { FormatIcon } from "@/components/icons";
-import type { FormatAction } from "./markdownFormat";
+import {
+  MARKER_COLORS,
+  TEXT_COLORS,
+  type TextStyle,
+} from "@/lib/markdown/textColor";
+import { textStyleAction, type FormatAction } from "./markdownFormat";
 
 // 下部バーの「書式」ボタン (docs/70-編集ライブプレビュー計画.md §6)。
 // 押すとメニューが開き、選んだ書式を本文の選択範囲に掛ける。
@@ -94,6 +99,114 @@ function MenuRow({
   );
 }
 
+// 色を選ぶ 2 枚目 (docs/132-文字色計画.md §4)。「文字の色 ▶」「蛍光ペン ▶」を
+// 押すと、メニューの中身がこれに入れ替わる。
+//
+// **入れ替えるだけで、メニューをもう 1 枚重ねない。** SlotMenu は 1 枚の
+// 箱で、外側の押下で閉じる。横に 2 枚目を出すと、スマホの幅には収まらず、
+// 2 枚目への押下を「外側」と見分ける仕掛けも要る。
+type PalettePage = "color" | "marker";
+
+const PALETTES: Record<
+  PalettePage,
+  { label: string; sample: string; styles: readonly TextStyle[]; clear: string }
+> = {
+  color: {
+    label: "文字の色",
+    sample: "{red:}",
+    styles: TEXT_COLORS,
+    clear: "色を外す",
+  },
+  marker: {
+    label: "蛍光ペン",
+    sample: "{bg-:}",
+    styles: MARKER_COLORS,
+    clear: "蛍光ペンを外す",
+  },
+};
+
+const PALETTE_PAGES = Object.keys(PALETTES) as PalettePage[];
+
+// 蛍光ペンの名前は「蛍光黄」。升の中では頭の「蛍光」を省く (全部に付くので)
+const MARKER_JA_PREFIX = /^蛍光/;
+
+// 升 1 つ。**見本の「あ」に本文と同じ class を掛ける** — 色の値をここに
+// 写さずに済み、選ぶ前に実際の見え方が判る (蛍光ペンは地の色、文字の色は
+// 字の色)。押せる大きさは他の行と同じ 44px
+const PALETTE_CELL_CLASS =
+  "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded px-1 text-[0.625rem] leading-none text-gray-600 transition-colors hover:bg-gray-100 active:bg-gray-200";
+
+function PaletteCell({
+  style,
+  onSelect,
+}: {
+  style: TextStyle;
+  onSelect: (action: FormatAction) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      // 読み上げは日本語の名前。英語の名前 (本文に入る綴り) は title で見せる
+      aria-label={style.ja}
+      title={style.key}
+      onClick={() => onSelect(textStyleAction(style.key))}
+      className={PALETTE_CELL_CLASS}
+    >
+      <span aria-hidden className={`text-base font-bold ${style.className}`}>
+        あ
+      </span>
+      <span aria-hidden>{style.ja.replace(MARKER_JA_PREFIX, "")}</span>
+    </button>
+  );
+}
+
+export function TextStylePalette({
+  page,
+  onSelect,
+  onBack,
+}: {
+  page: PalettePage;
+  onSelect: (action: FormatAction) => void;
+  onBack: () => void;
+}) {
+  const palette = PALETTES[page];
+  return (
+    <>
+      <button
+        type="button"
+        role="menuitem"
+        onClick={onBack}
+        className={SLOT_MENU_ITEM_CLASS}
+      >
+        <span aria-hidden className="text-gray-400">
+          ◀
+        </span>
+        {palette.label}
+      </button>
+      <hr aria-hidden className="my-1 border-gray-200" />
+      {/* 4 列。24 色で 6 段、蛍光ペンは 2 段。色相の順に並ぶ (textColor.ts) */}
+      <div className="grid grid-cols-4 gap-0.5 px-1">
+        {palette.styles.map((style) => (
+          <PaletteCell key={style.key} style={style} onSelect={onSelect} />
+        ))}
+      </div>
+      <hr aria-hidden className="my-1 border-gray-200" />
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => onSelect(textStyleAction(null))}
+        className={SLOT_MENU_ITEM_CLASS}
+      >
+        <span aria-hidden className="text-gray-400">
+          ✕
+        </span>
+        {palette.clear}
+      </button>
+    </>
+  );
+}
+
 interface FormatMenuButtonProps {
   onFormat: (action: FormatAction) => void;
   className: string;
@@ -101,11 +214,19 @@ interface FormatMenuButtonProps {
 
 export function FormatMenuButton({ onFormat, className }: FormatMenuButtonProps) {
   const [open, setOpen] = useState(false);
+  // 色を選ぶ 2 枚目を出しているか。閉じたら必ず 1 枚目に戻す
+  // (次に開いたとき、前に見ていた色の升目から始まると迷う)
+  const [page, setPage] = useState<PalettePage | null>(null);
   // SlotMenu が「外側の押下」からこのボタンを除くのに使う
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  const select = (action: FormatAction) => {
+  const close = () => {
     setOpen(false);
+    setPage(null);
+  };
+
+  const select = (action: FormatAction) => {
+    close();
     onFormat(action);
   };
 
@@ -118,7 +239,7 @@ export function FormatMenuButton({ onFormat, className }: FormatMenuButtonProps)
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => (open ? close() : setOpen(true))}
         className={className}
       >
         <span className="flex text-indigo-600">
@@ -133,22 +254,67 @@ export function FormatMenuButton({ onFormat, className }: FormatMenuButtonProps)
         <SlotMenu
           label="書式"
           anchorRef={buttonRef}
-          onClose={() => setOpen(false)}
+          onClose={close}
           // ボタンの左端を軸に右へ開く。中心を軸にすると、帯の左寄りに
           // あるこのボタンでは画面の左外へはみ出して見本の記法が切れる
           align="start"
         >
-          {TOGGLE_ITEMS.map((item) => (
-            <MenuRow key={item.action} item={item} onSelect={select} />
-          ))}
-          {/* 付け外しと差し込みの境目。見出しの文字は置かない — 3 段目の
-              行が増えるだけで、記法の見本を見れば違いは判る */}
-          <hr aria-hidden className="my-1 border-gray-200" />
-          {INSERT_ITEMS.map((item) => (
-            <MenuRow key={item.action} item={item} onSelect={select} />
-          ))}
+          {page !== null ? (
+            <TextStylePalette
+              page={page}
+              onSelect={select}
+              onBack={() => setPage(null)}
+            />
+          ) : (
+            <RootItems onSelect={select} onOpenPalette={setPage} />
+          )}
         </SlotMenu>
       )}
     </div>
+  );
+}
+
+// 1 枚目の中身。付け外し → 色 (2 枚目へ進む) → 差し込み、の 3 段
+function RootItems({
+  onSelect,
+  onOpenPalette,
+}: {
+  onSelect: (action: FormatAction) => void;
+  onOpenPalette: (page: PalettePage) => void;
+}) {
+  return (
+    <>
+      {TOGGLE_ITEMS.map((item) => (
+        <MenuRow key={item.action} item={item} onSelect={onSelect} />
+      ))}
+      {/* 色と蛍光ペンは 2 枚目で選ぶ。押してもメニューは閉じない */}
+      {PALETTE_PAGES.map((palettePage) => (
+        <button
+          key={palettePage}
+          type="button"
+          role="menuitem"
+          aria-haspopup="menu"
+          onClick={() => onOpenPalette(palettePage)}
+          className={SLOT_MENU_ITEM_CLASS}
+        >
+          <span
+            aria-hidden
+            className="w-20 shrink-0 truncate font-mono text-xs text-gray-400"
+          >
+            {PALETTES[palettePage].sample}
+          </span>
+          {PALETTES[palettePage].label}
+          <span aria-hidden className="ml-auto pl-2 text-gray-400">
+            ▶
+          </span>
+        </button>
+      ))}
+      {/* 付け外しと差し込みの境目。見出しの文字は置かない — 3 段目の
+          行が増えるだけで、記法の見本を見れば違いは判る */}
+      <hr aria-hidden className="my-1 border-gray-200" />
+      {INSERT_ITEMS.map((item) => (
+        <MenuRow key={item.action} item={item} onSelect={onSelect} />
+      ))}
+    </>
   );
 }

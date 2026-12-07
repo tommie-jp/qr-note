@@ -367,3 +367,13 @@ describe('sortTableRows', () => {
     expect(input.map((r) => r.itemId)).toEqual(['1', '2', '3'])
   })
 })
+
+// 文字の色 (docs/132)。色は見た目だけの記法なので、プロパティの読み方を変えない
+describe('文字の色の付いたプロパティ行', () => {
+  test('行ごと色を付けても、値だけに付けても同じに読む', () => {
+    const plain = extractProps('hFE=208')
+    expect(extractProps('{red:hFE=208}')).toEqual(plain)
+    expect(extractProps('hFE={red:208}')).toEqual(plain)
+    expect(extractProps('{蛍光黄:hFE=208}')).toEqual(plain)
+  })
+})

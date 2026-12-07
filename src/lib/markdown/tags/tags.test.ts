@@ -152,3 +152,30 @@ describe('tagSearchQuery', () => {
     expect(tagSearchQuery(undefined)).toBeNull()
   })
 })
+
+// 文字の色 (docs/132)。閲覧では色の中のタグもリンクになるので、抽出も揃える
+describe('文字の色の中のタグ', () => {
+  test('色を付けてもタグとして拾う', () => {
+    expect(extractTags('{red:#抵抗}')).toEqual(['抵抗'])
+    expect(extractTags('{蛍光黄:#抵抗 を見る} #npn')).toEqual(['抵抗', 'npn'])
+  })
+
+  test('色の名前でない波括弧の中は今までどおり', () => {
+    expect(extractTags('{foo:#抵抗}')).toEqual([])
+  })
+})
+
+// 閲覧では色の境目がノードの境目になる。抽出も同じ所で切る
+describe('文字の色とタグの境目', () => {
+  test('タグの直後の色は、タグ名に繋がらない', () => {
+    expect(extractTags('#抵抗{red:重要}')).toEqual(['抵抗'])
+  })
+
+  test('文字の直後の色の中のタグも拾う (閲覧ではリンクになる)', () => {
+    expect(extractTags('文{red:#抵抗}')).toEqual(['抵抗'])
+  })
+
+  test('色の中に波括弧入りの数式があっても拾う', () => {
+    expect(extractTags('{red:#抵抗 $a_{1}$}')).toEqual(['抵抗'])
+  })
+})

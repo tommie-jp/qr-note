@@ -4,6 +4,7 @@
 import { stripAnswerSpoilers } from '../vocab/answerSpoiler'
 import { RENDERED_LANGS } from './fenceLanguages'
 import { readAlertMarker } from './alerts'
+import { stripTextStyles } from './textColor'
 
 // 行頭の記法: 見出し / 引用 / 箇条書き / 番号リスト / チェックボックス /
 // 脚注の定義 (`[^1]: 出典`)
@@ -21,6 +22,9 @@ const INLINE_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
   [/`([^`]*)`/g, '$1'], // インラインコード
   [/\[\^[^\]]+\]/g, ''], // 脚注の参照 (`本文[^1]`) → 番号ごと落とす
 ]
+
+// インラインコード (INLINE_PATTERNS の剥がしと同じ形)。文字の色を剥がすときに除く
+const INLINE_CODE = /`[^`]*`/g
 
 // インライン数式 ($...$)。remark-math の解釈の行単位近似で、一覧側の数式の
 // 見つけ方はこの 1 本に揃える (マスク・打ち切り・KaTeX 描画・markdown/props.ts の
@@ -224,6 +228,17 @@ export function stripLineMarkdown(line: string): string {
     prev = text
     text = text.replace(LINE_PREFIX, '')
     text = readAlertMarker(text)?.rest ?? text
+  }
+  // 文字の色 (docs/132) は記法だけ落として中身を残す。
+  // **コードの剥がしより前**に、コードの中を除いて剥がす — バッククォートを
+  // 外した後だと、コードに書いた `{red:文字}` (記法の説明) まで消える。
+  // 数式は上で退避印になっているので、TeX の波括弧を閉じと取り違えない
+  if (text.includes('{')) {
+    const code = [...text.matchAll(INLINE_CODE)].map((m) => ({
+      from: m.index,
+      to: m.index + m[0].length,
+    }))
+    text = stripTextStyles(text, code)
   }
   for (const [pattern, replacement] of INLINE_PATTERNS) {
     text = text.replace(pattern, replacement)

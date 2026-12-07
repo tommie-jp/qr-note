@@ -23,6 +23,7 @@
 
 import { INLINE_MATH } from '@/lib/markdown/memoSummary'
 import { normalizeTag, stripCode } from '@/lib/markdown/tags/tags'
+import { stripTextStyles } from '@/lib/markdown/textColor'
 
 // メモ本文から抽出した 1 プロパティ。
 // key は比較・列マージ用の正規化キー、label は表ヘッダ用の元の綴り、
@@ -101,8 +102,11 @@ function stripNonProse(memo: string): string {
 
 // 行がプロパティ行 (全トークンが key=value) なら各トークンの PropEntry を返す。
 // 1 つでも key=value でないトークンがあれば null (= ただの本文)。
+//
+// 文字の色 (docs/132) の記法は先に外す。色は見た目だけの記法なので、
+// `{red:hFE=208}` も `hFE={red:208}` も、色の無い行と同じに読む
 function parsePropLine(line: string): PropEntry[] | null {
-  const tokens = line.split(TOKEN_SEPARATOR).filter((token) => token.length > 0)
+  const tokens = stripTextStyles(line).split(TOKEN_SEPARATOR).filter((token) => token.length > 0)
   if (tokens.length === 0) {
     return null
   }

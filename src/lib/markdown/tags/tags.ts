@@ -11,6 +11,9 @@
 //   - 正規化は NFKC + 小文字化。全文検索の NormalizerAuto (全半角・大小同一視)
 //     と挙動を揃える (＃ＮＰＮ → npn / #１６０８ → 1608)。
 
+import { inlineMathRanges } from '../memoSummary'
+import { stripTextStyles } from '../textColor'
+
 // タグ名に使える文字: Unicode の文字・数字・結合文字と `_` `-`。
 const TAG_INNER = String.raw`[\p{L}\p{N}\p{M}_-]`
 
@@ -62,12 +65,27 @@ export function findTags(text: string): TagMatch[] {
   return matches
 }
 
+function withoutTextStyles(text: string): string {
+  // 記法の無い本文 (大多数) は数式も探さずに抜ける
+  if (!text.includes('{')) {
+    return text
+  }
+  const skip = inlineMathRanges(text).map(({ start, end }) => ({ from: start, to: end }))
+  return stripTextStyles(text, skip, ' ')
+}
+
 // メモ本文からタグを抽出する (正規化済み・重複除去・初出順)。
 // コードフェンス/インラインコード内は対象外。
+//
+// 文字の色 (docs/132) の記法は先に外す — `{red:#抵抗}` は `#` の直前が `:` で、
+// そのままではタグにならない。閲覧では色の中のタグもリンクになるので、
+// 外さないと「リンクなのに、押しても自分が出てこない」になる。
+// 記法の跡は**空白**にする (詰めない理由は stripTextStyles)。数式の中の
+// 波括弧は色の閉じと数えない (閲覧と同じ見方)
 export function extractTags(memo: string): string[] {
   const seen = new Set<string>()
   const tags: string[] = []
-  for (const { name } of findTags(stripCode(memo))) {
+  for (const { name } of findTags(withoutTextStyles(stripCode(memo)))) {
     if (!seen.has(name)) {
       seen.add(name)
       tags.push(name)

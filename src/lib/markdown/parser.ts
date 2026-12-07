@@ -34,13 +34,18 @@ import { unified, type PluggableList } from 'unified'
 import { remarkAlerts } from './remarkAlerts'
 import { remarkDetails, remarkDetailsSyntax } from './remarkDetails'
 import { remarkFootnotes } from './remarkFootnotes'
+import { remarkTextColor } from './remarkTextColor'
 
 // **新しい記法のプラグインはここに足す** (docs/71 §4)。MarkdownView だけに
 // 足すと、一覧のプレビューがその記法を生の文字のまま描く (逆も) ずれ方をする。
 //
 // 並びの約束: remarkDetails は **remarkBreaks より前** — 知らない directive を
 // 原文の文字に戻すとき、戻した中の改行も他の本文と同じ改行として描かせるため
-// (後ろに置くと 1 行に潰れて見える)
+// (後ろに置くと 1 行に潰れて見える)。
+// remarkTextColor (文字の色。docs/132) は **remarkBreaks より後** — 色は行を
+// またがないので、改行が break ノードになった後で対を探す。
+// 使う側が後ろに足すタグのリンク・答え隠しより**前**に走るので、答え隠しの
+// 中の色は触らない作りにしてある (理由は remarkTextColor.ts)
 export const NOTE_REMARK_PLUGINS: PluggableList = [
   remarkGfm,
   remarkDetailsSyntax,
@@ -48,6 +53,7 @@ export const NOTE_REMARK_PLUGINS: PluggableList = [
   remarkBreaks,
   remarkMath,
   remarkAlerts,
+  remarkTextColor,
 ]
 
 // 描画と同じ列で本文を読むパーサ。凍結済みなので使い回してよい

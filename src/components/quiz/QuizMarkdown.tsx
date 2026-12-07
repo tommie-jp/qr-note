@@ -1,6 +1,7 @@
 import type { PluggableList } from "unified";
 import Markdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
+import { remarkTextColor } from "@/lib/markdown/remarkTextColor";
 import rehypeSanitize from "rehype-sanitize";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
@@ -50,7 +51,8 @@ const BLOCK_ELEMENTS = [
   "input",
 ];
 
-const REMARK_PLUGINS = [remarkGfm, remarkBreaks, remarkMath];
+// 文字の色 (docs/132) は問題文でも使える (remarkBreaks の後に置く)
+const REMARK_PLUGINS = [remarkGfm, remarkBreaks, remarkMath, remarkTextColor];
 
 const REHYPE_PLUGINS: PluggableList = [
   [rehypeSanitize, sanitizeSchema],

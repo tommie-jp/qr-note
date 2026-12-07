@@ -26,6 +26,7 @@ import type { PluggableList } from "unified";
 import rehypeKatex from "rehype-katex";
 import rehypeSanitize, { defaultSchema, type Options } from "rehype-sanitize";
 import { ALERT_CLASS_PREFIX, alertTypeFromClassName } from "@/lib/markdown/remarkAlerts";
+import { TEXT_STYLE_CLASSES } from "@/lib/markdown/textColor";
 import { NOTE_REMARK_PLUGINS } from "@/lib/markdown/parser";
 import { MarkdownAlert } from "./MarkdownAlert";
 import { KATEX_OPTIONS } from "@/lib/markdown/katexOptions";
@@ -67,9 +68,12 @@ export const sanitizeSchema = {
     ],
     // 答え隠しの目印 (docs/79)。remarkAnswerSpoiler が刻む class 1 つだけを
     // 通す。アラートと同じ作法で、値の作り手はプラグイン側
+    //
+    // 文字の色と蛍光ペン (docs/132) も同じ。remarkTextColor が刻む class を
+    // 表 (textColor.ts) の完全一致で通す。本文の文字は class に入らない
     span: [
       ...(defaultSchema.attributes?.span ?? []),
-      ["className", ANSWER_SPOILER_CLASS],
+      ["className", ANSWER_SPOILER_CLASS, ...TEXT_STYLE_CLASSES],
     ],
   },
   protocols: {

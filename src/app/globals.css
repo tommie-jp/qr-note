@@ -521,6 +521,126 @@ select,
   white-space: pre-wrap;
 }
 
+/* 文字の色と蛍光ペン (docs/132-文字色計画.md)。本文の `{red:文字}` /
+   `{蛍光黄:文字}` に、閲覧 (remarkTextColor) と編集のライブプレビュー
+   (textColorMarks) が同じ class を付ける。色名と class の対の正本は
+   src/lib/markdown/textColor.ts で、ここと揃っていることはテストが見る。
+
+   **レイヤーの外に置く。** 本文 (prose) は太字・斜体・コードに自前の色を
+   直に指定していて、親の色を継がない。下の inherit がそれに勝つ必要がある
+   (typography は @layer utilities)。リンクは継がせない — 色の中でも
+   リンクはリンクの色のままにする。
+
+   文字の色はどれも白地との明暗比 4.5:1 以上 (黄や橙は名前より暗い)。 */
+.note-color-red {
+  color: #dc2626;
+}
+.note-color-crimson {
+  color: #be123c;
+}
+.note-color-pink {
+  color: #db2777;
+}
+.note-color-magenta {
+  color: #c026d3;
+}
+.note-color-purple {
+  color: #9333ea;
+}
+.note-color-violet {
+  color: #7c3aed;
+}
+.note-color-indigo {
+  color: #4f46e5;
+}
+.note-color-navy {
+  color: #1e3a8a;
+}
+.note-color-blue {
+  color: #2563eb;
+}
+.note-color-sky {
+  color: #0369a1;
+}
+.note-color-cyan {
+  color: #0e7490;
+}
+.note-color-teal {
+  color: #0f766e;
+}
+.note-color-green {
+  color: #15803d;
+}
+.note-color-emerald {
+  color: #047857;
+}
+.note-color-lime {
+  color: #4d7c0f;
+}
+.note-color-olive {
+  color: #636b1a;
+}
+.note-color-yellow {
+  color: #a16207;
+}
+.note-color-amber {
+  color: #b45309;
+}
+.note-color-orange {
+  color: #c2410c;
+}
+.note-color-brown {
+  color: #7c4a1e;
+}
+.note-color-maroon {
+  color: #7f1d1d;
+}
+.note-color-gray {
+  color: #6b7280;
+}
+.note-color-slate {
+  color: #475569;
+}
+.note-color-black {
+  color: #111827;
+}
+[class*="note-color-"] :is(strong, b, em, i, del, code) {
+  color: inherit;
+}
+/* 編集画面 (ライブプレビュー) の太字・斜体・打ち消し・コードは span の装飾。
+   閲覧と同じく色を継がせる。リンク (.cm-atomic-link) は入れない */
+.cm-content
+  [class*="note-color-"]
+  :is(.cm-atomic-strong, .cm-atomic-em, .cm-atomic-strike, .cm-atomic-inline-code) {
+  color: inherit;
+}
+
+/* 蛍光ペンは背景だけ。行をまたいで折り返しても、各行の端を丸める */
+[class*="note-marker-"] {
+  border-radius: 0.125rem;
+  padding: 0 0.0625rem;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.note-marker-yellow {
+  background-color: #fef08a;
+}
+.note-marker-green {
+  background-color: #bbf7d0;
+}
+.note-marker-blue {
+  background-color: #bae6fd;
+}
+.note-marker-pink {
+  background-color: #fbcfe8;
+}
+.note-marker-orange {
+  background-color: #fed7aa;
+}
+.note-marker-purple {
+  background-color: #e9d5ff;
+}
+
 /* 編集画面のライブプレビューで出すインライン数式
    (docs/70-編集ライブプレビュー計画.md §7)。読み取り専用で、カーソルが
    触れれば生の $...$ に戻る。KaTeX の CSS は編集画面でも要る (下で読み込む) */

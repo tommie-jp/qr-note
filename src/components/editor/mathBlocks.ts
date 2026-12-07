@@ -174,7 +174,8 @@ const CODE_NODES = new Set([
   "InlineCode",
 ]);
 
-function codeRanges(state: EditorState): { from: number; to: number }[] {
+// 文字の色 (textColorMarks.ts) も同じ範囲を除くので公開している
+export function codeRanges(state: EditorState): { from: number; to: number }[] {
   const tree =
     ensureSyntaxTree(state, state.doc.length, PARSE_BUDGET_MS) ?? syntaxTree(state);
   const ranges: { from: number; to: number }[] = [];
