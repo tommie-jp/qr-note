@@ -72,3 +72,23 @@ test('知らない値でも SQL 片は生えない', () => {
   const clause = orderByClause('; DROP TABLE items --' as never)
   expect(clause).toBe('updated_at DESC, id ASC')
 })
+
+// いいねを上に (docs/136-いいね計画.md §2)
+test('likedFirst はどの並びにも、いいねの有無を先頭の鍵として足す', () => {
+  for (const sort of TRASH_SORTS) {
+    expect(orderByClause(sort, true)).toBe(
+      `(liked_at IS NOT NULL) DESC, ${orderByClause(sort)}`,
+    )
+  }
+})
+
+test('likedFirst は逆順でも裏返らない (いいねは常に先頭)', () => {
+  expect(orderByClause('updatedAsc', true)).toBe(
+    '(liked_at IS NOT NULL) DESC, updated_at ASC, id ASC',
+  )
+})
+
+test('likedFirst を省くと今までどおりの句', () => {
+  expect(orderByClause('updated')).toBe('updated_at DESC, id ASC')
+  expect(orderByClause('updated', false)).toBe('updated_at DESC, id ASC')
+})

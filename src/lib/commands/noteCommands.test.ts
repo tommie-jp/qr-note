@@ -3,7 +3,7 @@ import type { Item } from '@/generated/prisma/client'
 import { renderCircuits } from '@/lib/circuit/cache'
 import { commitNote } from '@/lib/git/notesRepo'
 import { recordMeasurement } from '@/lib/health/healthEdit'
-import { recordItemAccess, setItemPublic } from '@/lib/items/flags'
+import { recordItemAccess, setItemLiked, setItemPublic } from '@/lib/items/flags'
 import { nextFreeNoteNumber } from '@/lib/items/noteNumber.server'
 import { getItem } from '@/lib/items/read'
 import { modifyMemo, saveItemIfUnchanged } from '@/lib/items/write'
@@ -15,6 +15,7 @@ import {
   recordAccess,
   recordHealth,
   saveNote,
+  setNoteLiked,
   setNotePublic,
   toggleTask,
 } from './noteCommands'
@@ -46,7 +47,11 @@ vi.mock('@/lib/appEnv', async (importOriginal) => ({
 vi.mock('@/lib/items/read', () => ({ getItem: vi.fn() }))
 vi.mock('@/lib/items/noteNumber.server', () => ({ nextFreeNoteNumber: vi.fn() }))
 vi.mock('@/lib/items/write', () => ({ modifyMemo: vi.fn(), saveItemIfUnchanged: vi.fn() }))
-vi.mock('@/lib/items/flags', () => ({ recordItemAccess: vi.fn(), setItemPublic: vi.fn() }))
+vi.mock('@/lib/items/flags', () => ({
+  recordItemAccess: vi.fn(),
+  setItemLiked: vi.fn(),
+  setItemPublic: vi.fn(),
+}))
 vi.mock('@/lib/git/notesRepo', () => ({ commitNote: vi.fn() }))
 vi.mock('@/lib/circuit/cache', () => ({ renderCircuits: vi.fn() }))
 
@@ -69,6 +74,7 @@ function item(overrides: Partial<Item> = {}): Item {
     deletedAt: null,
     publicAt: null,
     offlinePin: false,
+    likedAt: null,
     eventStart: null,
     eventEnd: null,
     eventRepeat: null,
@@ -407,5 +413,31 @@ describe('setNotePublic', () => {
     expect(setItemPublic).toHaveBeenCalledWith(ID, isPublic)
     expect(revalidated()).toEqual([`/item/${ID}`])
     expect(result).toBe(after)
+  })
+})
+
+describe('setNoteLiked (docs/136)', () => {
+  test.each([true, false])('望む状態 (%s) をそのまま書き、書いた後のノートを返す', async (liked) => {
+    const after = item({ likedAt: liked ? new Date(5_000) : null })
+    vi.mocked(getItem).mockResolvedValue(after)
+
+    const result = await setNoteLiked(ID, liked)
+
+    expect(setItemLiked).toHaveBeenCalledWith(ID, liked)
+    expect(result).toBe(after)
+  })
+
+  test('公開ビューは描き直させない (いいねは公開側に出ない)', async () => {
+    vi.mocked(getItem).mockResolvedValue(item())
+
+    await setNoteLiked(ID, true)
+
+    expect(revalidated()).toEqual([])
+  })
+
+  test('ノートが無ければ 404', async () => {
+    vi.mocked(getItem).mockResolvedValue(null)
+
+    await expect(setNoteLiked(ID, true)).rejects.toMatchObject({ status: 404 })
   })
 })

@@ -5,6 +5,10 @@
 //
 //   versions … 生きている全ノートの版 [id, 更新時刻, 見た時刻, 印]。並びは
 //              全件と同じ (更新の新しい順)。ゴミ箱に入れたノートはここから消える
+//   liked    … いいねを付けたノートの全部 [id, 付けた時刻] (docs/136)。いいねは
+//              updated_at を触らないので、版とは別に毎回まるごと運ぶ (数は少ない)。
+//              **版の組 (versions) に足さない** — 組の長さを変えると、開いたままの
+//              古い版のアプリが差分を読めなくなる。知らない鍵なら読み飛ばすだけ
 //   items    … cursor より後に書き換わったノートの本文
 //   circuits … 端末に足す回路図 (書き換わったノートの図と、新しく描けた図)。
 //              circuitHashes が「持っているべき図」の全部で、端末はそれ以外を捨てる
@@ -49,11 +53,17 @@ export function parseSyncSince(raw: string | null, now: number): Date | null {
 // 1514 件ぶん運ばないため
 export type ItemVersion = readonly [string, string, string, 0 | 1]
 
+// [itemId, likedAt]
+export type ItemLike = readonly [string, string]
+
 export interface OfflineSyncDelta {
   mode: 'delta'
   syncedAt: string
   cursor: string
   versions: ItemVersion[]
+  // いいねを付けたノートの全部。この鍵を知らない版のサーバの応答には無い
+  // (undefined)。そのときは写しのいいねをそのまま保つ
+  liked?: ItemLike[]
   items: OfflineItem[]
   circuits: OfflineCircuit[]
   circuitHashes: string[]
@@ -87,6 +97,27 @@ function parseVersion(value: unknown): ItemVersion | null {
   return [id, updated, accessed, pinned]
 }
 
+// いいねの一覧を読む。鍵が無ければ undefined (古い版のサーバ)。形の違う組は
+// 落とすだけ — いいねが 1 つ欠けても並びが少し変わるだけで、ノートは読める
+function parseLiked(value: unknown): ItemLike[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined
+  }
+  return value.flatMap((row): ItemLike[] => {
+    if (!Array.isArray(row) || row.length !== 2) {
+      return []
+    }
+    const [id, at] = row as unknown[]
+    return isString(id) && isString(at) ? [[id, at]] : []
+  })
+}
+
+// 差分に載せる形 (鍵が無い応答では鍵ごと持たない)
+function likedField(value: unknown): Pick<OfflineSyncDelta, 'liked'> {
+  const liked = parseLiked(value)
+  return liked === undefined ? {} : { liked }
+}
+
 // 同期の口の data 部が差分なら読む。差分でなければ・壊れていれば null。
 // **版の一覧は 1 件も落とさない** — 落とすと、そのノートが写しから消える
 export function parseSyncDelta(data: unknown): OfflineSyncDelta | null {
@@ -113,6 +144,7 @@ export function parseSyncDelta(data: unknown): OfflineSyncDelta | null {
     syncedAt: d.syncedAt,
     cursor: d.cursor,
     versions: versions as ItemVersion[],
+    ...likedField(d.liked),
     items: items as OfflineItem[],
     circuits: d.circuits.flatMap((row) => {
       const circuit = parseOfflineCircuit(row)
@@ -132,6 +164,9 @@ export function mergeSyncDelta(
 ): OfflineSyncPayload | null {
   const changed = new Map(delta.items.map((item) => [item.itemId, item]))
   const previous = new Map(stored.items.map((item) => [item.itemId, item]))
+  // いいねは一覧が来ていればそれが正 (外したノートは一覧から消える)。
+  // 来ていなければ (古い版のサーバ) 写しの値を保つ
+  const liked = delta.liked === undefined ? null : new Map(delta.liked)
   const items: OfflineItem[] = []
   for (const [itemId, updatedAt, accessedAt, pinned] of delta.versions) {
     const base = changed.get(itemId) ?? previous.get(itemId)
@@ -139,7 +174,13 @@ export function mergeSyncDelta(
     if (base === undefined || (!changed.has(itemId) && base.updatedAt !== updatedAt)) {
       return null
     }
-    items.push({ ...base, updatedAt, accessedAt, pinned: pinned === 1 })
+    items.push({
+      ...base,
+      updatedAt,
+      accessedAt,
+      pinned: pinned === 1,
+      likedAt: liked === null ? base.likedAt : (liked.get(itemId) ?? null),
+    })
   }
 
   const byHash = new Map<string, OfflineCircuit>()

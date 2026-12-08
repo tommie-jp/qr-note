@@ -149,6 +149,16 @@ export async function setItemPublicAction(formData: FormData): Promise<void> {
   noteWritten(itemId, itemOf(data))
 }
 
+// いいねの付け外し (docs/136)。送るのは望む状態
+export async function setItemLiked(itemId: string, liked: boolean): Promise<void> {
+  const { data } = await apiSend('PUT', itemPath(itemId, '/like'), { liked })
+  noteWritten(itemId, itemOf(data))
+}
+
+export async function setItemLikedAction(formData: FormData): Promise<void> {
+  await setItemLiked(formString(formData, 'itemId'), formData.get('liked') === '1')
+}
+
 export async function assignNoteNumberAction(formData: FormData): Promise<void> {
   const itemId = formString(formData, 'itemId')
   const { data } = await apiSend('POST', itemPath(itemId, '/number'))

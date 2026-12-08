@@ -169,6 +169,27 @@ export function OfflinePinIcon() {
   );
 }
 
+// いいね (docs/136-いいね計画.md)。ハート。付けたら塗り、付けていなければ線だけ。
+// **色だけの区別にしない** — 塗りの有無で形が変わるので、色が見分けられなくても
+// 状態が読める (公開の錠前 / 地球儀、オフラインの雲 / 受け皿と同じ考え)。
+// sizeClass … 一覧の行の題の頭に置く小さな印 (rowParts.tsx) が差し替える
+export function LikeIcon({
+  liked,
+  sizeClass,
+}: {
+  liked: boolean;
+  sizeClass?: string;
+}) {
+  return (
+    <StrokeIcon sizeClass={sizeClass}>
+      <path
+        fill={liked ? "currentColor" : "none"}
+        d="M12 20 4.6 12.6a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9a4.6 4.6 0 0 1 6.5 6.5z"
+      />
+    </StrokeIcon>
+  );
+}
+
 // 以下、ノート本文に埋め込む発音ボタン (answer/TtsButton、docs/81-単語TTS発音計画.md)
 // のアイコン。見出し行の一群とは別で、寸法 (16px) は本文の行に合わせ、色は
 // 使う側 (ボタンの文字色) に従う。

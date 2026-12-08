@@ -19,6 +19,7 @@ export function ItemRowCard({ parts, swipe }: ItemRowCardProps) {
       itemId={itemId}
       name={name}
       swipe={swipe}
+      liked={parts.liked}
       view="card"
       frameClassName={CARD_FRAME_CLASS}
       skipOffscreenClass={parts.skipOffscreenClass}

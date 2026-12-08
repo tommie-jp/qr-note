@@ -21,6 +21,7 @@ const item = (props: unknown): Item => ({
   deletedAt: null,
   publicAt: null,
   offlinePin: false,
+  likedAt: null,
   eventStart: null,
   eventEnd: null,
   eventRepeat: null,

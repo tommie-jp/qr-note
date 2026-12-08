@@ -22,6 +22,7 @@ export function ItemRowCompact({ parts, swipe }: ItemRowCompactProps) {
       itemId={itemId}
       name={name}
       swipe={swipe}
+      liked={parts.liked}
       view="compact"
       skipOffscreenClass={parts.skipOffscreenClass}
     >

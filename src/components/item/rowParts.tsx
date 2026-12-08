@@ -2,6 +2,7 @@ import { noteName } from "@/lib/items/noteName";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Item } from "@/generated/prisma/client";
+import { LikeIcon } from "@/components/icons";
 import { CircuitThumb } from "@/components/item/CircuitThumb";
 import { MathText } from "@/components/markdown/MathText";
 import { NotePreviewFrame } from "@/components/item/NotePreviewFrame";
@@ -48,6 +49,9 @@ export interface RowParts {
   href: string;
   // プレビューペインでこのノートが開いているか
   selected: boolean;
+  // いいねを付けてあるか (docs/136)。行の ⋯ メニューが「いいね」と
+  // 「いいねを外す」を出し分ける
+  liked: boolean;
   // 選択モードで先頭に差し込むチェックボックス
   checkbox?: ReactNode;
   title: ReactNode;
@@ -286,6 +290,17 @@ function RowDate({ date, dateKey }: { date: Date; dateKey: RowView["dateKey"] })
   );
 }
 
+// いいねの印 (docs/136 §4)。題の頭に小さなハートを置く。**無いと、なぜその行が
+// 上にあるのか分からない** (「いいねを上に」は並びの種別と関係なく先頭へ寄せる)。
+// 題のリンクの中に置くので、押せばノートが開く。読み上げは「いいね」を先に言う
+function LikedMark() {
+  return (
+    <span role="img" aria-label="いいね" className="mr-1 inline-block align-[-0.125em] text-rose-500">
+      <LikeIcon liked sizeClass="size-3.5 shrink-0" />
+    </span>
+  );
+}
+
 // 本文の抜粋。項目の「本文」が入っていて、中身があるときだけ
 function previewOf(item: Item, view: RowView, mathPreview?: string): ReactNode {
   if (!view.fields.body) {
@@ -304,8 +319,14 @@ export function buildRowParts(input: RowPartsInput): RowParts {
     hintTitle: item.title.trim() || undefined,
     href,
     selected,
+    liked: item.likedAt !== null,
     checkbox,
-    title: renderRowText(rowTitle(item, mathTitle)),
+    title: (
+      <>
+        {item.likedAt !== null && <LikedMark />}
+        {renderRowText(rowTitle(item, mathTitle))}
+      </>
+    ),
     tags: showsRowTags(view, item.tags) && <RowTags tags={item.tags} />,
     hasTagLine: view.fields.tags,
     date: date && <RowDate date={date} dateKey={view.dateKey} />,

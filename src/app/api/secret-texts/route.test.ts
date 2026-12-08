@@ -140,6 +140,7 @@ describe('GET (一覧)', () => {
         deletedAt: null,
         publicAt: null,
         offlinePin: false,
+        likedAt: null,
         eventStart: null,
         eventEnd: null,
         eventRepeat: null,

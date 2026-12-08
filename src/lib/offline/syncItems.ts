@@ -48,6 +48,7 @@ async function loadOfflineItems(): Promise<{ items: OfflineItem[]; truncated: bo
       updatedAt: true,
       accessedAt: true,
       offlinePin: true,
+      likedAt: true,
     },
     orderBy: [{ updatedAt: 'desc' }, { itemId: 'asc' }],
     take: OFFLINE_SYNC_LIMIT + 1,
@@ -58,6 +59,7 @@ async function loadOfflineItems(): Promise<{ items: OfflineItem[]; truncated: bo
     updatedAt: row.updatedAt.toISOString(),
     accessedAt: row.accessedAt.toISOString(),
     pinned: offlinePin,
+    likedAt: row.likedAt?.toISOString() ?? null,
   }))
   return { items, truncated }
 }
@@ -108,6 +110,7 @@ export async function loadOfflineSyncDelta(since: Date): Promise<OfflineSyncDelt
     syncedAt: new Date().toISOString(),
     cursor,
     versions: items.map((item) => [item.itemId, item.updatedAt, item.accessedAt, item.pinned ? 1 : 0]),
+    liked: items.flatMap((item) => (item.likedAt === null ? [] : [[item.itemId, item.likedAt] as const])),
     items: changed,
     circuits: sent.map(({ createdAt: _createdAt, ...circuit }) => circuit),
     circuitHashes: circuits.flatMap((circuit) => (circuit.hash === undefined ? [] : [circuit.hash])),

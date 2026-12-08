@@ -14,6 +14,7 @@ function item(over: Partial<OfflineItem> = {}): OfflineItem {
     updatedAt: '2026-08-01T00:00:00.000Z',
     accessedAt: '2026-08-01T00:00:00.000Z',
     pinned: false,
+    likedAt: null,
     ...over,
   }
 }
@@ -125,6 +126,15 @@ describe('filterOfflineItems', () => {
     ]
     expect(hits(items, 'is:untagged')).toEqual(['1'])
     expect(hits(items, '!is:untagged')).toEqual(['2'])
+  })
+
+  test('is:liked はいいねを付けたノートだけに絞る (docs/136 §3)', () => {
+    const items = [
+      item({ itemId: '1', likedAt: '2026-12-01T00:00:00.000Z' }),
+      item({ itemId: '2', likedAt: null }),
+    ]
+    expect(hits(items, 'is:liked')).toEqual(['1'])
+    expect(hits(items, '!is:liked')).toEqual(['2'])
   })
 
   test('引用した語は演算子ではなくただの語になる', () => {

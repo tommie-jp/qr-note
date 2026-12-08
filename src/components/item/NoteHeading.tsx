@@ -5,6 +5,7 @@ import type { Item } from "@/generated/prisma/client";
 import {
   assignNoteNumberAction,
   restoreItemsAction,
+  setItemLikedAction,
   setItemOfflinePinAction,
   setItemPublicAction,
 } from "@/lib/client/actions";
@@ -18,6 +19,7 @@ import {
 import { NoteChromePinToggle } from "@/components/notechrome/NoteChromePinToggle";
 import { NotePageModeToggle } from "@/components/notepage/NotePageModeToggle";
 import { ImageFitToggle } from "@/components/markdown/ImageFitToggle";
+import { LikeToggle } from "@/components/item/LikeToggle";
 import { OfflinePinToggle } from "@/components/item/OfflinePinToggle";
 import { NumberAssignButton } from "@/components/item/NumberAssignButton";
 import { PendingLink } from "@/components/chrome/PendingLink";
@@ -75,6 +77,15 @@ function NoteHeadingToggles({
             setPinAction={setItemOfflinePinAction}
           />
         </>
+      )}
+      {/* いいね (docs/136)。デモでも出す (編集と同じく試せる操作)。
+          ゴミ箱のノートには出さない — 一覧に出ないので付けても効かない */}
+      {item && !item.deletedAt && (
+        <LikeToggle
+          itemId={itemId}
+          likedAt={item.likedAt}
+          setLikedAction={setItemLikedAction}
+        />
       )}
     </div>
   );

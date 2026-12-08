@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import type { ItemDto } from '@/lib/api/itemDto'
-import { everythingChanged, noteWritten, notesWritten, snapshotChanged } from './invalidate'
+import {
+  everythingChanged,
+  listOrderChanged,
+  noteWritten,
+  notesWritten,
+  snapshotChanged,
+} from './invalidate'
 import { foldersCache, listCache, tagsCache, trashCache, type ListKey } from './listStore'
 import { circuitsCache, neighborsCache, noteCache, renderCache } from './noteStore'
 
@@ -24,6 +30,7 @@ const DTO: ItemDto = {
   deletedAt: null,
   publicAt: null,
   offlinePin: false,
+  likedAt: null,
   eventStart: null,
   eventEnd: null,
   eventRepeat: null,
@@ -102,6 +109,21 @@ describe('invalidate', () => {
     expect(noteCache.peek(A)?.stale).toBe(true)
     expect(circuitsCache.peek(B)?.stale).toBe(true)
     expect(foldersCache.peek('all')?.stale).toBe(true)
+  })
+})
+
+describe('listOrderChanged (docs/136 §2)', () => {
+  test('並びを持つ控え (一覧・前後) だけを古くし、ノートの中身は触らない', () => {
+    // Act
+    listOrderChanged()
+
+    // Assert
+    expect(listCache.peek(KEY)?.stale).toBe(true)
+    expect(neighborsCache.peek({ itemId: A, query: 'q', sort: 'updated' })?.stale).toBe(true)
+    expect(noteCache.peek(A)?.stale).toBe(false)
+    expect(renderCache.peek({ itemId: A, full: true })?.stale).toBe(false)
+    expect(tagsCache.peek('all')?.stale).toBe(false)
+    expect(trashCache.peek({ sort: 'deleted', view: 'list' })?.stale).toBe(false)
   })
 })
 

@@ -80,6 +80,18 @@ model Item {
   // 索引は張らない。同期は全件を 1 クエリで引くので絞り込みに使わない
   // (task_todo / title と同じ判断)。
   offlinePin Boolean @default(false) @map("offline_pin")
+  // いいね (docs/136-いいね計画.md)。null = なし、非 null = 付けた日時。
+  //
+  // **本文のタグ (#いいね) にしない。** 付け外しのたびに updated_at が動いて
+  // 更新順が崩れ、git 履歴にも 1 件ずつ積まれる。書くのは生 SQL で
+  // (items/flags.ts の setItemLiked)、public_at と同じく updated_at を触らない。
+  //
+  // 真偽値でなく日時なのは、「いいねした順」を後から作れるようにするため
+  // (task_todo を個数で持つのと同じ判断)。
+  //
+  // 索引は張らない。一覧の並びの先頭に `liked_at IS NOT NULL` が入るだけで、
+  // 数百〜数千件の sort には効かない (task_todo / offline_pin と同じ判断)
+  likedAt DateTime? @map("liked_at")
   // 予定 (docs/126 §1-2)。本文のプロパティ行 `date=… start=… end=…` から
   // 作る派生キャッシュで、正本は memo。保存のたびに derivedFromMemo が
   // modules/calendar/event/eventColumns.ts を通して作り直す。

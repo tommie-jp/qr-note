@@ -10,12 +10,14 @@ export type TaskState = 'todo' | 'done'
 
 // 検索語 1 つ。text は全文検索 (memo/url) + itemId 前方一致、
 // tag は items.tags の完全一致、task は items.task_todo / task_done の個数、
-// untagged はタグが 1 つも無いノート (docs/86 §5 未分類フォルダー)。
+// untagged はタグが 1 つも無いノート (docs/86 §5 未分類フォルダー)、
+// liked はいいねを付けたノート (docs/136)。
 export type SearchTerm =
   | { kind: 'text'; value: string }
   | { kind: 'tag'; value: string }
   | { kind: 'task'; value: TaskState }
   | { kind: 'untagged' }
+  | { kind: 'liked' }
 
 // 検索式の抽象構文木。items/where.ts がこれを再帰的に WHERE 句へコンパイルする。
 // DNF (選言標準形) へ展開しないのは、括弧と NOT の組み合わせで項が
@@ -35,3 +37,7 @@ export const MAX_SEARCH_TERMS = 10
 // を保つには、URL に書ける語が要る。リンクを組む側 (FolderPane) も
 // この定数を使い、綴りの正本をここ 1 か所に保つ
 export const UNTAGGED_TOKEN = 'is:untagged'
+
+// いいねを付けたノートの絞り込み語 (docs/136 §3)。「いいねだけ見る」は
+// 専用の画面を作らず、この語の検索で受け持つ
+export const LIKED_TOKEN = 'is:liked'

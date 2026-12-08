@@ -90,6 +90,15 @@ describe('parseSyncPayload', () => {
 
   // 印は「通信量を使ってよい」という同意そのもの。読めない値を true に倒すと、
   // 同意していないノートの原寸添付まで自動で落とし始める
+  test('likedAt は文字列のときだけ読む (古い写し・読めない値はいいねなし)', () => {
+    expect(parseSyncPayload(payload([validItem()]))?.items[0].likedAt).toBeNull()
+    expect(
+      parseSyncPayload(payload([validItem({ likedAt: '2026-12-01T00:00:00.000Z' })]))?.items[0].likedAt,
+    ).toBe('2026-12-01T00:00:00.000Z')
+    expect(parseSyncPayload(payload([validItem({ likedAt: true })]))?.items[0].likedAt).toBeNull()
+    expect(parseSyncPayload(payload([validItem({ likedAt: '' })]))?.items[0].likedAt).toBeNull()
+  })
+
   test('pinned は true のときだけ立つ (読めない値は印なしへ倒す)', () => {
     expect(parseSyncPayload(payload([validItem()]))?.items[0].pinned).toBe(false)
     expect(parseSyncPayload(payload([validItem({ pinned: true })]))?.items[0].pinned).toBe(true)

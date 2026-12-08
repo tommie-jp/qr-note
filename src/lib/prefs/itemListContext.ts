@@ -1,6 +1,7 @@
 import { listScopedQuery } from '@/modules/listScope'
 import { cookies } from 'next/headers'
 import { findListNeighbors } from '@/lib/items/read'
+import { LIKED_FIRST_COOKIE, parseLikedFirst } from '@/lib/prefs/likedFirst'
 import { SORT_COOKIE, resolveSort } from '@/lib/prefs/sortMode'
 import type { Sort } from '@/lib/validation'
 
@@ -29,6 +30,9 @@ export interface ItemListContext {
 export interface ListParams {
   query: string
   sort: Sort
+  // いいねを付けたノートを先頭へ寄せるか (docs/136 §2)。一覧 (api/items) と
+  // 同じ cookie を読む — 食い違うと「次」が一覧の隣ではないノートを指す
+  likedFirst: boolean
 }
 
 export async function resolveListParams(
@@ -38,15 +42,17 @@ export async function resolveListParams(
   const query = (Array.isArray(q) ? (q[0] ?? '') : (q ?? '')).trim()
   // resolveSort は unknown を受けて parseSort で畳むので、配列はそのまま
   // 渡してよい (知らない値として既定へ倒れる)
-  const sort = resolveSort(sortParam, (await cookies()).get(SORT_COOKIE)?.value)
-  return { query, sort }
+  const cookieStore = await cookies()
+  const sort = resolveSort(sortParam, cookieStore.get(SORT_COOKIE)?.value)
+  const likedFirst = parseLikedFirst(cookieStore.get(LIKED_FIRST_COOKIE)?.value)
+  return { query, sort, likedFirst }
 }
 
 export async function findItemNeighbors(
   itemId: string,
-  { query, sort }: ListParams,
+  { query, sort, likedFirst }: ListParams,
 ): Promise<ItemListContext['neighbors']> {
   // 一覧と同じ集合を歩く (予定を除く。docs/132)。カレンダーから開いたノートは
   // 端末が #予定 を足した式を送ってくるので、ここでは書き換わらない (NoteNav)
-  return query ? findListNeighbors(listScopedQuery(query), sort, itemId) : { prev: null, next: null }
+  return query ? findListNeighbors(listScopedQuery(query), sort, itemId, likedFirst) : { prev: null, next: null }
 }

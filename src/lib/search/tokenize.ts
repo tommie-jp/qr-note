@@ -4,7 +4,7 @@
 // 文法の全体像は parse.ts 冒頭を参照。
 
 import { normalizeTag, parseTagToken } from '@/lib/markdown/tags/tags'
-import { UNTAGGED_TOKEN, type SearchTerm } from './types'
+import { LIKED_TOKEN, UNTAGGED_TOKEN, type SearchTerm } from './types'
 
 // 引用されていない単独語がこれ (全半角・大小を吸収して比較) のとき OR 演算子。
 const OR_KEYWORD = 'or'
@@ -16,7 +16,7 @@ const NOT_CHARS = '!！'
 const LPAREN_CHARS = '(（'
 const RPAREN_CHARS = ')）'
 
-// `is:` 系の絞り込み語の接頭辞 (`is:todo` / `is:done` / `is:untagged`)。
+// `is:` 系の絞り込み語の接頭辞 (`is:todo` / `is:done` / `is:untagged` / `is:liked`)。
 // 全角 (`ＩＳ：`) も NFKC で畳まれてここに一致する
 const IS_PREFIX = 'is:'
 
@@ -36,6 +36,9 @@ function parseIsToken(token: string): SearchTerm | null {
   }
   if (normalized === UNTAGGED_TOKEN) {
     return { kind: 'untagged' }
+  }
+  if (normalized === LIKED_TOKEN) {
+    return { kind: 'liked' }
   }
   const value = normalized.slice(IS_PREFIX.length)
   return value === 'todo' || value === 'done'

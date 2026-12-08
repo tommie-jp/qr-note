@@ -30,6 +30,7 @@ const row = (itemId: string, updatedAt: string, memo: string) => ({
   updatedAt: new Date(updatedAt),
   accessedAt: new Date(updatedAt),
   offlinePin: false,
+  likedAt: null,
   eventStart: null,
   eventEnd: null,
   eventRepeat: null,

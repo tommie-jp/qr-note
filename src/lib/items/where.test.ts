@@ -99,6 +99,19 @@ describe('buildWhere (検索一覧)', () => {
     expect(where.values).toEqual([])
   })
 
+  test('is:liked はいいねを付けたノート (docs/136 §3)', () => {
+    const where = buildWhere('is:liked')
+
+    expect(sqlOf(where)).toBe(`WHERE ${LIVE} AND (liked_at IS NOT NULL)`)
+    expect(where.values).toEqual([])
+  })
+
+  test('!is:liked はいいねの無いノート', () => {
+    expect(sqlOf(buildWhere('!is:liked'))).toBe(
+      `WHERE ${LIVE} AND (NOT (liked_at IS NOT NULL))`,
+    )
+  })
+
   test('空白の並置は AND で、式全体をもう一段括弧で包む', () => {
     const where = buildWhere('#bjt 1608')
 
@@ -290,6 +303,7 @@ describe('ITEM_COLUMNS', () => {
         'deleted_at AS "deletedAt"',
         'public_at AS "publicAt"',
         'offline_pin AS "offlinePin"',
+        'liked_at AS "likedAt"',
       ].join(', '),
     )
     expect(ITEM_COLUMNS.values).toEqual([])
@@ -308,5 +322,14 @@ describe('buildOrderBy', () => {
     expect(sqlOf(buildOrderBy('deleted'))).toBe(
       'ORDER BY deleted_at DESC, id ASC',
     )
+  })
+
+  test('likedFirst を立てると、いいねの有無が先頭の鍵になる (docs/136 §2)', () => {
+    const orderBy = buildOrderBy('updated', true)
+
+    expect(sqlOf(orderBy)).toBe(
+      'ORDER BY (liked_at IS NOT NULL) DESC, updated_at DESC, id ASC',
+    )
+    expect(orderBy.values).toEqual([])
   })
 })

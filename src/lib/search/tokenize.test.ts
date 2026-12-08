@@ -46,10 +46,11 @@ describe('tokenize', () => {
   })
 
   test('recognizes is: terms and drops a bare #', () => {
-    expect(tokenize('is:todo IS:DONE is:untagged is:foo # ＃')).toEqual([
+    expect(tokenize('is:todo IS:DONE is:untagged is:liked is:foo # ＃')).toEqual([
       { type: 'term', term: { kind: 'task', value: 'todo' } },
       { type: 'term', term: { kind: 'task', value: 'done' } },
       { type: 'term', term: { kind: 'untagged' } },
+      { type: 'term', term: { kind: 'liked' } },
       text('is:foo'),
     ])
   })

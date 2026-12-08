@@ -19,6 +19,7 @@ const ITEM: Item = {
   deletedAt: null,
   publicAt: new Date('2026-10-04T00:00:00.000Z'),
   offlinePin: true,
+  likedAt: null,
   eventStart: null,
   eventEnd: null,
   eventRepeat: null,
@@ -34,6 +35,22 @@ describe('itemDto', () => {
     expect(reviveItem(dto as ReturnType<typeof toItemDto>)).toEqual(ITEM)
   })
 
+  test('いいねの日時も往復する (docs/136)', () => {
+    const liked = { ...ITEM, likedAt: new Date('2026-12-08T01:02:03.456Z') }
+
+    const dto = JSON.parse(JSON.stringify(toItemDto(liked))) as ReturnType<typeof toItemDto>
+
+    expect(dto.likedAt).toBe('2026-12-08T01:02:03.456Z')
+    expect(reviveItem(dto)).toEqual(liked)
+  })
+
+  test('いいねを知らない版の応答 (鍵が無い) も受け、いいねなしに倒す', () => {
+    const { likedAt: _likedAt, ...old } = toItemDto(ITEM)
+
+    expect(isItemDto(old)).toBe(true)
+    expect(reviveItem(old).likedAt).toBeNull()
+  })
+
   test.each([
     ['null', null],
     ['id が空', { ...toItemDto(ITEM), itemId: '' }],
@@ -41,6 +58,7 @@ describe('itemDto', () => {
     ['日時が読めない', { ...toItemDto(ITEM), updatedAt: 'きのう' }],
     ['件数が負', { ...toItemDto(ITEM), taskTodo: -1 }],
     ['印が真偽でない', { ...toItemDto(ITEM), offlinePin: 'yes' }],
+    ['いいねの日時が読めない', { ...toItemDto(ITEM), likedAt: 'きのう' }],
   ])('形が違えば受け取らない: %s', (_label, value) => {
     // Act / Assert
     expect(isItemDto(value)).toBe(false)

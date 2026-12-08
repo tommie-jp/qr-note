@@ -44,6 +44,7 @@ const ITEM = {
   deletedAt: null,
   publicAt: null,
   offlinePin: false,
+  likedAt: null,
   eventStart: null,
   eventEnd: null,
   eventRepeat: null,
@@ -93,7 +94,7 @@ describe('loadSearchPayload', () => {
     const { meta } = await loadSearchPayload({ query: '', page: 1, through: 3, sort: 'title', view: 'list' })
 
     // Assert
-    expect(mocks.searchItems).toHaveBeenCalledWith('!#予定', 3, 'title')
+    expect(mocks.searchItems).toHaveBeenCalledWith('!#予定', 3, 'title', false)
     expect(mocks.searchItemsPage).not.toHaveBeenCalled()
     expect(meta.page).toBe(3)
   })
@@ -114,7 +115,7 @@ describe('loadSearchPayload', () => {
     const { payload } = await loadSearchPayload({ query: '抵抗', page: 1, sort: 'updated', view: 'list' })
 
     // Assert
-    expect(mocks.searchItemsPage).toHaveBeenCalledWith('!#予定 (抵抗)', 1, 'updated', 1)
+    expect(mocks.searchItemsPage).toHaveBeenCalledWith('!#予定 (抵抗)', 1, 'updated', 1, false)
     expect(mocks.countSearchItems).toHaveBeenCalledWith('#予定 (抵抗)')
     expect(payload.extras?.hiddenCount).toBe(3)
   })
@@ -124,7 +125,7 @@ describe('loadSearchPayload', () => {
     const { payload } = await loadSearchPayload({ query: '#予定 歯医者', page: 1, sort: 'updated', view: 'list' })
 
     // Assert
-    expect(mocks.searchItemsPage).toHaveBeenCalledWith('#予定 歯医者', 1, 'updated', 1)
+    expect(mocks.searchItemsPage).toHaveBeenCalledWith('#予定 歯医者', 1, 'updated', 1, false)
     expect(mocks.countSearchItems).not.toHaveBeenCalled()
     expect(payload.extras?.hiddenCount).toBe(0)
   })
@@ -137,7 +138,7 @@ describe('loadSearchPayload', () => {
     await loadSearchPayload({ query: '#英単語 is:todo', page: 1, sort: 'updated', view: 'list' })
 
     // Assert
-    expect(mocks.searchItemProps).toHaveBeenCalledWith('!#予定 (#英単語 is:todo)', 'updated')
+    expect(mocks.searchItemProps).toHaveBeenCalledWith('!#予定 (#英単語 is:todo)', 'updated', false)
     expect(mocks.countTaskProgress).toHaveBeenCalledWith('!#予定 (#英単語 is:todo)')
     expect(mocks.countTrashedMatches).toHaveBeenCalledWith('!#予定 (#英単語 is:todo)')
   })
@@ -160,5 +161,21 @@ describe('loadSearchPayload', () => {
     // Assert
     expect(payload.extras?.registerHref).toContain('/edit/019a0000-0000-7000-8000-0000000000ff')
     expect(payload.extras?.trashedMatches).toBe(2)
+  })
+})
+
+// いいねを上に (docs/136-いいね計画.md §2)。一覧・続きのページ・特性表が同じ値で並ぶ
+describe('likedFirst', () => {
+  test('続きのページの検索へ渡す', async () => {
+    await loadSearchPayload({ query: '抵抗', page: 2, sort: 'title', view: 'list', likedFirst: true })
+
+    expect(mocks.searchItemsPage).toHaveBeenCalledWith('!#予定 (抵抗)', 2, 'title', 2, true)
+  })
+
+  test('累積の検索と特性表へ渡す', async () => {
+    await loadSearchPayload({ query: '#抵抗', page: 1, through: 2, sort: 'updated', view: 'list', likedFirst: true })
+
+    expect(mocks.searchItems).toHaveBeenCalledWith('!#予定 (#抵抗)', 2, 'updated', true)
+    expect(mocks.searchItemProps).toHaveBeenCalledWith('!#予定 (#抵抗)', 'updated', true)
   })
 })

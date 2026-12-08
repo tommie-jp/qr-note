@@ -11,8 +11,10 @@ import type { OfflineSyncPayload } from "@/lib/offline/item";
 import {
   locationSearch,
   notifyLocationChanged,
+  readLikedFirstCookie,
   readSortCookie,
   serverLocationSearch,
+  serverLikedFirstCookie,
   serverSortCookie,
   subscribeLocation,
   subscribeNever,
@@ -53,6 +55,12 @@ export function OfflineApp() {
   const search = useSyncExternalStore(subscribeLocation, locationSearch, serverLocationSearch);
   const route = useMemo(() => readOfflineRoute(search), [search]);
   const sort = useSyncExternalStore(subscribeNever, readSortCookie, serverSortCookie);
+  // 「いいねを上に」(docs/136 §2)。オンラインの一覧と同じ cookie を読む
+  const likedFirst = useSyncExternalStore(
+    subscribeNever,
+    readLikedFirstCookie,
+    serverLikedFirstCookie,
+  );
 
   const [snapshot, setSnapshot] = useState<OfflineSyncPayload | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -124,8 +132,9 @@ export function OfflineApp() {
   // 正規化 (NFKC) は打鍵のたびに全件へ掛かるので、索引は 1 度だけ作る
   const index = useMemo(() => buildOfflineIndex(snapshot?.items ?? []), [snapshot]);
   const results = useMemo(
-    () => sortOfflineItems(filterOfflineItems(index, listScopedQuery(route.query)), sort),
-    [index, route.query, sort],
+    () =>
+      sortOfflineItems(filterOfflineItems(index, listScopedQuery(route.query)), sort, likedFirst),
+    [index, route.query, sort, likedFirst],
   );
   const circuits = useMemo(
     () => offlineCircuitMap(snapshot?.circuits ?? []),

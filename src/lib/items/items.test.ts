@@ -1,5 +1,8 @@
-import { afterAll, beforeAll, describe, expect, test } from 'vitest'
-import type { setItemPublic as SetItemPublicFn } from './flags'
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
+import type {
+  setItemLiked as SetItemLikedFn,
+  setItemPublic as SetItemPublicFn,
+} from './flags'
 import type {
   countFolderTotals as CountFolderTotalsFn,
   findListNeighbors as FindListNeighborsFn,
@@ -81,6 +84,7 @@ describe.skipIf(!runDbTests)(
     let countFolderTotals: typeof CountFolderTotalsFn
     let findListNeighbors: typeof FindListNeighborsFn
     let setItemPublic: typeof SetItemPublicFn
+    let setItemLiked: typeof SetItemLikedFn
     let isPublicImageName: typeof IsPublicImageNameFn
     let prisma: PrismaClient
 
@@ -203,7 +207,7 @@ describe.skipIf(!runDbTests)(
         countTrashedItems,
         countTrashedMatches,
       } = await import('./trash'))
-      ;({ setItemPublic } = await import('./flags'))
+      ;({ setItemPublic, setItemLiked } = await import('./flags'))
       ;({ prisma } = await import('@/lib/db'))
       await deleteTestNotes()
       for (const s of seed) {
@@ -895,6 +899,89 @@ describe.skipIf(!runDbTests)(
         await seedNote(tid('ct1'), { memo: 'zzftcounttoken', deletedAt: new Date() })
 
         expect(await countTrashedItems()).toBe(before + 1)
+      })
+    })
+
+    // --- いいね (docs/136-いいね計画.md) ---
+    describe('いいね (setItemLiked / is:liked / いいねを上に)', () => {
+      const TOKEN = 'zzftliketoken'
+      const KEYS = ['lk1', 'lk2', 'lk3', 'lk4']
+
+      // 節ごとに作り直す。lk2 と lk4 にいいねを付けた 4 件 (登録順は lk1〜lk4)
+      beforeEach(async () => {
+        for (const key of KEYS) {
+          const itemId = tid(key)
+          await prisma.item.upsert({
+            where: { itemId },
+            update: { memo: TOKEN, likedAt: null, deletedAt: null },
+            create: { itemId, memo: TOKEN },
+          })
+        }
+        await setItemLiked(tid('lk2'), true)
+        await setItemLiked(tid('lk4'), true)
+      })
+
+      const order = (r: { items: { itemId: string }[] }) => r.items.map((i) => i.itemId)
+
+      test('付けると liked_at が入り、外すと null に戻る', async () => {
+        expect((await getItem(tid('lk2')))?.likedAt).toBeInstanceOf(Date)
+
+        await setItemLiked(tid('lk2'), false)
+
+        expect((await getItem(tid('lk2')))?.likedAt).toBeNull()
+      })
+
+      // 押し直すたびに日時が今へ進むのは嘘 (public_at と同じ)
+      test('付いているノートへもう一度付けても liked_at を上書きしない', async () => {
+        const first = (await getItem(tid('lk2')))?.likedAt
+
+        const affected = await setItemLiked(tid('lk2'), true)
+
+        expect(affected).toBe(0)
+        expect((await getItem(tid('lk2')))?.likedAt).toEqual(first)
+      })
+
+      // 付けただけで更新順が動くのは嘘。編集競合の版 (updated_at) にも掛からない
+      test('付け外しは updated_at を触らない', async () => {
+        const before = (await getItem(tid('lk1')))?.updatedAt
+
+        await setItemLiked(tid('lk1'), true)
+        await setItemLiked(tid('lk1'), false)
+
+        expect((await getItem(tid('lk1')))?.updatedAt).toEqual(before)
+      })
+
+      test('is:liked はいいねを付けたノートだけ、!is:liked はそれ以外', async () => {
+        expect(itemIds(await searchItems(`${TOKEN} is:liked`, 1))).toEqual([tid('lk2'), tid('lk4')])
+        expect(itemIds(await searchItems(`${TOKEN} !is:liked`, 1))).toEqual([tid('lk1'), tid('lk3')])
+      })
+
+      test('いいねを上に: 先頭へ寄せ、その中と残りは選んだ並びのまま', async () => {
+        expect(order(await searchItems(TOKEN, 1, 'registered', true))).toEqual(
+          ['lk2', 'lk4', 'lk1', 'lk3'].map(tid),
+        )
+      })
+
+      test('いいねを上に: 逆順でもいいねは先頭 (裏返るのは並べる鍵だけ)', async () => {
+        expect(order(await searchItems(TOKEN, 1, 'registeredDesc', true))).toEqual(
+          ['lk4', 'lk2', 'lk3', 'lk1'].map(tid),
+        )
+      })
+
+      test('立てなければ今までどおりの並び', async () => {
+        expect(order(await searchItems(TOKEN, 1, 'registered'))).toEqual(KEYS.map(tid))
+      })
+
+      // 一覧と同じ並びを歩く。いいねの末尾 (lk4) の次は、残りの先頭 (lk1)
+      test('前後ナビも同じ並びで辿る', async () => {
+        expect(await findListNeighbors(TOKEN, 'registered', tid('lk4'), true)).toEqual({
+          prev: tid('lk2'),
+          next: tid('lk1'),
+        })
+        expect(await findListNeighbors(TOKEN, 'registered', tid('lk4'))).toEqual({
+          prev: tid('lk3'),
+          next: null,
+        })
       })
     })
 

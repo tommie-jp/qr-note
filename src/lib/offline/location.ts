@@ -15,6 +15,7 @@
 
 import 'client-only'
 import { createNotifier } from '@/lib/prefs/externalStore'
+import { DEFAULT_LIKED_FIRST, readLikedFirstFrom } from '@/lib/prefs/likedFirst'
 import { parseSort, type Sort } from '@/lib/validation'
 
 // 値の正本は window.location なので、値は持たずに通知だけ借りる (prefs/externalStore.ts)
@@ -63,4 +64,14 @@ export function subscribeNever(): () => void {
 
 export function serverSortCookie(): Sort {
   return 'updated'
+}
+
+// 「いいねを上に」(docs/136 §2)。並び順と同じく、オンラインの一覧で選んだ値を
+// そのまま使う
+export function readLikedFirstCookie(): boolean {
+  return readLikedFirstFrom(document.cookie)
+}
+
+export function serverLikedFirstCookie(): boolean {
+  return DEFAULT_LIKED_FIRST
 }

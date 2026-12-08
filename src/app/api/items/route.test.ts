@@ -9,6 +9,8 @@ import { reportServerLine } from '@/lib/perf/perfServer'
 const mocks = vi.hoisted(() => ({
   sessionToken: null as string | null,
   validToken: 'valid-session-token',
+  // 「いいねを上に」の cookie (docs/136 §2)。null なら cookie なし
+  likedFirst: null as string | null,
 }))
 
 vi.mock('next/headers', async () => {
@@ -16,10 +18,14 @@ vi.mock('next/headers', async () => {
   return {
     headers: async () => new Headers(),
     cookies: async () => ({
-      get: (name: string) =>
-        name === SESSION_COOKIE_NAME && mocks.sessionToken !== null
+      get: (name: string) => {
+        if (name === 'likedFirst' && mocks.likedFirst !== null) {
+          return { name, value: mocks.likedFirst }
+        }
+        return name === SESSION_COOKIE_NAME && mocks.sessionToken !== null
           ? { name, value: mocks.sessionToken }
-          : undefined,
+          : undefined
+      },
     }),
   }
 })
@@ -46,6 +52,7 @@ const originalDemo = process.env.DEMO_MODE
 beforeEach(() => {
   vi.resetAllMocks()
   mocks.sessionToken = mocks.validToken
+  mocks.likedFirst = null
   delete process.env.DEMO_MODE
   vi.mocked(loadSearchPayload).mockResolvedValue({ payload: PAYLOAD, meta: META, perf: null })
 })
@@ -110,7 +117,22 @@ describe('成功', () => {
       through: 1,
       sort: 'title',
       view: 'image',
+      likedFirst: true,
     })
+  })
+
+  test('「いいねを上に」は cookie から読む。無ければ入、切の cookie なら切 (docs/136 §2)', async () => {
+    await GET(request('?q=a'))
+    mocks.likedFirst = '0'
+    await GET(request('?q=a'))
+
+    expect(vi.mocked(loadSearchPayload).mock.calls.map(([input]) => input.likedFirst)).toEqual([true, false])
+  })
+
+  test('「いいねを上に」は URL からは変えられない', async () => {
+    await GET(request('?likedFirst=0'))
+
+    expect(loadSearchPayload).toHaveBeenCalledWith(expect.objectContaining({ likedFirst: true }))
   })
 
   test('through で 1 ページ目から読み進めた所までをまとめて引く (書き込み後の取り直し)', async () => {
@@ -157,6 +179,7 @@ describe('成功', () => {
       through: 1,
       sort: 'updated',
       view: 'list',
+      likedFirst: true,
     })
   })
 

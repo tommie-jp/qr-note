@@ -16,7 +16,7 @@ const H2 = 'b'.repeat(64)
 const NOW = Date.parse('2026-10-30T12:00:00.000Z')
 
 function note(itemId: string, updatedAt: string, memo = `# ${itemId}`): OfflineItem {
-  return { itemId, memo, title: itemId, tags: [], taskTodo: 0, taskDone: 0, updatedAt, accessedAt: updatedAt, pinned: false }
+  return { itemId, memo, title: itemId, tags: [], taskTodo: 0, taskDone: 0, updatedAt, accessedAt: updatedAt, pinned: false, likedAt: null }
 }
 
 const STORED: OfflineSyncPayload = {
@@ -165,5 +165,48 @@ describe('mergeSyncDelta', () => {
     // Assert: H1 は一覧に無いので捨て、H2 は足し、c… は端末に無い
     expect(merged?.circuits.map((c) => c.hash)).toEqual([H2])
     expect(merged?.circuitsOmitted).toBe(1)
+  })
+})
+
+// いいね (docs/136)。版の組とは別の一覧で運ぶ
+describe('差分のいいね', () => {
+  const LIKED_AT = '2026-10-30T11:45:00.000Z'
+
+  test('一覧に載っているノートにだけ付き、載っていなければ外れる', () => {
+    // Arrange: 写しでは a に付いている。サーバでは a を外して b に付けた
+    const stored: OfflineSyncPayload = {
+      ...STORED,
+      items: STORED.items.map((i) => (i.itemId === 'a' ? { ...i, likedAt: '2026-10-01T00:00:00.000Z' } : i)),
+    }
+
+    // Act
+    const merged = mergeSyncDelta(stored, delta({ liked: [['b', LIKED_AT]] }))
+
+    // Assert
+    expect(merged?.items.map((i) => [i.itemId, i.likedAt])).toEqual([
+      ['b', LIKED_AT],
+      ['a', null],
+    ])
+  })
+
+  test('一覧が来なければ (古い版のサーバ) 写しのいいねを保つ', () => {
+    const stored: OfflineSyncPayload = {
+      ...STORED,
+      items: STORED.items.map((i) => (i.itemId === 'a' ? { ...i, likedAt: LIKED_AT } : i)),
+    }
+
+    const merged = mergeSyncDelta(stored, delta())
+
+    expect(merged?.items.find((i) => i.itemId === 'a')?.likedAt).toBe(LIKED_AT)
+  })
+
+  test('読むとき、形の違う組は落とすだけで差分は読める', () => {
+    const parsed = parseSyncDelta({ ...delta(), liked: [['b', LIKED_AT], ['a'], 'x', ['a', 5]] })
+
+    expect(parsed?.liked).toEqual([['b', LIKED_AT]])
+  })
+
+  test('鍵が無い応答は liked を持たない', () => {
+    expect(parseSyncDelta(delta())?.liked).toBeUndefined()
   })
 })

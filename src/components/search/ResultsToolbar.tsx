@@ -19,6 +19,8 @@ import { parseViewMode, VIEW_MODE_COOKIE } from "@/lib/prefs/viewMode";
 import type { ListDisplay } from "@/lib/prefs/listDisplay";
 import type { Sort } from "@/lib/validation";
 import { buildSearchUrl } from "@/lib/search/url";
+import { setLikedFirst, useLikedFirst } from "@/lib/client/likedFirst";
+import type { BarSlotToggle } from "@/components/bottombar/BarSlot";
 import { LIST_HIDDEN, listHiddenQuery } from "@/modules/listScope";
 import { RESULT_VIEWS } from "@/modules/registry";
 
@@ -93,17 +95,13 @@ export function ResultsToolbar({
         variant="inline"
       />
       </span>
-      {/* 検索語は hidden で持ち回す (並び替えで検索語が消えては困る) */}
-      <SortSlot
-        spec={SEARCH_SORT_SPEC}
+      <SearchSortSlot
+        query={query}
         sort={sort}
         action={sortAction}
-        cookieName={SORT_COOKIE}
-        hidden={<input type="hidden" name="q" value={query} />}
         open={openMenu === "sort"}
         onOpen={openSort}
         onClose={closeMenu}
-        variant="inline"
       />
       {selectModeButton(selectMode, selectMode ? exit : enter)}
       {tailLinks(query, sort, counts)}
@@ -206,6 +204,59 @@ function useSlotMenus() {
   const openView = useCallback(() => setOpenMenu("view"), []);
   const openSort = useCallback(() => setOpenMenu("sort"), []);
   return { openMenu, closeMenu, openView, openSort };
+}
+
+// 検索一覧の並び順の釦。メニューの下段に「いいねを上に」を持つ (docs/136 §2)
+function SearchSortSlot({
+  query,
+  sort,
+  action,
+  open,
+  onOpen,
+  onClose,
+}: {
+  query: string;
+  sort: Sort;
+  action: SlotAction;
+  open: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+}) {
+  const toggles = useSortToggles();
+  return (
+    <SortSlot
+      spec={SEARCH_SORT_SPEC}
+      sort={sort}
+      action={action}
+      cookieName={SORT_COOKIE}
+      // 検索語は hidden で持ち回す (並び替えで検索語が消えては困る)
+      hidden={<input type="hidden" name="q" value={query} />}
+      open={open}
+      onOpen={onOpen}
+      onClose={onClose}
+      variant="inline"
+      toggles={toggles}
+    />
+  );
+}
+
+// 並び順のメニューの下段 (docs/136 §2)。「いいねを上に」は並びの種別・向きとは
+// 独立に掛かる入れ切りで、cookie に覚える (lib/client/likedFirst.ts)。
+// 保存に失敗したらチェックは元へ戻る。握りつぶさず記録にも残す
+function useSortToggles(): BarSlotToggle[] {
+  const likedFirst = useLikedFirst();
+  return [
+    {
+      key: "likedFirst",
+      label: "いいねを上に",
+      checked: likedFirst,
+      onToggle: () => {
+        setLikedFirst(!likedFirst).catch((error: unknown) => {
+          console.warn("「いいねを上に」を保存できませんでした", error);
+        });
+      },
+    },
+  ];
 }
 
 // 表示モードの釦 (循環の釦かメニューの行) の submit を拾って、押した瞬間に切り替える。

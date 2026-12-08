@@ -59,9 +59,9 @@ function balanceParens(tokens: Token[]): Token[] {
 function exprKey(expr: SearchExpr): string {
   switch (expr.op) {
     case 'term':
-      // untagged は値を持たない語。kind だけで一意になる
-      return expr.term.kind === 'untagged'
-        ? 'untagged'
+      // untagged・liked は値を持たない語。kind だけで一意になる
+      return expr.term.kind === 'untagged' || expr.term.kind === 'liked'
+        ? expr.term.kind
         : `${expr.term.kind}:${expr.term.value}`
     case 'not':
       return `!(${exprKey(expr.child)})`

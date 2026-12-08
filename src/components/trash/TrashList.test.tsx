@@ -23,6 +23,7 @@ function makeItem(overrides: Partial<Item> = {}): Item {
     deletedAt: new Date("2026-07-15T03:04:05Z"),
     publicAt: null,
     offlinePin: false,
+    likedAt: null,
     eventStart: null,
     eventEnd: null,
     eventRepeat: null,

@@ -36,6 +36,10 @@ export function termCondition(term: SearchTerm): Prisma.Sql {
     // 配列なので cardinality だけで判定できる (NULL の三値論理は出ない)
     case 'untagged':
       return Prisma.sql`cardinality(tags) = 0`
+    // いいねを付けたノート (docs/136 §3)。IS NOT NULL は必ず真偽を返すので、
+    // 列が NULL 許容でも上位の NOT が三値論理で化けない
+    case 'liked':
+      return Prisma.sql`liked_at IS NOT NULL`
     // 旧番号の前方一致 (item_no ILIKE 語%) は列ごと無くなった。旧番号は本文の
     // タグ `#1003` になったので、全文検索 (PGroonga の bigram) にもタグ検索にも
     // そのまま当たる (docs/107 §4-5)
@@ -159,7 +163,8 @@ export const ITEM_COLUMNS = Prisma.sql`
   accessed_at AS "accessedAt",
   deleted_at  AS "deletedAt",
   public_at   AS "publicAt",
-  offline_pin AS "offlinePin"
+  offline_pin AS "offlinePin",
+  liked_at    AS "likedAt"
 `
 
 // ソート句。PGroonga のスコアは小テーブルで seq scan になり効かないため、
@@ -169,6 +174,9 @@ export const ITEM_COLUMNS = Prisma.sql`
 // 句の組み立ては prefs/sortOrder.ts の純関数が持つ (DATABASE_URL 無しでテストする
 // ため)。**Prisma.raw に渡してよいのは、あちらが自前の定数しか返さないから** —
 // 引数の文字列が SQL へ混ざる余地はない (prefs/sortOrder.ts のコメントと対)。
-export function buildOrderBy(sort: TrashSort): Prisma.Sql {
-  return Prisma.raw(`ORDER BY ${orderByClause(sort)}`)
+//
+// likedFirst … いいねを付けたノートを先頭へ寄せる (docs/136 §2)。検索一覧と
+// 特性表だけが立てる。ゴミ箱・進捗の表・健康グラフは立てない
+export function buildOrderBy(sort: TrashSort, likedFirst = false): Prisma.Sql {
+  return Prisma.raw(`ORDER BY ${orderByClause(sort, likedFirst)}`)
 }

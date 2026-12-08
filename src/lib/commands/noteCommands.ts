@@ -11,7 +11,7 @@ import { renderCircuits } from '@/lib/circuit/cache'
 import type { SaveBase } from '@/lib/editor/saveBase'
 import { noteSnapshot, type SaveState } from '@/lib/editor/saveState'
 import { recordMeasurement } from '@/lib/health/healthEdit'
-import { recordItemAccess, setItemPublic } from '@/lib/items/flags'
+import { recordItemAccess, setItemLiked, setItemPublic } from '@/lib/items/flags'
 import { hasNoteNumber } from '@/lib/items/noteNumber'
 import { nextFreeNoteNumber } from '@/lib/items/noteNumber.server'
 import { getItem } from '@/lib/items/read'
@@ -165,5 +165,12 @@ export async function assignNoteNumber(itemId: string): Promise<Item> {
 export async function setNotePublic(itemId: string, isPublic: boolean): Promise<Item> {
   await setItemPublic(itemId, isPublic)
   revalidatePublicView(itemId)
+  return reloadItem(itemId)
+}
+
+// いいね (docs/136)。望む状態を受け取る (連打で逆に倒れない)。
+// 公開ビューには出さない印なので、あちらの描き直しは要らない
+export async function setNoteLiked(itemId: string, liked: boolean): Promise<Item> {
+  await setItemLiked(itemId, liked)
   return reloadItem(itemId)
 }

@@ -61,6 +61,9 @@ function matchesTerm(entry: OfflineIndexEntry, term: SearchTerm): boolean {
     // タグの無いノート (docs/86 §5)。termCondition の cardinality(tags) = 0 と対
     case 'untagged':
       return entry.item.tags.length === 0
+    // いいねを付けたノート (docs/136 §3)。termCondition の liked_at IS NOT NULL と対
+    case 'liked':
+      return entry.item.likedAt !== null
     case 'text': {
       return entry.haystack.includes(normalizeTag(term.value))
     }

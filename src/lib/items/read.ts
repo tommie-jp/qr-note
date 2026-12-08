@@ -100,6 +100,8 @@ export async function findListNeighbors(
   query: string,
   sort: Sort,
   itemId: string,
+  // 一覧と同じ「いいねを上に」(docs/136 §2)。一覧と違う値だと隣がずれる
+  likedFirst = false,
 ): Promise<ListNeighbors> {
   // 並び順は prefs/sortOrder.ts の定数のみ (buildOrderBy と同じ理由で raw に通せる)。
   // WINDOW 句で 1 度だけ書き、lag と lead が必ず同じ並びを見るようにする
@@ -110,7 +112,7 @@ export async function findListNeighbors(
              (lead(id) OVER w)::text AS next
       FROM items
       ${buildNeighborsWhere(query, itemId)}
-      WINDOW w AS (ORDER BY ${Prisma.raw(orderByClause(sort))})
+      WINDOW w AS (ORDER BY ${Prisma.raw(orderByClause(sort, likedFirst))})
     )
     SELECT prev, next FROM ordered WHERE id = ${itemId}::uuid
   `

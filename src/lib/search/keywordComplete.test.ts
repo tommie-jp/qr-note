@@ -81,12 +81,13 @@ describe('keywordContextAtCursor', () => {
 
 describe('matchKeywords', () => {
   test('offers all is: keywords from a single i', () => {
-    expect(matchKeywords('i')).toEqual(['is:todo', 'is:done', 'is:untagged'])
+    expect(matchKeywords('i')).toEqual(['is:todo', 'is:done', 'is:untagged', 'is:liked'])
   })
 
   test('narrows down as the word grows', () => {
     expect(matchKeywords('is:t')).toEqual(['is:todo'])
     expect(matchKeywords('is:u')).toEqual(['is:untagged'])
+    expect(matchKeywords('is:l')).toEqual(['is:liked'])
   })
 
   test('returns nothing when the word is already a whole keyword', () => {
@@ -105,5 +106,6 @@ describe('matchKeywords', () => {
     expect(SEARCH_KEYWORDS).toContain('is:todo')
     expect(SEARCH_KEYWORDS).toContain('is:done')
     expect(SEARCH_KEYWORDS).toContain('is:untagged')
+    expect(SEARCH_KEYWORDS).toContain('is:liked')
   })
 })

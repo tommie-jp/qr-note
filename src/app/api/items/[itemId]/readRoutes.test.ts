@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   sessionToken: null as string | null,
   validToken: 'valid-session-token',
   sortCookie: undefined as string | undefined,
+  // 「いいねを上に」の cookie (docs/136 §2)
+  likedFirstCookie: undefined as string | undefined,
 }))
 
 vi.mock('next/headers', async () => {
@@ -25,6 +27,9 @@ vi.mock('next/headers', async () => {
         }
         if (name === 'sort' && mocks.sortCookie !== undefined) {
           return { name, value: mocks.sortCookie }
+        }
+        if (name === 'likedFirst' && mocks.likedFirstCookie !== undefined) {
+          return { name, value: mocks.likedFirstCookie }
         }
         return undefined
       },
@@ -67,6 +72,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   mocks.sessionToken = mocks.validToken
   mocks.sortCookie = undefined
+  mocks.likedFirstCookie = undefined
   delete process.env.DEMO_MODE
   vi.mocked(getItem).mockResolvedValue(null)
   vi.mocked(loadNoteRender).mockResolvedValue({ matrices: [], health: [], attachmentBytes: 0 })
@@ -171,7 +177,7 @@ describe('neighbors', () => {
     const res = await call(neighbors.GET, { query: '?q=%20抵抗%20&sort=title' })
 
     // 一覧と同じ集合 (予定を除く。docs/132) を歩く。返す query は検索窓の式のまま
-    expect(findListNeighbors).toHaveBeenCalledWith('!#予定 (抵抗)', 'title', ID)
+    expect(findListNeighbors).toHaveBeenCalledWith('!#予定 (抵抗)', 'title', ID, true)
     expect((await res.json()).data).toEqual({ prev: PREV, next: null, query: '抵抗', sort: 'title' })
   })
 
@@ -180,7 +186,16 @@ describe('neighbors', () => {
 
     await call(neighbors.GET, { query: '?q=abc' })
 
-    expect(findListNeighbors).toHaveBeenCalledWith('!#予定 (abc)', 'accessed', ID)
+    expect(findListNeighbors).toHaveBeenCalledWith('!#予定 (abc)', 'accessed', ID, true)
+  })
+
+  // 一覧 (api/items) と同じ cookie を読む。食い違うと「次」が一覧の隣とずれる (docs/136 §2)
+  test('「いいねを上に」を切った cookie なら、前後もいいねを寄せずに引く', async () => {
+    mocks.likedFirstCookie = '0'
+
+    await call(neighbors.GET, { query: '?q=abc' })
+
+    expect(findListNeighbors).toHaveBeenCalledWith('!#予定 (abc)', 'updated', ID, false)
   })
 
   test('検索語が無ければ前後とも null で、検索しない', async () => {

@@ -151,7 +151,7 @@ describe('syncOfflineItems', () => {
 describe('差分', () => {
   const H1 = 'a'.repeat(64)
   const item = (itemId: string, updatedAt: string, memo = `# ${itemId}`) => ({
-    itemId, memo, title: itemId, tags: [], taskTodo: 0, taskDone: 0, updatedAt, accessedAt: updatedAt, pinned: false,
+    itemId, memo, title: itemId, tags: [], taskTodo: 0, taskDone: 0, updatedAt, accessedAt: updatedAt, pinned: false, likedAt: null,
   })
   const cursor = new Date(Date.now() - 60_000).toISOString()
   const STORED = {

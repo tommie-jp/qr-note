@@ -13,6 +13,7 @@ import { useSwipeDrawer } from "./useSwipeDrawer";
 import { TrashIcon } from "../../icons";
 import { RowActionMenu } from "./RowActionMenu";
 import { editRowAction } from "./editAction";
+import { likeRowAction } from "./likeAction";
 import {
   RowActionButtons,
   RowMenuTrigger,
@@ -43,6 +44,8 @@ interface SwipeToTrashRowProps {
   // 読み上げで名乗るノートの呼び名 (lib/items/noteName.ts)
   name: string;
   swipe: RowSwipe;
+  // いいねを付けてあるか (docs/136)。メニューの「いいね」/「いいねを外す」を出し分ける
+  liked: boolean;
   // 小 … 削除で高さ 0 へ潰す。大 … 高さが可変・グリッドで隣に揃うので
   // 潰さずフェードで消す (docs/43 §9-1)。
   view: "compact" | "card";
@@ -73,6 +76,7 @@ export function SwipeToTrashRow({
   itemId,
   name,
   swipe,
+  liked,
   view,
   liClassName = "",
   children,
@@ -109,6 +113,7 @@ export function SwipeToTrashRow({
   // 描き直す軽い部品で、同一性に依存する所が無い
   const actions: RowAction[] = [
     editRowAction(itemId),
+    likeRowAction(itemId, liked),
     {
       key: "trash",
       label: "ゴミ箱へ移動",

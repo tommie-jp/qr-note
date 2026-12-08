@@ -24,6 +24,9 @@ export interface ItemDto {
   deletedAt: string | null
   publicAt: string | null
   offlinePin: boolean
+  // いいね (docs/136)。省略可にしているのは、この列を知らない版のサーバ・
+  // 控えの応答も受けるため (無ければ「いいねなし」に倒す)
+  likedAt?: string | null
   // 予定の派生列 (docs/126 §1-2)。省略可にしているのは、この列を知らない
   // 版のサーバ・控えの応答も受けるため (読めなければ null に倒す)
   eventStart?: string | null
@@ -46,6 +49,7 @@ export function toItemDto(item: Item): ItemDto {
     deletedAt: item.deletedAt?.toISOString() ?? null,
     publicAt: item.publicAt?.toISOString() ?? null,
     offlinePin: item.offlinePin,
+    likedAt: item.likedAt?.toISOString() ?? null,
     eventStart: item.eventStart?.toISOString() ?? null,
     eventEnd: item.eventEnd?.toISOString() ?? null,
     eventRepeat: item.eventRepeat,
@@ -61,6 +65,7 @@ export function reviveItem(dto: ItemDto): Item {
     accessedAt: new Date(dto.accessedAt),
     deletedAt: dto.deletedAt === null ? null : new Date(dto.deletedAt),
     publicAt: dto.publicAt === null ? null : new Date(dto.publicAt),
+    likedAt: dto.likedAt ? new Date(dto.likedAt) : null,
     eventStart: dto.eventStart ? new Date(dto.eventStart) : null,
     eventEnd: dto.eventEnd ? new Date(dto.eventEnd) : null,
     eventRepeat: dto.eventRepeat ?? null,
@@ -83,7 +88,7 @@ function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0
 }
 
-// 予定の派生列は知らない版の応答では無い (undefined) ので、無いのも認める
+// 予定の派生列・いいねは知らない版の応答では無い (undefined) ので、無いのも認める
 function optional(check: (value: unknown) => boolean): (value: unknown) => boolean {
   return (value) => value === undefined || check(value)
 }
@@ -102,6 +107,7 @@ const FIELD_CHECKS: Partial<Record<keyof ItemDto, (value: unknown) => boolean>> 
   deletedAt: isNullableIsoDate,
   publicAt: isNullableIsoDate,
   offlinePin: (value) => typeof value === 'boolean',
+  likedAt: optional(isNullableIsoDate),
   eventStart: optional(isNullableIsoDate),
   eventEnd: optional(isNullableIsoDate),
   eventRepeat: optional((value) => value === null || isString(value)),

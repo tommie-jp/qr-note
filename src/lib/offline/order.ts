@@ -77,12 +77,22 @@ function primaryComparator(sort: Sort): (a: OfflineItem, b: OfflineItem) => numb
 }
 
 // 検索結果を並べ替えた**新しい配列**を返す (Array#sort は元を書き換えるため)。
+//
+// likedFirst … いいねを付けたノートを先頭へ寄せる (docs/136 §2)。
+// prefs/sortOrder.ts の `(liked_at IS NOT NULL) DESC` と対で、向きを問わず先頭
 export function sortOfflineItems(
   items: readonly OfflineItem[],
   sort: Sort,
+  likedFirst = false,
 ): OfflineItem[] {
   const primary = primaryComparator(sort)
+  const liked = likedFirst ? compareLikedFirst : () => 0
   return [...items].sort(
-    (a, b) => primary(a, b) || compareText(a.itemId, b.itemId),
+    (a, b) => liked(a, b) || primary(a, b) || compareText(a.itemId, b.itemId),
   )
+}
+
+// いいねの有無だけを比べる (付けた時刻の新旧は見ない。SQL 側と同じ)
+function compareLikedFirst(a: OfflineItem, b: OfflineItem): number {
+  return Number(b.likedAt !== null) - Number(a.likedAt !== null)
 }

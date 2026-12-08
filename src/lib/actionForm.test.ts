@@ -92,6 +92,7 @@ describe('conflictState', () => {
     deletedAt: new Date(4_000),
     publicAt: null,
     offlinePin: false,
+    likedAt: null,
     eventStart: null,
     eventEnd: null,
     eventRepeat: null,

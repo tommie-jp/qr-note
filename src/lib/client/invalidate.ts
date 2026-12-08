@@ -77,3 +77,10 @@ export function everythingChanged(): void {
   circuitsCache.invalidate()
   invalidateLists()
 }
+
+// 一覧の並びの決まりが変わったとき (「いいねを上に」の切り替え。docs/136 §2)。
+// ノートの中身は変わっていないので、古くするのは並びを持つ控えだけ
+export function listOrderChanged(): void {
+  listCache.invalidate()
+  neighborsCache.invalidate()
+}

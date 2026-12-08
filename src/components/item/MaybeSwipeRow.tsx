@@ -7,6 +7,8 @@ interface MaybeSwipeRowProps {
   name: string;
   // スワイプ削除の袋。無ければ素の li で包む (選択モード・ゴミ箱の一覧)
   swipe?: RowSwipe;
+  // いいねを付けてあるか (docs/136)。⋯ メニューの項目の出し分けに使う
+  liked: boolean;
   view: "compact" | "card";
   // カードの枠 (CARD_FRAME_CLASS)。小・中表示では ul が枠を持つので渡さない
   frameClassName?: string;
@@ -27,6 +29,7 @@ export function MaybeSwipeRow({
   itemId,
   name,
   swipe,
+  liked,
   view,
   frameClassName,
   skipOffscreenClass,
@@ -38,6 +41,7 @@ export function MaybeSwipeRow({
         itemId={itemId}
         name={name}
         swipe={swipe}
+        liked={liked}
         view={view}
         liClassName={`${skipOffscreenClass ?? ""} ${frameClassName ?? ""}`}
       >

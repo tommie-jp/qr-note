@@ -1,4 +1,4 @@
-// ノートの印を書く DB 操作 (公開・オフラインの印・アクセス順)。
+// ノートの印を書く DB 操作 (公開・オフラインの印・いいね・アクセス順)。
 // どれも本文の変更ではないので updated_at を動かさない
 // (docs/93-リファクタリング計画.md §4-1)。
 import 'server-only'
@@ -62,6 +62,31 @@ export async function setItemOfflinePin(itemId: string, pinned: boolean): Promis
     itemId,
     Prisma.sql`offline_pin = ${pinned}`,
     Prisma.sql`offline_pin <> ${pinned}`,
+  )
+}
+
+// --- いいね (docs/136-いいね計画.md) ---
+
+// いいねを付ける / 外す。望む状態を受け取る (setItemPublic と同じ約束)。
+//
+// **updated_at は触らない。** いいねは本文の変更ではなく、付けただけで
+// 更新順の先頭に来るのは嘘になる。編集競合の判定 (updated_at を版に使う。
+// docs/87) にも掛からない。
+//
+// 既に付いているノートへもう一度「付ける」を送っても liked_at を進めない
+// (押し直すたびに日時が今へ動くのは嘘になる。public_at と同じ)
+export async function setItemLiked(itemId: string, liked: boolean): Promise<number> {
+  if (liked) {
+    return updateItemQuietly(
+      itemId,
+      Prisma.sql`liked_at = now()`,
+      Prisma.sql`liked_at IS NULL`,
+    )
+  }
+  return updateItemQuietly(
+    itemId,
+    Prisma.sql`liked_at = NULL`,
+    Prisma.sql`liked_at IS NOT NULL`,
   )
 }
 

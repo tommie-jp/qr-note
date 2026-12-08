@@ -43,6 +43,7 @@ const DTO = {
   deletedAt: null,
   publicAt: null,
   offlinePin: false,
+  likedAt: null,
   eventStart: null,
   eventEnd: null,
   eventRepeat: null,
@@ -170,6 +171,16 @@ describe('ノート 1 件の操作', () => {
 
     // Assert
     expect(calls[0]).toEqual({ url: `/api/items/${ID}/public`, method: 'PUT', body: { isPublic: true } })
+  })
+
+  test('いいねは form の liked=1 を真偽にして送る (docs/136)', async () => {
+    // Act
+    await actions.setItemLikedAction(form([['itemId', ID], ['liked', '1']]))
+    await actions.setItemLikedAction(form([['itemId', ID], ['liked', '0']]))
+
+    // Assert
+    expect(calls[0]).toEqual({ url: `/api/items/${ID}/like`, method: 'PUT', body: { liked: true } })
+    expect(calls[1]).toEqual({ url: `/api/items/${ID}/like`, method: 'PUT', body: { liked: false } })
   })
 
   test('開いた記録は失敗しても投げず、401 でも画面を読み直さない', async () => {

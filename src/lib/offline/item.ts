@@ -36,6 +36,10 @@ export interface OfflineItem {
   // true のノートは添付の原寸・シークレット断片まで端末へ持ち出す
   // (pinCache.ts)。表示にも使う — 印の付いたノートは一覧で見分けられる
   pinned: boolean
+  // いいねを付けた日時 (docs/136)。付けていなければ null。圏外の一覧でも
+  // 「いいねを上に」と `is:liked` が同じに効くよう運ぶ。
+  // **古い版のアプリが書いた写しには無い** — 読めなければ null に倒す
+  likedAt: string | null
 }
 
 // 端末へ持ち出す回路図 1 枚 (docs/65-オフライン対応計画.md §8)。
@@ -141,6 +145,8 @@ export function parseOfflineItem(value: unknown): OfflineItem | null {
     // 旗が読めなければ「印なし」に倒す。誤って true にすると、印を付けて
     // いないノートの添付まで黙って落とし始める (通信量を払うのは利用者)
     pinned: row.pinned === true,
+    // 読めなければ「いいねなし」。日時の形までは見ない — 使うのは有無だけ
+    likedAt: typeof row.likedAt === 'string' && row.likedAt !== '' ? row.likedAt : null,
   }
 }
 

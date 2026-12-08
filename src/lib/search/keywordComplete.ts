@@ -12,12 +12,12 @@ import {
   isTokenBoundary,
   type CompleteRange,
 } from '@/lib/search/queryComplete'
-import { UNTAGGED_TOKEN } from '@/lib/search/types'
+import { LIKED_TOKEN, UNTAGGED_TOKEN } from '@/lib/search/types'
 
 // 補完できる検索キーワード。増えてもここへ足すだけで UI は変わらない。
 // 検索側の実装は search/parse.ts の parseSearchExpr (docs/56-チェック検索計画.md、
-// is:untagged は docs/86 §5)。綴りの正本は search/types.ts の定数
-export const SEARCH_KEYWORDS = ['is:todo', 'is:done', UNTAGGED_TOKEN] as const
+// is:untagged は docs/86 §5、is:liked は docs/136 §3)。綴りの正本は search/types.ts の定数
+export const SEARCH_KEYWORDS = ['is:todo', 'is:done', UNTAGGED_TOKEN, LIKED_TOKEN] as const
 
 // キーワードを構成する 1 文字。`:` を含むのが要点 —
 // `is:t` まで打った状態を 1 つのトークンとして扱いたい。

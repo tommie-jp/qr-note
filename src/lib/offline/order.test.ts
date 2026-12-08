@@ -15,6 +15,7 @@ function item(over: Partial<OfflineItem> = {}): OfflineItem {
     updatedAt: '2026-08-01T00:00:00.000Z',
     accessedAt: '2026-08-01T00:00:00.000Z',
     pinned: false,
+    likedAt: null,
     ...over,
   }
 }
@@ -91,5 +92,31 @@ describe('sortOfflineItems', () => {
     // Assert
     expect(items.map((i) => i.itemId)).toEqual(['b', 'a'])
     expect(sorted.map((i) => i.itemId)).toEqual(['a', 'b'])
+  })
+})
+
+// いいねを上に (docs/136-いいね計画.md §2)。prefs/sortOrder.ts の前置きと対
+describe('sortOfflineItems の likedFirst', () => {
+  const items = [
+    item({ itemId: 'a', updatedAt: '2026-08-03T00:00:00.000Z' }),
+    item({ itemId: 'b', updatedAt: '2026-08-01T00:00:00.000Z', likedAt: '2026-08-05T00:00:00.000Z' }),
+    item({ itemId: 'c', updatedAt: '2026-08-02T00:00:00.000Z', likedAt: '2026-08-09T00:00:00.000Z' }),
+  ]
+
+  test('いいねを先頭へ寄せ、その中と残りは選んだ並びのまま', () => {
+    expect(sortOfflineItems(items, 'updated', true).map((i) => i.itemId)).toEqual(['c', 'b', 'a'])
+  })
+
+  test('逆順でもいいねは先頭 (裏返るのは並べる鍵だけ)', () => {
+    expect(sortOfflineItems(items, 'updatedAsc', true).map((i) => i.itemId)).toEqual(['b', 'c', 'a'])
+  })
+
+  test('付けた時刻の新旧では並べない (有無だけを見る)', () => {
+    expect(sortOfflineItems(items, 'registered', true).map((i) => i.itemId)).toEqual(['b', 'c', 'a'])
+  })
+
+  test('立てなければ今までどおり', () => {
+    expect(order(items, 'updated')).toEqual(['a', 'c', 'b'])
+    expect(sortOfflineItems(items, 'updated', false).map((i) => i.itemId)).toEqual(['a', 'c', 'b'])
   })
 })

@@ -23,3 +23,6 @@ export const task = (value: TaskState): SearchExpr => ({
 
 // タグの無いノートの絞り込み (docs/86 §5 未分類フォルダー)
 export const untagged: SearchExpr = { op: 'term', term: { kind: 'untagged' } }
+
+// いいねを付けたノートの絞り込み (docs/136 §3)
+export const liked: SearchExpr = { op: 'term', term: { kind: 'liked' } }

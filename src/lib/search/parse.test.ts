@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { and, not, or, t, tag, task, untagged } from '@/test/searchExpr'
+import { and, liked, not, or, t, tag, task, untagged } from '@/test/searchExpr'
 import { parseSearchExpr } from './parse'
 import { MAX_SEARCH_TERMS, type SearchExpr } from './types'
 
@@ -375,5 +375,30 @@ describe('is:untagged', () => {
 
   test('引用すればリテラルの全文検索になる', () => {
     expect(parseSearchExpr('"is:untagged"')).toEqual(t('is:untagged'))
+  })
+})
+
+describe('is:liked (docs/136 §3)', () => {
+  test('is:liked は liked 語になる', () => {
+    expect(parseSearchExpr('is:liked')).toEqual(liked)
+  })
+
+  test('大文字・全角でも同じ語になる', () => {
+    expect(parseSearchExpr('IS:LIKED')).toEqual(liked)
+    expect(parseSearchExpr('ｉｓ：ｌｉｋｅｄ')).toEqual(liked)
+  })
+
+  test('他の語と組める・否定できる', () => {
+    expect(parseSearchExpr('抵抗 is:liked')).toEqual(and(t('抵抗'), liked))
+    expect(parseSearchExpr('!is:liked')).toEqual(not(liked))
+  })
+
+  test('同じ語を 2 度書いても 1 つに畳む (未分類とは別の語として)', () => {
+    expect(parseSearchExpr('is:liked is:liked')).toEqual(liked)
+    expect(parseSearchExpr('is:liked is:untagged')).toEqual(and(liked, untagged))
+  })
+
+  test('引用すればただの語', () => {
+    expect(parseSearchExpr('"is:liked"')).toEqual(t('is:liked'))
   })
 })

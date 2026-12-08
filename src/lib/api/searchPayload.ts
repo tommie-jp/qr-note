@@ -56,6 +56,9 @@ export interface SearchInput {
   through?: number
   sort: Sort
   view: ViewMode
+  // いいねを付けたノートを先頭へ寄せるか (docs/136 §2)。口 (api/items) が
+  // cookie から読んで渡す。省くと寄せない
+  likedFirst?: boolean
 }
 
 const EMPTY_PROPS: ItemPropsResult = { rows: [], omitted: 0 }
@@ -67,6 +70,7 @@ export async function loadSearchPayload({
   through = 1,
   sort,
   view,
+  likedFirst = false,
 }: SearchInput): Promise<{
   payload: SearchPayload
   meta: PageMeta
@@ -86,10 +90,10 @@ export async function loadSearchPayload({
   const [result, props, trashCount, progress, hiddenCount] = await Promise.all([
     t.time('検索', () =>
       first && through > 1
-        ? searchItems(scoped, through, sort)
-        : searchItemsPage(scoped, page, sort, Math.max(page, through)),
+        ? searchItems(scoped, through, sort, likedFirst)
+        : searchItemsPage(scoped, page, sort, Math.max(page, through), likedFirst),
     ),
-    showProps ? t.time('特性', () => searchItemProps(scoped, sort)) : Promise.resolve(EMPTY_PROPS),
+    showProps ? t.time('特性', () => searchItemProps(scoped, sort, likedFirst)) : Promise.resolve(EMPTY_PROPS),
     first ? t.time('ゴミ箱', () => countTrashedItems()) : Promise.resolve(0),
     showProgress ? t.time('進捗', () => countTaskProgress(scoped)) : Promise.resolve(EMPTY_PROGRESS),
     hiddenQuery === null ? Promise.resolve(0) : t.time('予定', () => countSearchItems(hiddenQuery)),

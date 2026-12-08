@@ -7,12 +7,13 @@ import { commitNoteVersion, restoreNoteVersion } from '@/lib/commands/historyCom
 import {
   assignNoteNumber,
   recordHealth,
+  setNoteLiked,
   setNotePublic,
   toggleTask,
 } from '@/lib/commands/noteCommands'
 import { MAX_TEXT_LENGTH } from '@/lib/validation'
 
-// /api/items/:itemId の下の書く口 (tasks・health・number・public・history)。
+// /api/items/:itemId の下の書く口 (tasks・health・number・public・like・history)。
 // もとは Server Action の門番の順 (ログイン → デモ拒否 → 入力) を
 // app/actions.test.ts が押さえていた。いまは route の門番 (本物) が持つので
 // ここで押さえ直す。書く本体 (lib/commands) は偽物 — 振る舞いは
@@ -45,6 +46,7 @@ vi.mock('@/lib/auth/sessionStore', () => ({
 vi.mock('@/lib/commands/noteCommands', () => ({
   assignNoteNumber: vi.fn(),
   recordHealth: vi.fn(),
+  setNoteLiked: vi.fn(),
   setNotePublic: vi.fn(),
   toggleTask: vi.fn(),
 }))
@@ -57,6 +59,7 @@ const tasks = await import('./tasks/route')
 const health = await import('./health/route')
 const number = await import('./number/route')
 const publicRoute = await import('./public/route')
+const like = await import('./like/route')
 const history = await import('./history/route')
 
 const ID = '00000000-0000-7000-8000-000000000001'
@@ -75,6 +78,7 @@ const ITEM = {
   deletedAt: null,
   publicAt: null,
   offlinePin: false,
+  likedAt: null,
   eventStart: null,
   eventEnd: null,
   eventRepeat: null,
@@ -105,6 +109,8 @@ const ROUTES: ReadonlyArray<[string, Handler, string, unknown, boolean]> = [
   ['health', health.POST, 'POST', HEALTH, false],
   ['number', number.POST, 'POST', undefined, true],
   ['public', publicRoute.PUT, 'PUT', { isPublic: true }, true],
+  // いいねはデモでも通す (編集と同じく試せる操作。docs/136)
+  ['like', like.PUT, 'PUT', { liked: true }, false],
   ['history', history.POST, 'POST', { op: 'commit', message: 'm' }, true],
 ]
 
@@ -113,6 +119,7 @@ const ALL_COMMANDS = [
   recordHealth,
   assignNoteNumber,
   setNotePublic,
+  setNoteLiked,
   commitNoteVersion,
   restoreNoteVersion,
 ]
@@ -134,6 +141,7 @@ beforeEach(() => {
   vi.mocked(recordHealth).mockResolvedValue(ITEM)
   vi.mocked(assignNoteNumber).mockResolvedValue(ITEM)
   vi.mocked(setNotePublic).mockResolvedValue(ITEM)
+  vi.mocked(setNoteLiked).mockResolvedValue(ITEM)
   vi.mocked(commitNoteVersion).mockResolvedValue('committed')
   vi.mocked(restoreNoteVersion).mockResolvedValue(ITEM)
 })
@@ -284,6 +292,20 @@ describe('public', () => {
   test.each([['1'], [1], [null]])('isPublic=%j は 400 (望む状態は真偽値だけ)', async (isPublic) => {
     expect((await call(publicRoute.PUT, 'PUT', { isPublic })).status).toBe(400)
     expect(setNotePublic).not.toHaveBeenCalled()
+  })
+})
+
+describe('like (docs/136)', () => {
+  test.each([true, false])('liked=%s を本体へ渡し、書いたノートを返す', async (liked) => {
+    const res = await call(like.PUT, 'PUT', { liked })
+
+    expect(setNoteLiked).toHaveBeenCalledWith(ID, liked)
+    expect(await res.json()).toEqual(ITEM_ENVELOPE)
+  })
+
+  test.each([['1'], [1], [null]])('liked=%j は 400 (望む状態は真偽値だけ)', async (liked) => {
+    expect((await call(like.PUT, 'PUT', { liked })).status).toBe(400)
+    expect(setNoteLiked).not.toHaveBeenCalled()
   })
 })
 

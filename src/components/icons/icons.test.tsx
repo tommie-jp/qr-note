@@ -29,6 +29,8 @@ const PROP_VARIANTS: Readonly<
   EyeIcon: [{ hidden: false }, { hidden: true }],
   MenuToggleIcon: [{ isOpen: false }, { isOpen: true }],
   PinIcon: [{ pinned: false }, { pinned: true }],
+  // 行の題の頭の小さな印は 14px に縮めて使う (rowParts.tsx)
+  LikeIcon: [{ liked: false }, { liked: true }, { liked: true, sizeClass: "size-3.5 shrink-0" }],
   PlayBadgeIcon: [{}, { sizeClass: "size-8" }],
 };
 

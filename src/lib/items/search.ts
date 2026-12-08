@@ -67,6 +67,9 @@ export async function searchItems(
   query: string,
   page: number,
   sort: Sort = 'updated',
+  // いいねを付けたノートを先頭へ寄せるか (docs/136 §2)。searchItemsPage・
+  // searchItemProps・前後ナビ (findListNeighbors) と必ず同じ値を渡す
+  likedFirst = false,
 ): Promise<ItemSearchResult> {
   const where = buildWhere(query)
 
@@ -77,7 +80,7 @@ export async function searchItems(
     SELECT ${ITEM_COLUMNS}
     FROM items
     ${where}
-    ${buildOrderBy(sort)}
+    ${buildOrderBy(sort, likedFirst)}
     LIMIT ${limit}
   `
 
@@ -96,6 +99,7 @@ export async function searchItemsPage(
   page: number,
   sort: Sort = 'updated',
   through: number = page,
+  likedFirst = false,
 ): Promise<ItemSearchResult> {
   const where = buildWhere(query)
 
@@ -106,7 +110,7 @@ export async function searchItemsPage(
     SELECT ${ITEM_COLUMNS}
     FROM items
     ${where}
-    ${buildOrderBy(sort)}
+    ${buildOrderBy(sort, likedFirst)}
     LIMIT ${(last - safePage + 1) * PAGE_SIZE}
     OFFSET ${(safePage - 1) * PAGE_SIZE}
   `
@@ -129,12 +133,13 @@ export async function searchItemRows<T>(
   columns: Prisma.Sql,
   sort: TrashSort,
   limit: number,
+  likedFirst = false,
 ): Promise<{ rows: T[]; omitted: number }> {
   const rows = await prisma.$queryRaw<T[]>`
     SELECT ${columns}
     FROM items
     ${where}
-    ${buildOrderBy(sort)}
+    ${buildOrderBy(sort, likedFirst)}
     LIMIT ${limit + 1}
   `
 
@@ -158,6 +163,7 @@ export interface ItemPropsResult {
 export async function searchItemProps(
   query: string,
   sort: Sort = 'updated',
+  likedFirst = false,
 ): Promise<ItemPropsResult> {
   const { rows, omitted } = await searchItemRows<{
     itemId: string
@@ -172,6 +178,7 @@ export async function searchItemProps(
     `,
     sort,
     PROPS_TABLE_LIMIT,
+    likedFirst,
   )
 
   return {

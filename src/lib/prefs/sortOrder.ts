@@ -30,7 +30,19 @@ import type { TrashSort } from '../validation'
 // NULLS LAST も裏返さない。見出しの無いノートは、どちらの向きでも末尾に置く。
 // 方向を変えたとたんに読めない行が先頭を埋めるのでは、逆順にした意味
 // (端から辿る) が消える。
-export function orderByClause(sort: TrashSort): string {
+//
+// likedFirst (docs/136 §2) … いいねを付けたノートを、**どの並びでも先頭へ寄せる**。
+// 並びの種別 (Sort) に混ぜず前置きにするのは、混ぜると種別 × 向き × いいねで
+// 値が倍になるため。いいねの中・それ以外の中は、選んだ並びのまま。
+// 逆順でも裏返さない (NULLS LAST と同じ扱い) — 逆順にしたとたん、いいねが
+// 末尾へ沈むのでは「上に出す」の意味が消える
+const LIKED_FIRST = '(liked_at IS NOT NULL) DESC, '
+
+export function orderByClause(sort: TrashSort, likedFirst = false): string {
+  return `${likedFirst ? LIKED_FIRST : ''}${sortKeyClause(sort)}`
+}
+
+function sortKeyClause(sort: TrashSort): string {
   switch (sort) {
     case 'deleted':
       // ゴミ箱の既定。消したばかりの物が上 (「いま消したあれ」を戻すのが

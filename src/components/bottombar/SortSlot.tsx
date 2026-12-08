@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { BarSlot } from "@/components/bottombar/BarSlot";
+import { BarSlot, type BarSlotToggle } from "@/components/bottombar/BarSlot";
 import { useShownValue } from "@/components/bottombar/CycleSlot";
 import { SlotIcon } from "@/components/bottombar/SlotIcon";
 import { SortAscIcon, SortDescIcon, SortIcon } from "@/components/icons";
@@ -29,6 +29,9 @@ interface SortSlotProps<S extends string, B extends TrashSortBase & S> {
   onClose: () => void;
   // 置き場所 (BarSlot と同じ)。既定は画面下端のバー
   variant?: Variant;
+  // メニューの下段の入れ切り (検索一覧の「いいねを上に」。docs/136 §2)。
+  // 並びの種別とは独立に掛かる指定を置く。ゴミ箱には無い
+  toggles?: readonly BarSlotToggle[];
 }
 
 // 方向の呼び名。基底の値は「その種別の既定の方向」なので、
@@ -68,6 +71,7 @@ export function SortSlot<S extends string, B extends TrashSortBase & S>({
   onOpen,
   onClose,
   variant = "bar",
+  toggles,
 }: SortSlotProps<S, B>) {
   // その種別で、指定した向きになる値
   const withDirection = (base: B, descending: boolean): S =>
@@ -101,6 +105,7 @@ export function SortSlot<S extends string, B extends TrashSortBase & S>({
         `並び順: ${labelOf[value]}・${directionLabelOf(spec, value)} (押すと${labelOf[nextSortOf[value]]}に切替、長押しで一覧)`
       }
       menuLabel="並び順"
+      toggles={toggles}
       hidden={hidden}
       // 行は種別を選ぶだけ。向きは今のまま持ち越す (短いタップと同じ)。
       // 選んである行は同じ値を送り直すだけで、何も変わらない
