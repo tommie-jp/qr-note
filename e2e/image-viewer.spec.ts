@@ -682,6 +682,37 @@ test.describe('検索結果のスライドショー (動画)', () => {
     await expect(page.getByText('タップで再生')).toBeVisible()
   })
 
+  test('タッチ端末では動画に OS の操作を出さず、タップで一時停止・再生を切り替える', async ({
+    page,
+  }) => {
+    // Arrange: タッチ端末を模す (iOS は操作を出すたびに動画を暗くする)
+    await page.addInitScript(() => {
+      const original = window.matchMedia.bind(window)
+      window.matchMedia = (query: string) =>
+        query === '(pointer: coarse)'
+          ? ({ ...original(query), matches: true } as MediaQueryList)
+          : original(query)
+    })
+    const videoTile = await openVideoResults(page, '1')
+
+    // Act
+    await videoTile.click()
+
+    // Assert: 操作なしで自動再生される
+    const video = viewerVideo(page)
+    await expect(video).toHaveAttribute('src', `${IMAGES_PATH}/${CLIP}`)
+    await expect(video).not.toHaveAttribute('controls')
+    const isPaused = () => video.evaluate((el) => (el as HTMLVideoElement).paused)
+    await expect.poll(isPaused).toBe(false)
+
+    // Act / Assert: タップで止まり、もう一度で流れる。ビューアは閉じない
+    await video.click()
+    await expect.poll(isPaused).toBe(true)
+    await video.click()
+    await expect.poll(isPaused).toBe(false)
+    await expect(page.locator('[data-image-viewer]')).toBeVisible()
+  })
+
   test('スライドショーは動画を最後まで再生したら、間隔を待たずに次の画像へ送る', async ({
     page,
   }) => {

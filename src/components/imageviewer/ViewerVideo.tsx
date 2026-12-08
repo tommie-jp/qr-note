@@ -39,6 +39,8 @@ function isDomError(error: unknown, name: string): boolean {
 // - 音つきを拒まれたら消音で流し直す
 // - 消音でも拒まれたら (許可を取れていない) **飛ばさずに待つ**。「タップで
 //   再生」と出し、利用者がプレーヤー・▶・Space で再生すれば流れ始める
+// - タッチ端末では OS のプレーヤーの操作を出さない (再生のたびに画面が暗く
+//   なるため。sharedVideo.ts)。動画のタップで再生 / 一時停止を切り替える
 // - 形式・通信のエラーと、15 秒たっても始まらないものは onSettled (次へ送る)
 // - 覆いは「押すと閉じる / 一時停止」なので、プレーヤーの操作は覆いへ伝えない
 // - 親は relative で大きさを持つこと
@@ -108,12 +110,28 @@ export function ViewerVideo({ name, ...handlers }: ViewerVideoProps) {
         notify((h) => h.onSoundChange(!video.muted));
       }
     };
-    const stopClick = (event: MouseEvent) => event.stopPropagation();
+    const handleClick = (event: MouseEvent) => {
+      // 覆いは「押すと閉じる / 一時停止」なので、動画のタップは覆いへ伝えない
+      event.stopPropagation();
+      if (video.controls) {
+        // 再生 / 一時停止は OS のプレーヤーの操作に任せる
+        return;
+      }
+      // 操作を出さない端末 (sharedVideo.ts)。タップで再生 / 一時停止を切り替える。
+      // 「タップで再生」で待っている動画も、このタップで流れ始める
+      if (video.paused) {
+        void video.play().catch(() => {
+          // 拒まれたら「タップで再生」のまま待つ
+        });
+      } else {
+        video.pause();
+      }
+    };
     video.addEventListener("playing", handlePlaying);
     video.addEventListener("ended", handleEnded);
     video.addEventListener("error", handleError);
     video.addEventListener("volumechange", handleVolume);
-    video.addEventListener("click", stopClick);
+    video.addEventListener("click", handleClick);
 
     video
       .play()
@@ -149,7 +167,7 @@ export function ViewerVideo({ name, ...handlers }: ViewerVideoProps) {
       video.removeEventListener("ended", handleEnded);
       video.removeEventListener("error", handleError);
       video.removeEventListener("volumechange", handleVolume);
-      video.removeEventListener("click", stopClick);
+      video.removeEventListener("click", handleClick);
       video.pause();
       // 読み込みを止めて外す。要素は次の動画で使い回す (許可は要素に残る)
       video.removeAttribute("src");

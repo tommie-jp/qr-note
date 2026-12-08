@@ -12,6 +12,15 @@
 // 要素は最初に要るときに作る (サーバ描画では document が無い)
 let shared: HTMLVideoElement | null = null;
 
+// タッチ端末 (iPhone・iPad) では OS のプレーヤーの操作を出さない。
+// iOS Safari は再生が始まるたびに操作 (▶・15 秒戻し/送り) を数秒出し、その間
+// 画面全体に暗い幕を掛ける。自動再生のたびに動画が暗く見えていた
+// (2026-12-08 報告)。操作を出さない端末では、動画のタップで再生 / 一時停止を
+// 切り替える (ViewerVideo)。PC はホバーしたときだけ出て暗くもならないので残す
+function wantsNativeControls(): boolean {
+  return !window.matchMedia?.("(pointer: coarse)").matches;
+}
+
 export function sharedVideo(): HTMLVideoElement {
   if (shared === null) {
     const video = document.createElement("video");
@@ -19,7 +28,7 @@ export function sharedVideo(): HTMLVideoElement {
     // プレーヤーへ飛ばないために必須 (VideoPlayer と同じ)
     video.playsInline = true;
     video.setAttribute("playsinline", "");
-    video.controls = true;
+    video.controls = wantsNativeControls();
     video.preload = "auto";
     video.setAttribute("aria-label", "ノートの動画");
     // 器いっぱいに contain で収める (ViewerImage と同じ置き方)
