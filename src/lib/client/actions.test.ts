@@ -312,10 +312,19 @@ describe('好みと履歴', () => {
 
   test('表示モードは押した瞬間に描き替える仕組みへ渡す', async () => {
     // Act
-    await actions.setViewModeAction(form([['view', 'card']]))
+    await actions.setViewModeAction(form([['view', 'grid'], ['fields', 'list:date|grid:img']]))
 
     // Assert
-    expect(mocks.switchView).toHaveBeenCalledWith('card', mocks.refresh)
+    expect(mocks.switchView).toHaveBeenCalledWith(
+      {
+        view: 'grid',
+        fields: {
+          list: { img: false, date: true, tags: false, body: false },
+          grid: { img: true, date: false, tags: false, body: false },
+        },
+      },
+      mocks.refresh,
+    )
   })
 
   test('版を刻んだら結果を添えて履歴の画面へ', async () => {

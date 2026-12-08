@@ -11,7 +11,7 @@ import { SearchResults } from "@/components/search/SearchNav";
 import { listCache, listKeyOf, type ListKey, type ListValue } from "@/lib/client/listStore";
 import { useSearchState } from "@/lib/client/useSearchState";
 import { showsAutoNote } from "@/lib/prefs/paneMode";
-import type { ViewMode } from "@/lib/prefs/viewMode";
+import type { ListDisplay } from "@/lib/prefs/listDisplay";
 import { buildItemUrl } from "@/lib/search/url";
 import { useSearchParams } from "next/navigation";
 import { activeResultView, type ResultView } from "@/modules/registry";
@@ -36,7 +36,7 @@ import {
 interface SearchResultsClientProps {
   // サーバが cookie から読んだ値。URL や端末の切替が優先する
   cookieSort: Sort;
-  serverView: ViewMode;
+  serverDisplay: ListDisplay;
   // 自動ノートのペインの地色 (本番=灰 / ローカル=ピンク。env はサーバで読む)
   paneBgClass: string;
   isDemo: boolean;
@@ -81,19 +81,19 @@ function ModuleResults({ view, cookieSort }: { view: ResultView; cookieSort: Sor
 
 function ListResults({
   cookieSort,
-  serverView,
+  serverDisplay,
   paneBgClass,
   isDemo,
 }: SearchResultsClientProps) {
-  const { query, sort, urlPage, view, key, entry, fresh, shown, pending, dimmed } =
-    useShownResults(cookieSort, serverView, isDemo);
+  const { query, sort, urlPage, display, key, entry, fresh, shown, pending, dimmed } =
+    useShownResults(cookieSort, serverDisplay, isDemo);
   useSecretQueryMark(query);
 
   useLoadUrlPage(fresh, urlPage, key, entry?.loading);
 
   const retry = () => listCache.load(key, { force: true });
   if (shown === undefined) {
-    return <UnloadedResults query={query} sort={sort} view={view} error={entry?.error} onRetry={retry} />;
+    return <UnloadedResults query={query} sort={sort} display={display} error={entry?.error} onRetry={retry} />;
   }
 
   // 新しい検索が失敗した。前の結果を出したままにすると、違う検索語の下に
@@ -111,7 +111,7 @@ function ListResults({
       value={shown}
       query={query}
       sort={sort}
-      view={view}
+      display={display}
       pending={pending}
       dimmed={dimmed}
       paneBgClass={paneBgClass}
@@ -126,13 +126,13 @@ function ListResults({
 function UnloadedResults({
   query,
   sort,
-  view,
+  display,
   error,
   onRetry,
 }: {
   query: string;
   sort: Sort;
-  view: ViewMode;
+  display: ListDisplay;
   error: Error | null | undefined;
   onRetry: () => void;
 }) {
@@ -147,7 +147,7 @@ function UnloadedResults({
             検索結果を読み込み中…
           </BusyNotice>
           {/* 件数はまだ判らないので、1 画面ぶんの空の枠を先に出す (docs/129 §1) */}
-          <InitialPlaceholders view={view} />
+          <InitialPlaceholders display={display} />
         </>
       )}
     </div>
@@ -201,7 +201,7 @@ interface LoadedResultsProps {
   value: ListValue;
   query: string;
   sort: Sort;
-  view: ViewMode;
+  display: ListDisplay;
   // まだ届いていない (計測の印を出さない)
   pending: boolean;
   // 別の検索の結果を出している (薄くする)
@@ -222,7 +222,7 @@ const LoadedResults = memo(function LoadedResults({
   value,
   query,
   sort,
-  view,
+  display,
   pending,
   dimmed,
   paneBgClass,
@@ -231,15 +231,17 @@ const LoadedResults = memo(function LoadedResults({
   const { items, total, extras } = value;
   const { mode } = usePaneMode();
   // 描く行 (シークレット内の一致を先頭に足した写し) と、そのプレビュー
-  const shown = useShownRows(value, query, view);
+  const shown = useShownRows(value, query, display);
 
   // ノートのペインを持つ構成では、何も選んでいないとき先頭を出す (docs/86 §4-4)
   const first = showsAutoNote(mode) ? items[0] : undefined;
 
-  const searchKey = listKeyOf({ ...listKey, view: "compact" });
+  const searchKey = listKeyOf({ ...listKey, view: "list" });
   const loadMoreHandlers = useLoadMoreHandlers(listKey);
-  const perfFields = useSearchPerfFields(query, mode, view, items.length, total);
-  const perfKey = `${listKeyOf(listKey)}\u0000${valueIdOf(value)}`;
+  const perfFields = useSearchPerfFields(query, mode, display.view, items.length, total);
+  // 控えの鍵はリストとグリッドを畳んでいる (fetchViewOf) ので、レイアウトを
+  // 足して切替ごとに印を作り直す — 作り直さないと「表示」の計測が閉じない
+  const perfKey = `${listKeyOf(listKey)}\u0000${display.view}\u0000${valueIdOf(value)}`;
 
   return (
     <>
@@ -255,7 +257,7 @@ const LoadedResults = memo(function LoadedResults({
       ) : null}
       <SearchResults query={query} pending={dimmed}>
         <SecretSearchHits query={query} sort={sort} rowsInList={shown.hasSecretRows} />
-        <ResultsSummaryRow query={query} sort={sort} view={view} value={value} />
+        <ResultsSummaryRow query={query} sort={sort} display={display} value={value} />
 
         <TaskProgress done={extras.progress.done} total={extras.progress.total} />
 
@@ -264,7 +266,7 @@ const LoadedResults = memo(function LoadedResults({
           list={shown}
           query={query}
           sort={sort}
-          view={view}
+          display={display}
           loadMore={{ searchKey, ...loadMoreHandlers }}
           perf={pending ? null : { key: perfKey, fields: perfFields }}
         />

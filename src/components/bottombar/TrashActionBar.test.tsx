@@ -2,20 +2,22 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import type { TrashSort } from "@/lib/validation";
 import type { ViewMode } from "@/lib/prefs/viewMode";
+import { DEFAULT_LAYOUT_FIELDS } from "@/lib/prefs/listDisplay";
 import { TrashActionBar } from "./TrashActionBar";
 
 const noop = () => {};
 
 const render = (
-  view: ViewMode = "compact",
+  view: ViewMode = "list",
   sort: TrashSort = "deleted",
   isProd = true,
 ) =>
   renderToStaticMarkup(
     <TrashActionBar
-      view={view}
+      display={{ view, fields: DEFAULT_LAYOUT_FIELDS }}
       sort={sort}
       viewAction={noop}
+      onDisplayChange={noop}
       sortAction={noop}
       isProd={isProd}
     />,
@@ -25,7 +27,7 @@ const render = (
 // スキャン・画像検索・選択は出さない
 test("表示と並び順の 2 つだけを出す", () => {
   const html = render();
-  expect(html).toContain("小");
+  expect(html).toContain("リスト");
   expect(html).toContain("削除順");
   for (const absent of ["スキャン", "画像検索", "選択"]) {
     expect(html).not.toContain(absent);
@@ -34,16 +36,17 @@ test("表示と並び順の 2 つだけを出す", () => {
 
 // 表示の循環は検索画面とまったく同じ (同じ ViewSlot を使う)
 test("表示トグルは現在のモードを見せ、送信値は次のモードになる", () => {
-  // 小 → 中 → 大 → 画像 → 小 の循環 (検索一覧と同じ並び)
-  expect(render("compact")).toContain('value="medium"');
-  expect(render("medium")).toContain('value="card"');
-  expect(render("card")).toContain('value="image"');
-  expect(render("image")).toContain('value="compact"');
+  // リスト → グリッド → 画像 → リスト の循環 (検索一覧と同じ並び)
+  expect(render("list")).toContain('value="grid"');
+  expect(render("grid")).toContain('value="image"');
+  expect(render("image")).toContain('value="list"');
 });
 
 // 表示モードの cookie は検索一覧と共有する (端末ごとの好みなので画面で分けない)
-test("表示の切替は検索一覧と同じ cookie に書く", () => {
-  expect(render()).toContain('name="view"');
+test("表示の切替は検索一覧と同じ cookie に書く (項目も組で持ち回す)", () => {
+  const html = render();
+  expect(html).toContain('name="view"');
+  expect(html).toContain('name="fields" value="list:img|grid:img.tags.body"');
 });
 
 // 並び順は別 cookie。混ぜると、検索側が知らない「削除順」を既定へ倒すので
@@ -57,15 +60,15 @@ test("並び順はゴミ箱専用の cookie 名で送る", () => {
 // 循環は 削除順 → 更新順 → アクセス順 → 番号順 → タイトル順 → 削除順。
 // 既定 (削除順) が先頭で、残りは検索一覧と同じ並び。向きは保つ (docs/64 追記 案 B)
 test("並び順は削除順を先頭にした 5 種別を循環する", () => {
-  expect(render("compact", "deleted")).toContain('value="updated"');
-  expect(render("compact", "updated")).toContain('value="accessed"');
+  expect(render("list", "deleted")).toContain('value="updated"');
+  expect(render("list", "updated")).toContain('value="accessed"');
   // タイトル順の昇順 → 削除順の昇順 (古く消した順)
-  expect(render("compact", "title")).toContain('value="deletedAsc"');
+  expect(render("list", "title")).toContain('value="deletedAsc"');
 });
 
 // ゴミ箱も向きを別の釦にする (検索一覧と同じ部品)
 test("向きの釦は同じ種別の逆向きを送り、帯ではラベルも出す", () => {
-  const html = render("compact", "deleted");
+  const html = render("list", "deleted");
   expect(html).toContain('value="deletedAsc"');
   expect(html).toContain(
     'aria-label="並び順の向き: 新しい順 (押すと古い順に切替)"',
@@ -74,11 +77,11 @@ test("向きの釦は同じ種別の逆向きを送り、帯ではラベルも�
 });
 
 test("並び順のラベルと方向を読み上げに出す", () => {
-  expect(render("compact", "deleted")).toContain(
+  expect(render("list", "deleted")).toContain(
     "並び順: 削除順・新しい順 (押すと更新順に切替、長押しで一覧)",
   );
   // 逆順でも種別のラベルは変わらず、方向だけが読み上げに出る (docs/64 §4)
-  expect(render("compact", "deletedAsc")).toContain(
+  expect(render("list", "deletedAsc")).toContain(
     "並び順: 削除順・古い順 (押すと更新順に切替、長押しで一覧)",
   );
 });
@@ -96,8 +99,8 @@ test("長押しメニューは既定では閉じている", () => {
 
 // 非本番はヘッダー・検索画面のバーと同じくピンクに塗る
 test("非本番はピンク、本番は白の帯にする", () => {
-  expect(render("compact", "deleted", false)).toContain("bg-pink-100/95");
-  expect(render("compact", "deleted", true)).toContain("bg-white/95");
+  expect(render("list", "deleted", false)).toContain("bg-pink-100/95");
+  expect(render("list", "deleted", true)).toContain("bg-white/95");
 });
 
 test("一覧がバーに隠れないよう余白を確保する", () => {

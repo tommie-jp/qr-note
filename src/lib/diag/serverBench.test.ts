@@ -66,7 +66,7 @@ test('検索ページの cookie はペイン構成と表示モードを固定で
     { name: 'view', value: 'image' },
   ])
 
-  expect(cookie).toBe('qr_session=s1; panes=3; view=compact')
+  expect(cookie).toBe('qr_session=s1; panes=3; view=list')
 })
 
 test('自分自身の宛先は standalone の待ち受け (HOSTNAME) に合わせる', async () => {

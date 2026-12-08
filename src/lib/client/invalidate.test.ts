@@ -8,7 +8,7 @@ import { circuitsCache, neighborsCache, noteCache, renderCache } from './noteSto
 
 const A = 'a-id'
 const B = 'b-id'
-const KEY: ListKey = { query: '', sort: 'updated', view: 'compact' }
+const KEY: ListKey = { query: '', sort: 'updated', view: 'list' }
 
 const DTO: ItemDto = {
   itemId: A,
@@ -45,7 +45,7 @@ function seed(): void {
     etag: null,
     etagThrough: 1,
   })
-  trashCache.set({ sort: 'deleted', view: 'compact' }, { items: [], circuitThumbs: {} })
+  trashCache.set({ sort: 'deleted', view: 'list' }, { items: [], circuitThumbs: {} })
   neighborsCache.set({ itemId: A, query: 'q', sort: 'updated' }, { prev: null, next: null })
   tagsCache.set('all', [])
   foldersCache.set('all', { tags: [], hiddenTags: 0, totals: { total: 0, untagged: 0 }, trashCount: 0, saved: [] })
@@ -67,7 +67,7 @@ describe('invalidate', () => {
     expect(renderCache.peek({ itemId: B, full: true })?.stale).toBe(true)
     for (const entry of [
       listCache.peek(KEY),
-      trashCache.peek({ sort: 'deleted', view: 'compact' }),
+      trashCache.peek({ sort: 'deleted', view: 'list' }),
       neighborsCache.peek({ itemId: A, query: 'q', sort: 'updated' }),
       tagsCache.peek('all'),
       foldersCache.peek('all'),

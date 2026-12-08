@@ -65,6 +65,9 @@ function placeBelow(
   };
 }
 
+// メニューの中を押してから、起きたスクロールを「押した結果」と見なす間
+const INSIDE_PRESS_GRACE_MS = 1000;
+
 // 下部バーのスロットを長押ししたときに、その真上へ出す小さな選択メニュー
 // (docs/62-下部バー長押し計画.md §3)。
 //
@@ -101,6 +104,15 @@ export function SlotMenu({
   const isFloating = side === "bottom";
   // 呼ぶ側が毎描画で新しい関数を渡しても、購読をやり直さないようにする
   const close = useEffectEvent(() => onClose());
+  // メニューの中を最後に押した時刻 (onMove の振り分け)
+  const pressedInsideAt = useRef(0);
+  const place = useEffectEvent(() => {
+    const menu = menuRef.current;
+    const anchor = anchorRef.current;
+    if (menu && anchor) {
+      setFloatPosition(placeBelow(anchor.getBoundingClientRect(), menu.offsetWidth, align));
+    }
+  });
 
   // 下向きは実寸が要るので一度描いてから測る (測る間は invisible)
   useLayoutEffect(() => {
@@ -126,6 +138,7 @@ export function SlotMenu({
         return;
       }
       if (menuRef.current?.contains(target)) {
+        pressedInsideAt.current = event.timeStamp;
         return;
       }
       // **開いたボタン自身への押下では閉じない。** ここで閉じると、
@@ -143,11 +156,20 @@ export function SlotMenu({
         close();
       }
     };
-    // fixed に置いたメニューはボタンと一緒に動かないので、画面が動いたら閉じる
-    const onMove = () => {
-      if (isFloating) {
-        close();
+    // fixed に置いたメニューはボタンと一緒に動かないので、画面が動いたら閉じる。
+    // **ただしメニューの中を押した直後のスクロールは閉じずに置き直す** —
+    // 表示の「出す項目」のチェック (docs/134 §3) は行の高さを変えるので、一覧を
+    // 送った状態で押すとスクロールアンカリングや底の切り詰めでスクロールが
+    // 起き、押しても閉じないはずのメニューが閉じていた
+    const onMove = (event: Event) => {
+      if (!isFloating) {
+        return;
       }
+      if (event.timeStamp - pressedInsideAt.current < INSIDE_PRESS_GRACE_MS) {
+        place();
+        return;
+      }
+      close();
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKeyDown);

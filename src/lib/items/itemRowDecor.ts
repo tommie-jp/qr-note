@@ -9,26 +9,57 @@ import { externalThumbs, type ExternalThumbInfo } from '@/lib/images/externalThu
 import { thumbInfos } from '@/lib/images/memoImages'
 import { memoPreview } from '@/lib/markdown/memoPreview'
 import { memoSummary } from '@/lib/markdown/memoSummary'
-import type { ViewMode } from '@/lib/prefs/viewMode'
+import {
+  DEFAULT_LAYOUT_FIELDS,
+  type RowDateKey,
+  type RowFields,
+} from '@/lib/prefs/listDisplay'
+import type { RowLayout } from '@/lib/prefs/viewMode'
 
-// 画像モードは ImageMasonry が描くのでここには来ない (ItemList が
-// compact に畳んでから渡す)。型で 'image' を締め出して前提を保証する
-export type RowViewMode = Exclude<ViewMode, 'image'>
+// 1 行の描き方 (docs/134 §1)。レイアウト・出す項目・日付に出す列の組。
+// 画像表示は ImageMasonry が描くのでここには来ない (ItemList がリストに
+// 畳んでから渡す)。型で 'image' を締め出して前提を保証する
+export interface RowView {
+  layout: RowLayout
+  fields: RowFields
+  dateKey: RowDateKey
+}
+
+// 既定はリストの既定 (今までの 小 と同じ見た目)
+export const DEFAULT_ROW_VIEW: RowView = {
+  layout: 'list',
+  fields: DEFAULT_LAYOUT_FIELDS.list,
+  dateKey: 'updatedAt',
+}
 
 type RowItem = Pick<Item, 'memo'>
 
-// サムネの一辺 (px)。**行の高さに合わせる**: 小は 1 行分、中は 2 行分、
-// 大は 5 行分。width/height 属性にも渡して、読み込み前から場所を取らせる
-// (画像が届いた瞬間に行が飛び跳ねないように)。
-export const THUMB_PX: Record<RowViewMode, number> = {
-  compact: 24,
-  medium: 40,
-  card: 96,
+// 行の大きさ。サムネの寸法と縮小プレビューの枠を決める。
+//
+//   sm … リストで題だけの行 (1 行ぶん)。今までの 小
+//   md … リストでタグか本文を出す行 (2 行ぶん)。今までの 中
+//   lg … グリッドのカード。今までの 大
+export type RowSize = 'sm' | 'md' | 'lg'
+
+export function rowSizeOf(view: Pick<RowView, 'layout' | 'fields'>): RowSize {
+  if (view.layout === 'grid') {
+    return 'lg'
+  }
+  return view.fields.tags || view.fields.body ? 'md' : 'sm'
 }
-export const THUMB_SIZE_CLASS: Record<RowViewMode, string> = {
-  compact: 'size-6',
-  medium: 'size-10',
-  card: 'size-24',
+
+// サムネの一辺 (px)。**行の高さに合わせる**: sm は 1 行分、md は 2 行分、
+// lg は 5 行分。width/height 属性にも渡して、読み込み前から場所を取らせる
+// (画像が届いた瞬間に行が飛び跳ねないように)。
+export const THUMB_PX: Record<RowSize, number> = {
+  sm: 24,
+  md: 40,
+  lg: 96,
+}
+export const THUMB_SIZE_CLASS: Record<RowSize, string> = {
+  sm: 'size-6',
+  md: 'size-10',
+  lg: 'size-24',
 }
 
 // カードの 2 枚目以降のサムネ。2 枚を縦に積んで (46 + 4 + 46) 1 枚目の 96px に揃える
@@ -38,31 +69,60 @@ export const CARD_EXTRA_THUMB_SIZE_CLASS = 'size-[46px]'
 // 2 枚目以降のサムネを行の幅 (li の @container) で出し入れするクラス。
 // 狭い行で並べきると題が潰れるので、幅に応じて減らす:
 //
-//   小・中 … 2・3 枚目は 20rem から、4・5 枚目は 32rem から
-//   大     … 2・3 枚目 (縦の 1 列) は常に、4・5 枚目 (2 列目) は 32rem から
+//   sm・md … 2・3 枚目は 20rem から、4・5 枚目は 32rem から
+//   lg     … 2・3 枚目 (縦の 1 列) は常に、4・5 枚目 (2 列目) は 32rem から
 //
 // hidden と flex を同じ要素で競わせない (並び順任せになる) ため、出すときの
 // display は変種の側だけが持つ。1 枚目は常に出す
-export function extraThumbClass(view: RowViewMode, index: number): string {
-  if (index === 0 || (view === 'card' && index <= 2)) {
+export function extraThumbClass(size: RowSize, index: number): string {
+  if (index === 0 || (size === 'lg' && index <= 2)) {
     return 'flex'
   }
   return index <= 2 ? 'hidden @xs:flex' : 'hidden @lg:flex'
 }
 
-// 画面外の行はスタイル・レイアウト・描画を飛ばす (docs/122 §10-2)。値は
-// 一度も描いていない行の見積もりの高さで、実測は小 37px・中 55px・大 122px。
-// rem で持ち、文字サイズの倍率 (root の rem) に追随させる。auto … 一度描いた
-// 行は実際の高さを覚えるので、スクロールバーと AutoLoadMore の「スクロール
-// できるか」が見積もりでずれ続けない。スワイプ行 (SwipeToTrashRow) の li にだけ
-// 付ける — 切り取り (overflow-hidden) を元から持つのがそこだけなので
-export const ROW_SKIP_OFFSCREEN_CLASS: Record<RowViewMode, string> = {
-  compact: '[content-visibility:auto] [contain-intrinsic-size:auto_2.25rem]',
-  medium: '[content-visibility:auto] [contain-intrinsic-size:auto_3.5rem]',
-  card: '[content-visibility:auto] [contain-intrinsic-size:auto_7.5rem]',
+// 一度も描いていない行の見積もりの高さ (rem)。実測は 小 37px・中 55px・
+// 大 122px (docs/122 §10-2)。本文 (リストは 2 行) とタグの行を足し引きする。
+// 一覧の末尾の空の枠 (search/placeholderPlan.ts) も同じ値を使い、
+// 埋まったときに位置がずれにくくする
+export function rowHeightRem(view: Pick<RowView, 'layout' | 'fields'>): RowHeightRem {
+  const { img, tags, body } = view.fields
+  if (view.layout === 'grid') {
+    if (img || body) {
+      return '7.5'
+    }
+    return tags ? '4' : '2.75'
+  }
+  if (body) {
+    return tags ? '5.75' : '4.5'
+  }
+  return tags ? '3.5' : '2.25'
 }
 
-// 1 枚ずつが独立したカードの枠。小表示では ul が枠を持ち区切り線で仕切るが、
+export type RowHeightRem = '2.25' | '2.75' | '3.5' | '4' | '4.5' | '5.75' | '7.5'
+
+// 画面外の行はスタイル・レイアウト・描画を飛ばす (docs/122 §10-2)。値は
+// 上の見積もりの高さ。rem で持ち、文字サイズの倍率 (root の rem) に追随させる。
+// auto … 一度描いた行は実際の高さを覚えるので、スクロールバーと
+// AutoLoadMore の「スクロールできるか」が見積もりでずれ続けない。スワイプ行
+// (SwipeToTrashRow) の li にだけ付ける — 切り取り (overflow-hidden) を元から
+// 持つのがそこだけなので。
+// **クラス名は表に全部書く** — Tailwind はソース中の完全なクラス名しか拾わない
+const ROW_SKIP_OFFSCREEN_CLASS: Record<RowHeightRem, string> = {
+  '2.25': '[content-visibility:auto] [contain-intrinsic-size:auto_2.25rem]',
+  '2.75': '[content-visibility:auto] [contain-intrinsic-size:auto_2.75rem]',
+  '3.5': '[content-visibility:auto] [contain-intrinsic-size:auto_3.5rem]',
+  '4': '[content-visibility:auto] [contain-intrinsic-size:auto_4rem]',
+  '4.5': '[content-visibility:auto] [contain-intrinsic-size:auto_4.5rem]',
+  '5.75': '[content-visibility:auto] [contain-intrinsic-size:auto_5.75rem]',
+  '7.5': '[content-visibility:auto] [contain-intrinsic-size:auto_7.5rem]',
+}
+
+export function rowSkipOffscreenClass(view: Pick<RowView, 'layout' | 'fields'>): string {
+  return ROW_SKIP_OFFSCREEN_CLASS[rowHeightRem(view)]
+}
+
+// 1 枚ずつが独立したカードの枠。リストでは ul が枠を持ち区切り線で仕切るが、
 // グリッドに並べるときは ul は器でしかないので、枠と地色は各カードが持つ。
 // スワイプ有効時は SwipeToTrashRow の li に足すクラスとして渡す
 // (見た目の定義を 2 か所に散らさない。docs/43 §9-2)
@@ -93,7 +153,7 @@ export function rowTitle(item: RowItem, mathTitle?: string): RowText {
   return { kind: 'plain', text: text || '(空のノート)' }
 }
 
-// カードの本文プレビュー。空文字なら出さない (hasRowText)
+// 本文の抜粋。空文字なら出さない (hasRowText)
 export function rowPreview(item: RowItem, mathPreview?: string): RowText {
   if (mathPreview) {
     return { kind: 'math', html: mathPreview }
@@ -157,13 +217,17 @@ export function rowFace(
   return hasNotePreview ? { kind: 'preview' } : null
 }
 
-// タグの行を出すか。
-//
-// **小 (compact) ではタグを出さない。** 1 ノート 1 行に詰めて一覧性を
-// 優先する — 小は「並べて番号や見出しを拾う」ための表示で、タグは中・大と
-// ノート本体、それにフォルダーペイン (docs/86 §5) で見られる
-export function showsRowTags(view: RowViewMode, tags: readonly string[]): boolean {
-  return view !== 'compact' && tags.length > 0
+// タグの行を出すか。項目の「タグ」が入っていて、ノートにタグがあるとき
+export function showsRowTags(view: Pick<RowView, 'fields'>, tags: readonly string[]): boolean {
+  return view.fields.tags && tags.length > 0
+}
+
+// 日付に出す値 (項目の「日付」が切れていれば null)
+export function rowDate(
+  item: Pick<Item, 'createdAt' | 'updatedAt'>,
+  view: Pick<RowView, 'fields' | 'dateKey'>,
+): Date | null {
+  return view.fields.date ? item[view.dateKey] : null
 }
 
 // 枠内のどこを押してもノートが開くようにする (stretched link)。

@@ -136,7 +136,7 @@ test("画像も回路図も無いノートだけプレビューを作る", () =>
       item("5", ""),
     ],
     { "3": ["<svg/>"] },
-    "card",
+    "lg",
   );
   expect(Object.keys(previews)).toEqual(["1"]);
 });
@@ -145,7 +145,7 @@ test("回路図サムネが未描画のノートにはプレビューを作る (
   const previews = buildNotePreviews(
     [item("3", "説明\n```circuitikz\n\\draw;\n```")],
     {},
-    "card",
+    "lg",
   );
   expect(Object.keys(previews)).toEqual(["3"]);
 });
@@ -153,21 +153,21 @@ test("回路図サムネが未描画のノートにはプレビューを作る (
 // 回路図の判定は一覧の分岐 (ItemList の ?.[0] → rowFace) と同じ形にする。片方が「図あり」
 // もう片方が「図なし」と読むと、顔が 1 つも出ない行ができる
 test("回路図サムネの配列が空ならプレビューを作る", () => {
-  const previews = buildNotePreviews([item("3", "説明")], { "3": [] }, "card");
+  const previews = buildNotePreviews([item("3", "説明")], { "3": [] }, "lg");
   expect(Object.keys(previews)).toEqual(["3"]);
 });
 
 test("件数上限を超えた分は作らない (累積ページ対策)", () => {
   const items = Array.from({ length: 100 }, (_, i) => item(`${i}`, `ノート ${i}`));
-  const previews = buildNotePreviews(items, {}, "card");
+  const previews = buildNotePreviews(items, {}, "lg");
   expect(Object.keys(previews).length).toBe(60);
   expect(previews["0"]).toBeDefined();
   expect(previews["99"]).toBeUndefined();
 });
 
-// 表示モードごとの出し分け (buildMathTexts / loadCircuitThumbs と同じ作法)
-test("画像モードはプレビューを作らない (行が無い)", () => {
-  const previews = buildNotePreviews([item("1", "文字だけ")], {}, "image");
+// 顔を出さない (画像表示・項目の「画像」が切れている) ときは作らない
+test("顔を出さないときはプレビューを作らない", () => {
+  const previews = buildNotePreviews([item("1", "文字だけ")], {}, null);
   expect(previews).toEqual({});
 });
 
@@ -177,7 +177,7 @@ test("ページを分けたノートは 1 ページ目だけをプレビュー�
   const previews = buildNotePreviews(
     [item("1", "表紙の文\n\n---\n\n2ページ目の文")],
     {},
-    "card",
+    "lg",
   );
   const html = renderToStaticMarkup(previews["1"]);
   expect(html).toContain("表紙の文");

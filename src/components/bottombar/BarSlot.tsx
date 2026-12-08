@@ -29,6 +29,19 @@ export interface BarSlotMenuItem<T extends string> {
   ariaLabel?: string;
 }
 
+// メニューの下段に並べる入れ切りの項目 (表示の「出す項目」。docs/134 §3)。
+// **送信しない普通の釦で、押してもメニューを閉じない** — 項目は続けて
+// いくつも切り替えるのが普通で、1 つ押すたびに閉じると開き直す手間が増える
+export interface BarSlotToggle {
+  key: string;
+  label: string;
+  checked: boolean;
+  // 押せないとき (画像表示の項目・ゴミ箱の日付)。理由は title で見せる
+  disabled?: boolean;
+  disabledReason?: string;
+  onToggle: () => void;
+}
+
 interface BarSlotProps<T extends string> {
   action: SlotAction;
   // cookie 名。submit ボタンの name であり、CycleSlot が送信中の値を引く鍵でもある
@@ -42,6 +55,9 @@ interface BarSlotProps<T extends string> {
   // 何を選ぶメニューか (読み上げ用)
   menuLabel: string;
   items: readonly BarSlotMenuItem<T>[];
+  // 下段の入れ切りの項目と、その節の名前 (読み上げ用)。無ければ出さない
+  toggles?: readonly BarSlotToggle[];
+  togglesLabel?: string;
   // フォームで持ち回す hidden (検索語など)。要らない画面では省く
   hidden?: ReactNode;
   // 開閉は**親が持つ**。バーの中で二枚同時に開かないようにするには、
@@ -93,6 +109,8 @@ export function BarSlot<T extends string>({
   describe,
   menuLabel,
   items,
+  toggles,
+  togglesLabel,
   hidden,
   open,
   onOpen,
@@ -205,11 +223,48 @@ export function BarSlot<T extends string>({
               {item.label}
             </button>
           ))}
+          {toggles && toggles.length > 0 && (
+            <MenuToggles label={togglesLabel} toggles={toggles} />
+          )}
         </SlotMenu>
       )}
       </div>
       {/* メニューより後ろ … タブ順は 循環の釦 → (開いていれば) メニュー → extra */}
       {extra}
     </form>
+  );
+}
+
+// メニューの下段 (入れ切りの項目)。区切り線で上段の選択肢と分ける
+function MenuToggles({
+  label,
+  toggles,
+}: {
+  label?: string;
+  toggles: readonly BarSlotToggle[];
+}) {
+  return (
+    <div role="group" aria-label={label} className="border-t border-gray-200">
+      {label && (
+        <p aria-hidden className="px-3 pt-1.5 text-xs text-gray-500">
+          {label}
+        </p>
+      )}
+      {toggles.map((toggle) => (
+        <button
+          key={toggle.key}
+          type="button"
+          role="menuitemcheckbox"
+          aria-checked={toggle.checked}
+          disabled={toggle.disabled}
+          title={toggle.disabled ? toggle.disabledReason : undefined}
+          onClick={toggle.onToggle}
+          className={`${SLOT_MENU_ITEM_CLASS} disabled:opacity-40 disabled:hover:bg-transparent`}
+        >
+          <MenuCheck checked={toggle.checked} />
+          {toggle.label}
+        </button>
+      ))}
+    </div>
   );
 }

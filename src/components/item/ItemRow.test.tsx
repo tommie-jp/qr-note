@@ -3,7 +3,8 @@ import { expect, test } from "vitest";
 import type { Item } from "@/generated/prisma/client";
 import { ImageViewerProvider } from "../imageviewer/ImageViewerProvider";
 import { PaneModeProvider } from "../panes/PaneModeProvider";
-import { ItemRow, type RowViewMode } from "./ItemRow";
+import { ItemRow } from "./ItemRow";
+import { ROW_SIZE_OF, ROW_VIEW, type LegacyRowName as RowViewMode } from "@/test/rowViews";
 
 const IMAGE = "0421547b-ee29-4613-a6d4-da0f41f94054.jpg";
 
@@ -39,7 +40,7 @@ const renderRowNode = (
       item={item}
       href={`/item/${item.itemId}`}
       checkbox={checkbox}
-      view={view}
+      view={ROW_VIEW[view]}
     />
   </ul>
 );
@@ -215,7 +216,7 @@ const renderCircuitRow = (item: Item, view: RowViewMode = "compact") =>
       <ItemRow
         item={item}
         href={`/item/${item.itemId}`}
-        view={view}
+        view={ROW_VIEW[view]}
         circuitThumb={CIRCUIT_SVG}
       />
     </ul>,
@@ -267,7 +268,7 @@ const renderPreviewRow = (item: Item, view: RowViewMode = "compact") =>
       <ItemRow
         item={item}
         href={`/item/${item.itemId}`}
-        view={view}
+        view={ROW_VIEW[view]}
         notePreview={NOTE_PREVIEW}
       />
     </ul>,
@@ -384,7 +385,7 @@ const renderSwipeRow = (item: Item, view: RowViewMode = "compact") =>
       <ItemRow
         item={item}
         href={`/item/${item.itemId}`}
-        view={view}
+        view={ROW_VIEW[view]}
         swipe={SWIPE}
       />
     </ul>,
@@ -470,7 +471,7 @@ test("カードでも選択モードならスワイプを有効にしない", ()
       <ItemRow
         item={makeItem({ itemId: "00000000-0000-7000-8000-000000000042" })}
         href="/item/00000000-0000-7000-8000-000000000042"
-        view="card"
+        view={ROW_VIEW.card}
         checkbox={<input type="checkbox" name="itemId" value="00000000-0000-7000-8000-000000000042" />}
         swipe={SWIPE}
       />
@@ -531,7 +532,7 @@ test("mathPreview があればカードの本文プレビューを KaTeX の HTM
       <ItemRow
         item={makeItem({ memo: "タイトル\n定常状態では $I=E/R$ になる" })}
         href="/item/00000000-0000-7000-8000-000000000001"
-        view="card"
+        view={ROW_VIEW.card}
         mathPreview={MATH_HTML}
       />
     </ul>,
@@ -563,7 +564,7 @@ test.each(["compact", "medium", "card"] as const)(
     const html = renderInViewer(makeItem({ memo: `録画\n![録画](/api/images/${VIDEO})` }), undefined, view);
     expect(html).toContain(`data-viewer-image="${VIDEO}"`);
     expect(html).toContain('aria-label="動画を再生"');
-    expect(html).toContain(`data-row-thumb="${view}"`);
+    expect(html).toContain(`data-row-thumb="${ROW_SIZE_OF[view]}"`);
   },
 );
 
@@ -616,4 +617,108 @@ test.each(["compact", "medium", "card"] as const)(
 test("行の li は幅でサムネの枚数を決める container になる", () => {
   const html = renderRow(makeItem({ memo: `![](/api/images/${PHOTOS[0]})` }));
   expect(html).toMatch(/<li class="@container/);
+});
+
+// 行に出す項目 (docs/134)。旧い 3 段に無かった組み合わせ
+
+const NO_FIELDS = { img: false, date: false, tags: false, body: false };
+
+const renderWith = (
+  item: Item,
+  view: Parameters<typeof ItemRow>[0]["view"],
+) =>
+  renderToStaticMarkup(
+    <ul>
+      <ItemRow item={item} href={`/item/${item.itemId}`} view={view} />
+    </ul>,
+  );
+
+const DATED = makeItem({
+  memo: `# 抵抗のメモ\n本文の 1 行目\n![](/api/images/${IMAGE})`,
+  tags: ["抵抗"],
+  createdAt: new Date("2025-03-04T16:00:00Z"),
+  updatedAt: new Date("2026-12-07T15:30:00Z"),
+});
+
+test("日付は並び順に合わせた列を JST の年月日で出す", () => {
+  const updated = renderWith(DATED, {
+    layout: "list",
+    fields: { ...NO_FIELDS, date: true },
+    dateKey: "updatedAt",
+  });
+  const created = renderWith(DATED, {
+    layout: "list",
+    fields: { ...NO_FIELDS, date: true },
+    dateKey: "createdAt",
+  });
+
+  // 15:30Z は JST で翌日の 00:30
+  expect(updated).toContain(">2026-12-08</time>");
+  expect(updated).toContain('title="更新日"');
+  expect(created).toContain(">2025-03-05</time>");
+  expect(created).toContain('title="作成日"');
+});
+
+test("日付を切れば出さない", () => {
+  const html = renderWith(DATED, ROW_VIEW.compact);
+  expect(html).not.toContain("<time");
+});
+
+test("リストでも本文を出せる (2 行で切る)", () => {
+  const html = renderWith(DATED, {
+    layout: "list",
+    fields: { ...NO_FIELDS, body: true },
+    dateKey: "updatedAt",
+  });
+  expect(html).toContain("本文の 1 行目");
+  expect(html).toContain("line-clamp-2");
+});
+
+test("グリッドで本文を切れば本文を出さない", () => {
+  const html = renderWith(DATED, {
+    layout: "grid",
+    fields: { ...NO_FIELDS, img: true, tags: true },
+    dateKey: "updatedAt",
+  });
+  expect(html).not.toContain("本文の 1 行目");
+  expect(html).toContain("#抵抗");
+});
+
+test("画像を切ればサムネを出さない", () => {
+  const html = renderWith(DATED, {
+    layout: "list",
+    fields: { ...NO_FIELDS, tags: true },
+    dateKey: "updatedAt",
+  });
+  expect(html).not.toContain(IMAGE);
+  expect(html).not.toContain("data-row-thumb");
+});
+
+test("タグを切ったグリッドはタグの行 (高さ揃えの箱) ごと出さない", () => {
+  const html = renderWith(makeItem({ memo: "# 題" }), {
+    layout: "grid",
+    fields: { ...NO_FIELDS, img: true },
+    dateKey: "updatedAt",
+  });
+  expect(html).not.toContain("min-h-4");
+});
+
+test("タグを入れたグリッドはタグの無いノートでも行の高さを取る", () => {
+  const html = renderWith(makeItem({ memo: "# 題" }), ROW_VIEW.card);
+  expect(html).toContain("min-h-4");
+});
+
+test("リストでタグか本文を出す行は 2 行ぶんのサムネ、題だけなら 1 行ぶん", () => {
+  const withBody = renderWith(DATED, {
+    layout: "list",
+    fields: { ...NO_FIELDS, img: true, body: true },
+    dateKey: "updatedAt",
+  });
+  const titleOnly = renderWith(DATED, {
+    layout: "list",
+    fields: { ...NO_FIELDS, img: true, date: true },
+    dateKey: "updatedAt",
+  });
+  expect(withBody).toContain("size-10");
+  expect(titleOnly).toContain("size-6");
 });

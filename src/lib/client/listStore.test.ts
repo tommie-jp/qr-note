@@ -6,7 +6,7 @@ import { noteCache } from './noteStore'
 // 一覧の控え (docs/123 §4-2)。1 ページ目で付属情報を受け、続きは足していく。
 // 応答の形を信用しないことと、足すときの重複落としを固定する
 
-const KEY: ListKey = { query: '抵抗', sort: 'updated', view: 'compact' }
+const KEY: ListKey = { query: '抵抗', sort: 'updated', view: 'list' }
 
 function dto(n: number): ItemDto {
   const at = `2026-10-0${(n % 9) + 1}T00:00:00.000Z`
@@ -89,7 +89,7 @@ describe('listCache', () => {
     const value = await listCache.load(KEY)
 
     // Assert
-    expect(requested[0]).toBe('/api/items?q=%E6%8A%B5%E6%8A%97&sort=updated&view=compact&page=1')
+    expect(requested[0]).toBe('/api/items?q=%E6%8A%B5%E6%8A%97&sort=updated&view=list&page=1')
     expect(value.items.map((item) => item.title)).toEqual(['ノート 1', 'ノート 2'])
     expect(value.items[0].updatedAt).toBeInstanceOf(Date)
     expect(value).toMatchObject({ total: 3, page: 1, pageCount: 2, extras: EXTRAS })
@@ -393,10 +393,10 @@ describe('trashCache', () => {
     responses.push({ success: true, data: { items: [dto(4)], circuitThumbs: {} }, error: null })
 
     // Act
-    const value = await trashCache.load({ sort: 'deleted', view: 'card' })
+    const value = await trashCache.load({ sort: 'deleted', view: 'grid' })
 
     // Assert
-    expect(requested[0]).toBe('/api/trash?sort=deleted&view=card')
+    expect(requested[0]).toBe('/api/trash?sort=deleted&view=grid')
     expect(value.items[0].title).toBe('ノート 4')
   })
 })

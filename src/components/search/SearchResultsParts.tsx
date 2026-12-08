@@ -19,7 +19,7 @@ import {
 import type { ListValue } from "@/lib/client/listStore";
 import { allViewerMedia } from "@/lib/images/memoImages";
 import { useListPlaceholders } from "@/lib/prefs/listPlaceholders";
-import type { ViewMode } from "@/lib/prefs/viewMode";
+import { shownRowFields, type ListDisplay } from "@/lib/prefs/listDisplay";
 import type { Sort } from "@/lib/validation";
 import type { useShownRows } from "./useSecretRows";
 
@@ -41,17 +41,17 @@ export function LoadFailedNotice({ message, onRetry }: { message: string; onRetr
 export function ResultsSummaryRow({
   query,
   sort,
-  view,
+  display,
   value,
 }: {
   query: string;
   sort: Sort;
-  view: ViewMode;
+  display: ListDisplay;
   value: ListValue;
 }) {
   const { items, total, extras } = value;
   // スライドショーは画像表示で、画像か動画があるときだけ (docs/117 §1)
-  const slideshow = view === "image" && items.some((item) => allViewerMedia(item.memo).length > 0);
+  const slideshow = display.view === "image" && items.some((item) => allViewerMedia(item.memo).length > 0);
   return (
     // 1 行に固定する (折り返さない)。収まらない操作は ResultsToolbar の帯の
     // 中だけ横へ送る (docs/86 §4-33)
@@ -65,7 +65,7 @@ export function ResultsSummaryRow({
       <ResultsToolbar
         query={query}
         sort={sort}
-        view={view}
+        display={display}
         viewAction={setViewModeAction}
         sortAction={setSortAction}
         slideshow={slideshow}
@@ -89,13 +89,13 @@ function ResultsItemList({
   list,
   query,
   sort,
-  view,
+  display,
 }: {
   value: ListValue;
   list: ShownList;
   query: string;
   sort: Sort;
-  view: ViewMode;
+  display: ListDisplay;
 }) {
   const { mathTexts, notePreviews } = list;
   const { page, extras } = value;
@@ -109,7 +109,8 @@ function ResultsItemList({
       sort={sort}
       action={bulkTagAction}
       undoTagAction={undoTagChangesAction}
-      view={view}
+      view={display.view}
+      fields={shownRowFields(display)}
       trashAction={trashItemsAction}
       pinAction={setItemsOfflinePinAction}
       registerHref={extras.registerHref}
@@ -141,7 +142,7 @@ type ContinuationProps = Omit<ComponentProps<typeof AutoLoadMore>, "remaining"> 
 
 // 一覧の続き。メニューの「一覧の枠」が 0 でなければ空の枠を先に並べ
 // (docs/129 §1)、0 なら今までの「さらに表示」だけ
-function Continuation({ value, view, loadMore }: { value: ListValue; view: ViewMode; loadMore: ContinuationProps }) {
+function Continuation({ value, display, loadMore }: { value: ListValue; display: ListDisplay; loadMore: ContinuationProps }) {
   const limit = useListPlaceholders();
   const { items, total, page, pageCount } = value;
   const remaining = total - items.length;
@@ -152,7 +153,7 @@ function Continuation({ value, view, loadMore }: { value: ListValue; view: ViewM
   return (
     <PlaceholderPages
       searchKey={loadMore.searchKey}
-      view={view}
+      display={display}
       chunks={chunks}
       remaining={remaining}
       onLoadThrough={loadMore.onLoadThrough}
@@ -169,7 +170,7 @@ export function ResultsScrollBody({
   list,
   query,
   sort,
-  view,
+  display,
   loadMore,
   perf,
 }: {
@@ -177,7 +178,7 @@ export function ResultsScrollBody({
   list: ShownList;
   query: string;
   sort: Sort;
-  view: ViewMode;
+  display: ListDisplay;
   loadMore: ContinuationProps;
   // 計測の印。まだ届いていないときは null (出さない)
   perf: { key: string; fields: readonly (readonly [string, string])[] } | null;
@@ -193,10 +194,10 @@ export function ResultsScrollBody({
         mathSummaries={list.mathSummaries}
       />
 
-      <ResultsItemList value={value} list={list} query={query} sort={sort} view={view} />
+      <ResultsItemList value={value} list={list} query={query} sort={sort} display={display} />
 
       {page < pageCount && (
-        <Continuation value={value} view={view} loadMore={loadMore} />
+        <Continuation value={value} display={display} loadMore={loadMore} />
       )}
       {perf !== null && <SearchPerf key={perf.key} fields={perf.fields} />}
     </div>

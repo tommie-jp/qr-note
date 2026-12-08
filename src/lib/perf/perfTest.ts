@@ -12,12 +12,13 @@ import { NAV_CHECK_STEPS, runNavChecks, type NavCheckDeps } from './perfNavCheck
 // 打つ語。回路図の少ない語・中くらい・多い語 (docs/118 §0-2 と同じ)
 export const PERF_TEST_QUERIES = ['抵抗', 'コンデンサ', 'オペアンプ'] as const
 
-// 表示モードの切替で辿る順 (小→中→大→画像)。ViewSlot の循環と同じ並び。
-// まず小 (VIEW_START) に揃え、ここには**切り替え先**だけを並べる。最後に
-// 小へ戻す一手を足して 1 周する。開始時の表示が何でも、測る切替は同じ 5 つ
-// (小→中、中→大、大→画像、画像→小) になり、前後を比べられる
-export const PERF_TEST_VIEW_ORDER = ['medium', 'card', 'image'] as const
-const VIEW_START = 'compact'
+// 表示モードの切替で辿る順 (リスト→グリッド→画像)。ViewSlot の循環と同じ並び。
+// まずリスト (VIEW_START) に揃え、ここには**切り替え先**だけを並べる。最後に
+// リストへ戻す一手を足して 1 周する。開始時の表示が何でも、測る切替は同じ 3 つ
+// (リスト→グリッド、グリッド→画像、画像→リスト) になり、前後を比べられる
+// (docs/134 で 小・中・大 の 4 値から替えた。それ以前の数字とは段の数が違う)
+export const PERF_TEST_VIEW_ORDER = ['grid', 'image'] as const
+const VIEW_START = 'list'
 
 
 // 開くノートの位置 (0 始まり。一覧の行の題名リンク)。1 件だけだと、そのノート
@@ -38,7 +39,7 @@ const WARMUP_MS = 3000
 const BEFORE_STOP_MS = 2000
 
 // 段階 (nextStep の呼び出し回数と一致させる。テストが数えて確かめる):
-// [回線] + 検索 3 語 + 全件 + 表示の切替 (中・大・画像の 3 つ + 小へ戻す 1 つ) +
+// [回線] + 検索 3 語 + 全件 + 表示の切替 (グリッド・画像の 2 つ + リストへ戻す 1 つ) +
 // 続き + ノート + [遷移] + 同期。回線はベンチマークの画面から流したときだけ
 // (docs/121 §4-2)。遷移はノートの遷移の確かめ (perfNavCheck.ts。docs/123 §12-6)
 export function totalSteps(withNet: boolean, withNav = false): number {
@@ -54,8 +55,8 @@ export function totalSteps(withNet: boolean, withNav = false): number {
   )
 }
 
-// 表示モードの切替の区分。揃え (開始時が小以外のとき小へ)・測定 (小→…→小の
-// 1 周)・戻し (小から元の表示へ)。揃えと戻しは開始時の表示で回数が変わるので、
+// 表示モードの切替の区分。揃え (開始時がリスト以外のときリストへ)・測定 (リスト→…→リストの
+// 1 周)・戻し (リストから元の表示へ)。揃えと戻しは開始時の表示で回数が変わるので、
 // 前後を比べるのは「測定」の行だけにする
 export type PerfViewPhase = '揃え' | '測定' | '戻し'
 
@@ -77,7 +78,7 @@ export interface PerfTestDeps {
   openNote: (index: number) => boolean
   // 一覧を下へスクロールして続きを読ませる。続きが無ければ false
   scrollMore: () => boolean
-  // 今の表示モード (compact・medium・card・image)
+  // 今の表示モード (list・grid・image)
   currentView: () => string
   // 表示モードを to にする (釦を押して循環させる)。釦が無い・着かなければ false。
   // phase は計測の行に載せる区分 (揃え・測定・戻し)。測るのは「測定」だけ
@@ -115,7 +116,7 @@ async function runViewSwitches(
 ): Promise<void> {
   const original = deps.currentView()
   try {
-    // 開始時が小でなければ、先に小へ揃える (この一手は計測に載るが、
+    // 開始時がリストでなければ、先にリストへ揃える (この一手は計測に載るが、
     // 比べる切替は揃えた後の 1 周)
     if (original !== VIEW_START && !(await deps.switchView(VIEW_START, '揃え'))) {
       deps.send('テスト', [['結果', '表示切替なし']])
@@ -129,8 +130,8 @@ async function runViewSwitches(
       }
       await waitIdle(deps)
     }
-    // 1 周の最後 (画像→小)。開始時の表示が小のときは、これが「戻し」を兼ねる
-    nextStep('表示を「compact」へ')
+    // 1 周の最後 (画像→リスト)。開始時の表示がリストのときは、これが「戻し」を兼ねる
+    nextStep('表示を「list」へ')
     await deps.switchView(VIEW_START, '測定')
     await waitIdle(deps)
   } catch (error) {
@@ -138,7 +139,7 @@ async function runViewSwitches(
     console.warn('計測テスト: 表示モードの切替に失敗しました', error)
     deps.send('テスト', [['結果', '表示切替失敗']])
   }
-  // 元の表示に戻す一手も計測に載る (画像から小へ戻る重さが分かる)。
+  // 元の表示に戻す一手も計測に載る (画像からリストへ戻る重さが分かる)。
   // 例外の後でも必ず通す
   try {
     if (deps.currentView() !== original) {

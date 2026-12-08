@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import type { Item } from "@/generated/prisma/client";
-import type { ViewMode } from "@/lib/prefs/viewMode";
+import { legacyListProps, type LegacyRowName } from "@/test/rowViews";
+
+type ViewMode = LegacyRowName | "image";
 import { TrashList } from "./TrashList";
 
 const noop = () => {};
@@ -37,7 +39,7 @@ const render = (
   renderToStaticMarkup(
     <TrashList
       items={items}
-      view={view}
+      {...legacyListProps(view)}
       restoreAction={noop}
       purgeAction={noop}
       emptyTrashAction={noop}
@@ -92,14 +94,14 @@ test("ノートへのリンクを張る (中身を確かめてから消せるよ
 // 委ねるので、ここで確かめるのは「形式ごとに描き分かれていること」と
 // 「どの形式でも復元の導線を失わないこと」
 
-test("小表示は 1 カラムの一覧 (区切り線で仕切る)", () => {
+test("リスト表示は 1 カラムの一覧 (区切り線で仕切る)", () => {
   const html = render([makeItem()], "compact");
   expect(html).toContain("divide-y");
   expect(html).not.toContain("grid");
 });
 
-// 大表示は本文プレビュー付きのカードをグリッドに敷き詰める
-test("大表示はカードのグリッドで、本文プレビューも出す", () => {
+// グリッド表示は本文プレビュー付きのカードを格子に敷き詰める
+test("グリッド表示はカードの格子で、本文プレビューも出す", () => {
   const html = render(
     [makeItem({ memo: "2SC1815\n\nNPN トランジスタ。hFE ランク Y" })],
     "card",
@@ -156,7 +158,7 @@ test("画像表示でタイルにならないノートがあれば、件数と�
     "image",
   );
   expect(html).toContain("画像・回路図の無いノート 1 件");
-  expect(html).toContain("小・大表示");
+  expect(html).toContain("リスト・グリッド表示");
 });
 
 test("画像表示で全部がタイルになれば案内は出さない", () => {
@@ -173,7 +175,7 @@ test("画像表示で全部がタイルになれば案内は出さない", () =>
 // 回路図の SVG の hash (docs/124 §1)
 const CIRCUIT_SVG = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
-test("小表示は回路図サムネを行へ降ろす", () => {
+test("リスト表示は回路図サムネを行へ降ろす", () => {
   const html = render([makeItem({ itemId: "00000000-0000-7000-8000-000000000010", memo: "RC 回路" })], "compact", {
     "00000000-0000-7000-8000-000000000010": [CIRCUIT_SVG],
   });
@@ -191,7 +193,7 @@ test("画像表示は回路図サムネを masonry へ降ろす", () => {
 
 // 数式入りタイトルの中継 (docs/69-一覧数式計画.md)
 
-test("小表示は数式 HTML を行へ降ろす", () => {
+test("リスト表示は数式 HTML を行へ降ろす", () => {
   const html = render(
     [makeItem({ itemId: "00000000-0000-7000-8000-000000000010", memo: "$E=100$ の回路" })],
     "compact",

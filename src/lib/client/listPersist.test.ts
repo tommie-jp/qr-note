@@ -6,7 +6,7 @@ import type { ListKey, ListValue } from './listStore'
 
 // 端末に残す一覧の控え (docs/129 §3)。読み戻した物は外部入力として検める
 
-const KEY: ListKey = { query: '抵抗', sort: 'updated', view: 'compact' }
+const KEY: ListKey = { query: '抵抗', sort: 'updated', view: 'list' }
 const NOW = Date.parse('2026-11-17T00:00:00Z')
 
 function dto(n: number): ItemDto {

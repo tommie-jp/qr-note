@@ -14,6 +14,7 @@ import type { NotePreviewMap } from "./NotePreviewThumb";
 import { buildItemUrl } from "@/lib/search/url";
 import type { Sort } from "@/lib/validation";
 import { DEFAULT_VIEW_MODE, type ViewMode } from "@/lib/prefs/viewMode";
+import { DEFAULT_LAYOUT_FIELDS, rowDateKey, type RowFields } from "@/lib/prefs/listDisplay";
 import { ItemRow } from "./ItemRow";
 import { TrashIcon } from "../icons";
 import { ACTION_LINK_CLASS, PRIMARY_BUTTON_CLASS } from "../ui";
@@ -44,9 +45,10 @@ interface ItemListProps {
   sort: Sort;
   action: BulkTagSubmit;
   undoTagAction: UndoTagAction;
-  // 表示モード (docs/23-検索結果表示モード計画.md)。切替そのものは
-  // 下部バーが持つので、ここは受け取って描き分けるだけ
+  // 表示モード (レイアウト) と、いまのレイアウトで行に出す項目 (docs/134)。
+  // 切替そのものは見出し行の釦が持つので、ここは受け取って描き分けるだけ
   view?: ViewMode;
+  fields?: RowFields;
   // 選択したノートをゴミ箱へ入れる (docs/12-ゴミ箱計画.md §5)
   trashAction: BulkTagAction;
   // 選択したノートをオフラインの対象にする (docs/65-オフライン対応計画.md §7)
@@ -58,7 +60,7 @@ interface ItemListProps {
   // 同じ検索条件でゴミ箱に当たった件数 (0 件検索のときだけサーバが数える)
   trashedMatches: number;
   // itemId → 描画済み回路図の SVG (docs/68-一覧回路図サムネ計画.md §5)。
-  // page.tsx (サーバ) が loadCircuitThumbs で引いて降ろす。小/大は先頭 1 枚を
+  // page.tsx (サーバ) が loadCircuitThumbs で引いて降ろす。リスト・グリッドは先頭 1 枚を
   // 行のサムネに、画像モードは全部をタイルに使う
   circuitThumbs?: CircuitThumbMap;
   // itemId → 数式入りタイトル/プレビューの KaTeX 済み HTML
@@ -88,7 +90,7 @@ function emptyState(
     // 案内は自前で枠を張り、全カラムに渡す
     <li
       className={`space-y-3 px-4 py-6 text-center text-gray-500 ${
-        view === "card" ? "col-span-full rounded border border-gray-200 bg-white" : ""
+        view === "grid" ? "col-span-full rounded border border-gray-200 bg-white" : ""
       }`}
     >
       <p>該当する部品がありません</p>
@@ -125,6 +127,26 @@ function emptyState(
   );
 }
 
+// 行を描く材料 (選択モードの内外で共通)。日付の列は並び順で決まる (docs/134)
+function rowContextOf(
+  props: ItemListProps,
+  itemHref: (itemId: string) => string,
+  previewItemId: string | null,
+): RowContext {
+  const { circuitThumbs, mathTexts, notePreviews, secretLabels } = props;
+  return {
+    itemHref,
+    view: props.view ?? DEFAULT_VIEW_MODE,
+    fields: props.fields ?? DEFAULT_LAYOUT_FIELDS.list,
+    dateKey: rowDateKey(props.sort),
+    circuitThumbs,
+    mathTexts,
+    notePreviews,
+    previewItemId,
+    secretLabels,
+  };
+}
+
 // 検索結果リスト。選択モードでは各行にチェックボックス、上部に一括タグ付け/
 // 削除のツールバーを出す。モードの入り切りは下部バーの「選択」が持つ。
 export function ItemList(props: ItemListProps) {
@@ -137,7 +159,7 @@ export function ItemList(props: ItemListProps) {
   const selection = useItemListSelection(props.action, props.undoTagAction);
 
   // スワイプで開いている行 (docs/43-スワイプ削除計画.md)。開くのは常に 1 行
-  // だけにするため、ここで一元管理する。小表示・非選択のときだけ効く。
+  // だけにするため、ここで一元管理する。リスト・グリッドの非選択のときだけ効く。
   const [openItemId, setOpenItemId] = useState<string | null>(null);
 
   const previewItemId = usePreviewItemId();
@@ -151,9 +173,9 @@ export function ItemList(props: ItemListProps) {
   // 外していたが、外すと行を押した瞬間に URL から検索語が消え、検索窓が空に
   // なって一覧も全件へ戻ってしまう。語は通常の検索 (/api/items?q=) で既に
   // サーバへ届いており、押すのは利用者の操作なので、載せて増える漏れは無い
-  const { circuitThumbs, mathTexts, notePreviews, secretLabels } = props;
+  const { circuitThumbs, mathTexts } = props;
   const itemHref = (itemId: string) => buildItemUrl(itemId, query, sort);
-  const rows: RowContext = { itemHref, view, circuitThumbs, mathTexts, notePreviews, previewItemId, secretLabels };
+  const rows = rowContextOf(props, itemHref, previewItemId);
 
   // 1 件を削除した後に戻る先。**戻り先を持ち回さないと素の / へ飛ばされる** —
   // trashItemsAction は最後に redirect(parseBackUrl(formData)) を呼ぶので、
@@ -165,15 +187,15 @@ export function ItemList(props: ItemListProps) {
   // 画像モードは描画を ImageMasonry に丸ごと委譲する (docs/32 §2)。
   //
   //   0 件 (検索ヒットなし) … 該当なしの案内と新規登録/ゴミ箱の導線は
-  //     画像モードでも失わない。compact の枠でそのまま出す。
+  //     画像モードでも失わない。リストの枠でそのまま出す。
   //   選択モード中 … タイルは画像単位でノート単位ではなく、画像なしノートが
-  //     選択対象から漏れるので、下の compact 一覧 (rowView) に畳んで受ける。
+  //     選択対象から漏れるので、下のリスト (rowView) に畳んで受ける。
   //     抜ければ masonry に戻る (docs/32 §5)
   if (view === "image" && !selection.selectMode) {
     if (items.length === 0) {
       return (
         <ul className={listClass}>
-          {emptyState(items, query, registerHref, trashedMatches, "compact")}
+          {emptyState(items, query, registerHref, trashedMatches, "list")}
         </ul>
       );
     }

@@ -4,10 +4,9 @@ import { ItemRowCard } from "./ItemRowCard";
 import { ItemRowCompact } from "./ItemRowCompact";
 import { buildRowParts } from "./rowParts";
 import type { RowSwipe } from "./row-actions/SwipeToTrashRow";
-import { rowPreview, type RowViewMode } from "@/lib/items/itemRowDecor";
-import { DEFAULT_VIEW_MODE } from "@/lib/prefs/viewMode";
+import { DEFAULT_ROW_VIEW, type RowView } from "@/lib/items/itemRowDecor";
 
-export type { RowViewMode } from "@/lib/items/itemRowDecor";
+export type { RowView } from "@/lib/items/itemRowDecor";
 
 interface ItemRowProps {
   item: Item;
@@ -18,8 +17,8 @@ interface ItemRowProps {
   href: string;
   // 選択モードで先頭に差し込むチェックボックス (通常時は undefined)。
   checkbox?: ReactNode;
-  // 表示モード (docs/23-検索結果表示モード計画.md)。既定は今までの 2 行表示。
-  view?: RowViewMode;
+  // 描き方 (レイアウト・出す項目・日付の列。docs/134)。既定はリストの既定
+  view?: RowView;
   // スワイプ削除 (docs/43-スワイプ削除計画.md)。アクション・開閉・削除後に戻る
   // 検索状態を 1 つの袋で受ける (RowSwipe)。ItemList が一覧系の表示のときだけ
   // 降ろしてくる (docs/43 §9-4)。選択モード (checkbox あり) では渡されても使わない。
@@ -54,14 +53,14 @@ interface ItemRowProps {
   hideFace?: boolean;
 }
 
-// 検索結果 / 一覧の 1 件。
+// 検索結果 / 一覧の 1 件 (docs/134)。
 //
-//   compact … 「#番号 タイトル」の 1 行 + 右端に 1 行ぶんのサムネ。
-//   medium  … + 2 行目にタグ + 少し大きいサムネ。
-//   card    … + 本文プレビュー 3 行 + 大きめのサムネ。
+//   リスト   … 題 (+ 日付) の行、その下にタグ・本文 2 行。右端にサムネ。
+//   グリッド … 枠付きのカード。題 (+ 日付)・タグ・本文 3 行 + 大きめのサムネ。
 //
-// 描き分けは item/ItemRowCard (大) と item/ItemRowCompact (小・中)、共通の部品は
-// item/rowParts.tsx が組み、何を出すかの判断は lib/items/itemRowDecor.ts が持つ。
+// どの項目を出すかは view.fields。描き分けは item/ItemRowCard (グリッド) と
+// item/ItemRowCompact (リスト)、共通の部品は item/rowParts.tsx が組み、何を
+// 出すかの判断は lib/items/itemRowDecor.ts が持つ。
 //
 // タイトル (memoSummary) と本文 (memoPreview) は同じ規則で切り分けてあり、
 // 本文には 1 行目・タグ・プロパティ・画像が出てこない。カードの 3 行に
@@ -74,7 +73,7 @@ export function ItemRow({
   item,
   href,
   checkbox,
-  view = DEFAULT_VIEW_MODE,
+  view = DEFAULT_ROW_VIEW,
   swipe,
   footer,
   circuitThumb,
@@ -92,6 +91,7 @@ export function ItemRow({
     footer,
     circuitThumb,
     mathTitle,
+    mathPreview,
     notePreview,
     selected,
     hideFace,
@@ -101,14 +101,8 @@ export function ItemRow({
   // 行が滑ったり削除ボタンが出たりすると、選択の操作とぶつかる
   const rowSwipe = checkbox ? undefined : swipe;
 
-  if (view === "card") {
-    return (
-      <ItemRowCard
-        parts={parts}
-        preview={rowPreview(item, mathPreview)}
-        swipe={rowSwipe}
-      />
-    );
+  if (view.layout === "grid") {
+    return <ItemRowCard parts={parts} swipe={rowSwipe} />;
   }
   return <ItemRowCompact parts={parts} swipe={rowSwipe} />;
 }

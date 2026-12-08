@@ -1,24 +1,19 @@
 import Link from "next/link";
 import type { RowSwipe } from "@/components/item/row-actions/SwipeToTrashRow";
-import {
-  CARD_FRAME_CLASS,
-  hasRowText,
-  type RowText,
-} from "@/lib/items/itemRowDecor";
+import { CARD_FRAME_CLASS } from "@/lib/items/itemRowDecor";
 import { MaybeSwipeRow } from "./MaybeSwipeRow";
-import { renderRowText, type RowParts } from "./rowParts";
+import type { RowParts } from "./rowParts";
 
 interface ItemRowCardProps {
   parts: RowParts;
-  // 本文プレビュー 3 行。カードだけが出す (小・中表示では組まない)
-  preview: RowText;
   swipe?: RowSwipe;
 }
 
-// 大 (card) 表示の 1 枚。番号と見出し + タグ + 本文プレビュー 3 行 + 大きめのサムネ。
+// グリッド表示の 1 枚 (docs/134)。番号と見出し (+ 日付) + タグ + 本文 3 行 +
+// 大きめのサムネ。どれを出すかは ItemRow が parts に組んで渡す。
 // 枠と地色は各カードが持つ (CARD_FRAME_CLASS)
-export function ItemRowCard({ parts, preview, swipe }: ItemRowCardProps) {
-  const { itemId, name, checkbox, tags, footer, thumb } = parts;
+export function ItemRowCard({ parts, swipe }: ItemRowCardProps) {
+  const { itemId, name, checkbox, tags, date, preview, footer, thumb } = parts;
   return (
     <MaybeSwipeRow
       itemId={itemId}
@@ -44,16 +39,16 @@ export function ItemRowCard({ parts, preview, swipe }: ItemRowCardProps) {
         >
           <div className="flex items-baseline gap-2">
             {cardTitleLink(parts)}
+            {date}
           </div>
           {/* タグが無くても行の高さは取る。隣のカードと本文の始まる位置が
-              揃わないと、並べたときに行がガタつく */}
-          <div className="mt-0.5 min-h-4">{tags}</div>
-          {hasRowText(preview) && (
+              揃わないと、並べたときに行がガタつく。項目の「タグ」が切れて
+              いれば行ごと出さない (どのカードも揃って無い) */}
+          {parts.hasTagLine && <div className="mt-0.5 min-h-4">{tags}</div>}
+          {preview && (
             // 行数は CSS で決める。Markdown 上の 1 行は折り返して 2 行にも
             // なるため、抽出側で数えても画面の行数とは一致しない
-            <p className="mt-1 line-clamp-3 text-sm text-gray-500">
-              {renderRowText(preview)}
-            </p>
+            <p className="mt-1 line-clamp-3 text-sm text-gray-500">{preview}</p>
           )}
           {footer}
         </div>
@@ -83,7 +78,8 @@ function cardTitleLink(parts: RowParts) {
       data-note-title={parts.hintTitle}
       transitionTypes={["nav-forward"]}
       aria-current={selected ? "page" : undefined}
-      className={`truncate text-sm text-gray-600 ${parts.linkClass}`}
+      // min-w-0 flex-1 … 題を詰めて日付 (あれば) を右端に寄せる
+      className={`min-w-0 flex-1 truncate text-sm text-gray-600 ${parts.linkClass}`}
     >
       {title}
     </Link>

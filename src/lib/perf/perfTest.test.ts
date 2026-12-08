@@ -14,7 +14,7 @@ function fakeDeps(overrides: Partial<PerfTestDeps> = {}) {
   const calls: string[] = []
   const statuses: PerfTestStatus[] = []
   let clock = 0
-  let view = 'compact'
+  let view = 'list'
   const deps: PerfTestDeps = {
     sleep: async (ms) => {
       clock += ms
@@ -73,10 +73,10 @@ describe('runPerfTest', () => {
       ...PERF_TEST_QUERIES.map((q) => `type:${q}`),
       // 空の検索 (全件) の 1 ページ目
       'type:',
-      // 切替。まず小 (compact) に揃え、小→中→大→画像→小の 1 周を測る。
-      // 開始時が compact なので揃える一手は要らず、最後の compact が「戻し」になる
+      // 切替。まずリスト (list) に揃え、リスト→グリッド→画像→リストの 1 周を測る。
+      // 開始時が list なので揃える一手は要らず、最後の list が「戻し」になる
       ...PERF_TEST_VIEW_ORDER.map((v) => `view:${v}:測定`),
-      'view:compact:測定',
+      'view:list:測定',
       'scroll',
       ...PERF_TEST_NOTE_INDEXES.map((i) => `open:${i}`),
       'sync',
@@ -85,7 +85,7 @@ describe('runPerfTest', () => {
     expect(calls.slice(-2)).toEqual(['flush', 'stop'])
   })
 
-  test('開始時が小以外なら、先に小へ揃えてから 1 周し、最後に元の表示へ戻す (区分を付ける)', async () => {
+  test('開始時がリスト以外なら、先にリストへ揃えてから 1 周し、最後に元の表示へ戻す (区分を付ける)', async () => {
     let view = 'image'
     const { deps, calls } = fakeDeps({
       currentView: () => view,
@@ -100,16 +100,16 @@ describe('runPerfTest', () => {
 
     const switches = calls.filter((c) => c.startsWith('view:'))
     expect(switches).toEqual([
-      'view:compact:揃え',
+      'view:list:揃え',
       ...PERF_TEST_VIEW_ORDER.map((v) => `view:${v}:測定`),
-      'view:compact:測定',
+      'view:list:測定',
       'view:image:戻し',
     ])
     expect(view).toBe('image')
   })
 
   test('表示モードは元の値へ必ず戻す', async () => {
-    let view = 'card'
+    let view = 'grid'
     const { deps, calls } = fakeDeps({
       currentView: () => view,
       switchView: async (to, phase) => {
@@ -121,12 +121,12 @@ describe('runPerfTest', () => {
 
     await runPerfTest(deps)
 
-    expect(view).toBe('card')
-    expect(calls.filter((c) => c.startsWith('view:')).at(-1)).toBe('view:card:戻し')
+    expect(view).toBe('grid')
+    expect(calls.filter((c) => c.startsWith('view:')).at(-1)).toBe('view:grid:戻し')
   })
 
   test('切替の途中で例外が出ても元の表示モードへ戻す', async () => {
-    let view = 'compact'
+    let view = 'list'
     let calls = 0
     const { deps } = fakeDeps({
       currentView: () => view,
@@ -140,7 +140,7 @@ describe('runPerfTest', () => {
 
     await runPerfTest(deps)
 
-    expect(view).toBe('compact')
+    expect(view).toBe('list')
   })
 
   test('進み具合を段階ごとに知らせ、最後は完了', async () => {

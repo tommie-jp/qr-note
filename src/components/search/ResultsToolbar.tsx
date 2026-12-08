@@ -16,8 +16,8 @@ import { ViewSlot } from "@/components/bottombar/ViewSlot";
 import { SEARCH_SORT_SPEC } from "@/lib/prefs/sortDirection";
 import { SORT_COOKIE } from "@/lib/prefs/sortMode";
 import { parseViewMode, VIEW_MODE_COOKIE } from "@/lib/prefs/viewMode";
+import type { ListDisplay } from "@/lib/prefs/listDisplay";
 import type { Sort } from "@/lib/validation";
-import type { ViewMode } from "@/lib/prefs/viewMode";
 import { buildSearchUrl } from "@/lib/search/url";
 import { LIST_HIDDEN, listHiddenQuery } from "@/modules/listScope";
 import { RESULT_VIEWS } from "@/modules/registry";
@@ -29,7 +29,7 @@ type SlotAction = (formData: FormData) => void | Promise<void>;
 interface ResultsToolbarProps {
   query: string;
   sort: Sort;
-  view: ViewMode;
+  display: ListDisplay;
   viewAction: SlotAction;
   sortAction: SlotAction;
   // 「スライドショー」を出すか (docs/117 §1)。画像表示で、一覧に画像が
@@ -58,7 +58,7 @@ interface ResultsToolbarProps {
 export function ResultsToolbar({
   query,
   sort,
-  view,
+  display,
   viewAction,
   sortAction,
   slideshow = false,
@@ -68,14 +68,12 @@ export function ResultsToolbar({
   // provider の外 (オフライン一覧など) では出さない
   const viewer = useImageViewer();
   const { openMenu, closeMenu, openView, openSort } = useSlotMenus();
-  // view は親 (SearchResultsClient) が送った先を重ねた後の値。**ここで
+  // display は親 (SearchResultsClient) が送った先を重ねた後の値。**ここで
   // useShownViewMode を重ねない** — 送った先を「サーバの値」として渡すことに
   // なり、保存の返事が来た瞬間に「サーバが追いついた」と誤判定して送った先を
   // 捨てていた。一覧が一瞬もとの表示に戻り (チラつき)、ノートを開いた 2 ペインでは
   // refresh を遅らせているので戻ったままになった (docs/123 §12-10)
-  const shownView = view;
-
-  const onViewSubmit = useViewModeSubmit(shownView);
+  const { onViewSubmit, onDisplayChange } = useViewModeSubmit(display);
 
   return (
     <ToolbarStrip>
@@ -86,8 +84,9 @@ export function ResultsToolbar({
       {/* contents … 拾うための器で、並びには参加しない */}
       <span className="contents" onSubmitCapture={onViewSubmit}>
       <ViewSlot
-        view={shownView}
+        display={display}
         action={viewAction}
+        onDisplayChange={onDisplayChange}
         open={openMenu === "view"}
         onOpen={openView}
         onClose={closeMenu}
@@ -209,8 +208,9 @@ function useSlotMenus() {
   return { openMenu, closeMenu, openView, openSort };
 }
 
-// 表示モードの釦 (循環の釦かメニューの行) の submit を拾って、押した瞬間に切り替える
-function useViewModeSubmit(shownView: ViewMode) {
+// 表示モードの釦 (循環の釦かメニューの行) の submit を拾って、押した瞬間に切り替える。
+// 項目のチェック (onDisplayChange) も同じ流れで切り替える
+function useViewModeSubmit(shown: ListDisplay) {
   // 表示モードは押した瞬間に一覧を描き替える (docs/118 §10 案 B)。送った先を
   // store に置き (一覧と釦が同じ値を読む)、cookie の保存と足りない材料の補充は
   // switchViewMode が後ろで進める。本番では Server Action の往復 (150〜270ms)
@@ -230,8 +230,8 @@ function useViewModeSubmit(shownView: ViewMode) {
       }
       event.preventDefault();
       const next = parseViewMode(submitter.value);
-      perfStart("表示", "/", undefined, [["切替", `${shownView}→${next}`]]);
-      void switchViewMode(next, () => {
+      perfStart("表示", "/", undefined, [["切替", `${shown.view}→${next}`]]);
+      void switchViewMode({ view: next, fields: shown.fields }, () => {
         startTransition(() => refreshRouter(router));
       });
       // 押してから新しいモードが画面に出るまで (2 フレーム目 = 描き替えの後の描画)
@@ -239,9 +239,17 @@ function useViewModeSubmit(shownView: ViewMode) {
         requestAnimationFrame(() => perfMarkImmediate("表示", perfNow())),
       );
     },
-    [shownView, router],
+    [shown, router],
   );
-  return onViewSubmit;
+  const onDisplayChange = useCallback(
+    (next: ListDisplay) => {
+      void switchViewMode(next, () => {
+        startTransition(() => refreshRouter(router));
+      });
+    },
+    [router],
+  );
+  return { onViewSubmit, onDisplayChange };
 }
 
 // 一覧の先頭の画像から全画面で流す

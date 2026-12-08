@@ -240,7 +240,7 @@ const syncTask: BenchTask = {
 export const PAGE_BENCH_QUERY = '抵抗'
 const PAGE_BENCH_PREFS: readonly (readonly [string, string])[] = [
   ['panes', '3'],
-  ['view', 'compact'],
+  ['view', 'list'],
 ]
 
 export function pageBenchCookie(cookies: readonly { name: string; value: string }[]): string {
@@ -284,11 +284,11 @@ function pageTask(cookie: string, origin: string): BenchTask {
 function apiTask(cookie: string, origin: string): BenchTask {
   return {
     id: 'api:search',
-    label: `検索 API「${PAGE_BENCH_QUERY}」(小・1 ページ目)`,
+    label: `検索 API「${PAGE_BENCH_QUERY}」(リスト・1 ページ目)`,
     fixed: false,
     run: async () => {
       const started = performance.now()
-      const params = new URLSearchParams({ q: PAGE_BENCH_QUERY, view: 'compact', page: '1' })
+      const params = new URLSearchParams({ q: PAGE_BENCH_QUERY, view: 'list', page: '1' })
       const res = await fetch(`${origin}/api/items?${params}`, {
         headers: { Cookie: cookie },
         redirect: 'manual',

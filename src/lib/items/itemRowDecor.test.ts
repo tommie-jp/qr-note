@@ -4,13 +4,21 @@ import {
   extraThumbClass,
   hasRowText,
   ROW_THUMB_MAX,
+  rowDate,
   rowFace,
+  rowHeightRem,
   rowPreview,
+  rowSizeOf,
+  rowSkipOffscreenClass,
   rowTintClass,
   rowTitle,
   showsRowTags,
   stretchedLinkClass,
 } from './itemRowDecor'
+import type { RowFields } from '@/lib/prefs/listDisplay'
+
+const NONE: RowFields = { img: false, date: false, tags: false, body: false }
+const fields = (on: Partial<RowFields>): RowFields => ({ ...NONE, ...on })
 
 const IMAGE = '0421547b-ee29-4613-a6d4-da0f41f94054.jpg'
 const VIDEO = '0421547b-ee29-4613-a6d4-da0f41f94054.mp4'
@@ -146,12 +154,65 @@ describe('rowFace', () => {
 })
 
 describe('showsRowTags', () => {
-  test('小表示ではタグを出さず、中・大ではタグがあるときだけ出す', () => {
+  test('項目の「タグ」が入っていて、タグがあるときだけ出す', () => {
     // Act / Assert
-    expect(showsRowTags('compact', ['bjt'])).toBe(false)
-    expect(showsRowTags('medium', ['bjt'])).toBe(true)
-    expect(showsRowTags('card', ['bjt'])).toBe(true)
-    expect(showsRowTags('card', [])).toBe(false)
+    expect(showsRowTags({ fields: NONE }, ['bjt'])).toBe(false)
+    expect(showsRowTags({ fields: fields({ tags: true }) }, ['bjt'])).toBe(true)
+    expect(showsRowTags({ fields: fields({ tags: true }) }, [])).toBe(false)
+  })
+})
+
+describe('rowDate', () => {
+  const item = {
+    createdAt: new Date('2026-01-02T00:00:00Z'),
+    updatedAt: new Date('2026-03-04T00:00:00Z'),
+  }
+
+  test('項目の「日付」が切れていれば出さない', () => {
+    expect(rowDate(item, { fields: NONE, dateKey: 'updatedAt' })).toBeNull()
+  })
+
+  test('並び順に合わせた列 (作成日 / 更新日) を出す', () => {
+    expect(rowDate(item, { fields: fields({ date: true }), dateKey: 'createdAt' })).toBe(item.createdAt)
+    expect(rowDate(item, { fields: fields({ date: true }), dateKey: 'updatedAt' })).toBe(item.updatedAt)
+  })
+})
+
+describe('rowSizeOf (サムネの寸法の段)', () => {
+  test('グリッドは常に大きいサムネ', () => {
+    expect(rowSizeOf({ layout: 'grid', fields: NONE })).toBe('lg')
+  })
+
+  test('リストはタグか本文があれば 2 行ぶん、無ければ 1 行ぶん', () => {
+    expect(rowSizeOf({ layout: 'list', fields: fields({ img: true }) })).toBe('sm')
+    expect(rowSizeOf({ layout: 'list', fields: fields({ img: true, date: true }) })).toBe('sm')
+    expect(rowSizeOf({ layout: 'list', fields: fields({ tags: true }) })).toBe('md')
+    expect(rowSizeOf({ layout: 'list', fields: fields({ body: true }) })).toBe('md')
+  })
+})
+
+describe('rowHeightRem (一度も描いていない行の見積もり)', () => {
+  // 旧い 小・中・大 と同じ組は、今までの値 (実測に合わせた) のまま
+  test('旧い 3 段と同じ組は今までの値', () => {
+    expect(rowHeightRem({ layout: 'list', fields: fields({ img: true }) })).toBe('2.25')
+    expect(rowHeightRem({ layout: 'list', fields: fields({ img: true, tags: true }) })).toBe('3.5')
+    expect(rowHeightRem({ layout: 'grid', fields: fields({ img: true, tags: true, body: true }) })).toBe('7.5')
+  })
+
+  test('リストの本文は 2 行ぶん足す', () => {
+    expect(rowHeightRem({ layout: 'list', fields: fields({ body: true }) })).toBe('4.5')
+    expect(rowHeightRem({ layout: 'list', fields: fields({ tags: true, body: true }) })).toBe('5.75')
+  })
+
+  test('画像も本文も無いグリッドは低い', () => {
+    expect(rowHeightRem({ layout: 'grid', fields: fields({ tags: true }) })).toBe('4')
+    expect(rowHeightRem({ layout: 'grid', fields: NONE })).toBe('2.75')
+  })
+
+  test('画面外を飛ばすクラスは見積もりの高さを持つ', () => {
+    expect(rowSkipOffscreenClass({ layout: 'list', fields: fields({ body: true }) })).toBe(
+      '[content-visibility:auto] [contain-intrinsic-size:auto_4.5rem]',
+    )
   })
 })
 
@@ -179,21 +240,21 @@ test('行のサムネの寸法は、近道の釦の退き先と組で決まっ�
   // ⋮ の 40px + サムネ + gap-3 の 12px) と CARD_PLACEMENT_CLASS (right-31 =
   // カードの余白 16px + サムネ 96px + gap-3 の 12px) も直す (docs/116 §1・
   // docs/117 §8-6)。直さないとホバーで出るゴミ箱の釦がサムネに重なる
-  expect(THUMB_SIZE_CLASS.compact).toBe('size-6')
-  expect(THUMB_SIZE_CLASS.medium).toBe('size-10')
-  expect(THUMB_SIZE_CLASS.card).toBe('size-24')
+  expect(THUMB_SIZE_CLASS.sm).toBe('size-6')
+  expect(THUMB_SIZE_CLASS.md).toBe('size-10')
+  expect(THUMB_SIZE_CLASS.lg).toBe('size-24')
 })
 
 describe('extraThumbClass', () => {
   test('1 枚目は常に出し、2 枚目以降は行の幅で出し入れする', () => {
-    expect(extraThumbClass('compact', 0)).toBe('flex')
-    expect(extraThumbClass('medium', 2)).toBe('hidden @xs:flex')
-    expect(extraThumbClass('compact', 3)).toBe('hidden @lg:flex')
+    expect(extraThumbClass('sm', 0)).toBe('flex')
+    expect(extraThumbClass('md', 2)).toBe('hidden @xs:flex')
+    expect(extraThumbClass('sm', 3)).toBe('hidden @lg:flex')
   })
 
   test('カードは縦の 1 列 (2・3 枚目) を常に出し、2 列目は広いときだけ', () => {
-    expect(extraThumbClass('card', 0)).toBe('flex')
-    expect(extraThumbClass('card', 2)).toBe('flex')
-    expect(extraThumbClass('card', 4)).toBe('hidden @lg:flex')
+    expect(extraThumbClass('lg', 0)).toBe('flex')
+    expect(extraThumbClass('lg', 2)).toBe('flex')
+    expect(extraThumbClass('lg', 4)).toBe('hidden @lg:flex')
   })
 })

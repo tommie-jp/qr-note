@@ -252,7 +252,7 @@ test.describe('一覧のサムネ (docs/133 §10)', () => {
       [NOTE.heading, '', `![](${IMAGE_URL})`, `![](${VIDEO_URL})`, `![](${X_POST_URL})`].join('\n'),
     )
     await page.context().addCookies([
-      { name: 'view', value: 'card', url: BASE_URL },
+      { name: 'view', value: 'grid', url: BASE_URL },
       { name: 'panes', value: '1', url: BASE_URL },
     ])
 
@@ -283,7 +283,7 @@ test.describe('一覧のサムネ (docs/133 §10)', () => {
       [NOTE.heading, '', `![](${VIDEO_URL})`, `![](${X_POST_URL})`].join('\n'),
     )
     await page.context().addCookies([
-      { name: 'view', value: 'card', url: BASE_URL },
+      { name: 'view', value: 'grid', url: BASE_URL },
       { name: 'panes', value: '1', url: BASE_URL },
     ])
     const results = await openSearch(page, NOTE.key)

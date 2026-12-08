@@ -56,20 +56,20 @@ test.describe('一覧が画面に収まったら続きを自動で読む', () =>
     await closePage(page)
   })
 
-  test('大から画像へ切り替えて一覧が収まると、押さずに続きが届く (1 ペイン)', async ({ page }) => {
-    // Arrange: 大の表示では 20 件が画面より長い
+  test('グリッドから画像へ切り替えて一覧が収まると、押さずに続きが届く (1 ペイン)', async ({ page }) => {
+    // Arrange: グリッドの表示では 20 件が画面より長い
     await page.setViewportSize({ width: 1280, height: 1000 })
     await serveImages(page)
-    await setPrefs(page, 'card', '1')
+    await setPrefs(page, 'grid', '1')
     const results = await openSearch(page, TOKEN)
     const loadMore = page.locator('[data-auto-load-more]')
     await expect(loadMore).toBeAttached()
     await page.waitForTimeout(SETTLE_MS)
     await expect(loadMore).toBeAttached()
-    const toggle = results.getByRole('button', { name: /^表示: 大/ })
+    const toggle = results.getByRole('button', { name: /^表示: グリッド/ })
     await expectHydrated(toggle)
 
-    // Act: 短く押すと 大 → 画像
+    // Act: 短く押すと グリッド → 画像
     await toggle.click()
 
     // Assert: 画像表示の 20 件は画面に収まり、スクロールせずに 21 件目が届く
@@ -119,9 +119,9 @@ test.describe('一覧が画面に収まったら続きを自動で読む', () =>
   })
 
   test('続きの枠を先に並べ、枠が画面に入ったら中身が届く (docs/129 §1)', async ({ page }) => {
-    // Arrange: 小の表示で 20 件が画面より長い (1 ペイン・文書ごと送る)
+    // Arrange: リストの表示で 20 件が画面より長い (1 ペイン・文書ごと送る)
     await page.setViewportSize({ width: 900, height: 500 })
-    await setPrefs(page, 'compact', '1')
+    await setPrefs(page, 'list', '1')
     const results = await openSearch(page, TOKEN)
     const frames = page.locator('[data-placeholder-page]')
     await expect(frames).toHaveCount(1)

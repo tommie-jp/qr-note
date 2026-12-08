@@ -95,13 +95,12 @@ function scrollMore(): boolean {
   return true;
 }
 
-// 表示モードの釦。aria-label は「表示: 小 (押すと中に切替、長押しで一覧)」の形
-// (components/bottombar/ViewSlot.tsx)
+// 表示モードの釦。aria-label は「表示: リスト (押すとグリッドに切替、長押しで一覧)」
+// の形 (components/bottombar/ViewSlot.tsx)
 const VIEW_BUTTON = 'button[aria-label^="表示:"]';
 const VIEW_FROM_LABEL: Readonly<Record<string, string>> = {
-  小: "compact",
-  中: "medium",
-  大: "card",
+  リスト: "list",
+  グリッド: "grid",
   画像: "image",
 };
 
@@ -118,7 +117,7 @@ function currentView(): string {
 
 // 目的の表示モードになるまで釦を押す (押すたびに次のモードへ循環)。
 // 押してから描き直されるまでは釦の名前が変わらないので、1 回ずつ待つ。
-// 循環は 4 つなので、4 回押して着かなければ諦める (釦が壊れていても止まらない)
+// 循環は 3 つなので、3 回押して着かなければ諦める (釦が壊れていても止まらない)
 async function switchView(to: string, phase: PerfViewPhase): Promise<boolean> {
   for (let i = 0; i < Object.keys(VIEW_FROM_LABEL).length; i += 1) {
     if (currentView() === to) {

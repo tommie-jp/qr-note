@@ -15,29 +15,39 @@ import {
 import { trashCache } from "@/lib/client/listStore";
 import { buildMathTexts } from "@/lib/markdown/mathText";
 import { useShownViewMode } from "@/lib/prefs/pendingViewMode";
-import type { ViewMode } from "@/lib/prefs/viewMode";
+import { fetchViewOf } from "@/lib/prefs/viewMode";
+import { rowLayoutOf, shownRowFields, type ListDisplay } from "@/lib/prefs/listDisplay";
+import { rowSizeOf } from "@/lib/items/itemRowDecor";
+import { refreshServerView } from "@/lib/client/navigation";
+import { switchViewMode } from "@/components/search/switchViewMode";
 import type { TrashSort } from "@/lib/validation";
 
 // ゴミ箱の一覧 (docs/123 §4-3)。材料は GET /api/trash、プレビューと数式は端末で
 export function TrashScreen({
   sort,
-  serverView,
+  serverDisplay,
   isProd,
 }: {
   sort: TrashSort;
-  serverView: ViewMode;
+  serverDisplay: ListDisplay;
   isProd: boolean;
 }) {
-  const view = useShownViewMode(serverView);
-  const entry = trashCache.useEntry({ sort, view });
+  const display = useShownViewMode(serverDisplay);
+  const { view } = display;
+  // 控えの鍵はリストとグリッドを同じ値に畳む (検索一覧と同じ。fetchViewOf)
+  const entry = trashCache.useEntry({ sort, view: fetchViewOf(view) });
   const value = entry?.value;
+  const fields = shownRowFields(display);
+  const mathMode = view !== "image" && fields.body ? "both" : "title";
+  const previewSize =
+    view === "image" || !fields.img ? null : rowSizeOf({ layout: rowLayoutOf(view), fields });
   const mathTexts = useMemo(
-    () => (value ? buildMathTexts(value.items, view === "card" ? "both" : "title") : {}),
-    [value, view],
+    () => (value ? buildMathTexts(value.items, mathMode) : {}),
+    [value, mathMode],
   );
   const notePreviews = useMemo(
-    () => (value ? buildNotePreviews(value.items, value.circuitThumbs, view) : {}),
-    [value, view],
+    () => (value ? buildNotePreviews(value.items, value.circuitThumbs, previewSize) : {}),
+    [value, previewSize],
   );
 
   return (
@@ -57,6 +67,7 @@ export function TrashScreen({
           <TrashList
             items={value.items}
             view={view}
+            fields={fields}
             restoreAction={restoreItemsAction}
             purgeAction={purgeItemsAction}
             emptyTrashAction={emptyTrashAction}
@@ -67,9 +78,10 @@ export function TrashScreen({
         </div>
       )}
       <TrashActionBar
-        view={view}
+        display={display}
         sort={sort}
         viewAction={setViewModeAction}
+        onDisplayChange={(next) => void switchViewMode(next, refreshServerView)}
         sortAction={setTrashSortAction}
         isProd={isProd}
       />

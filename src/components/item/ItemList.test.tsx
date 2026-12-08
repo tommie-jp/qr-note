@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import type { Item } from "@/generated/prisma/client";
-import type { ViewMode } from "@/lib/prefs/viewMode";
+import { legacyListProps, type LegacyRowName } from "@/test/rowViews";
+
+type ViewMode = LegacyRowName | "image";
 import { ItemList } from "./ItemList";
 import { SelectModeProvider } from "../search/SelectModeProvider";
 
@@ -58,7 +60,7 @@ const render = (
         sort="updated"
         action={async () => ({ mode: "add", changes: [] })}
         undoTagAction={async () => {}}
-        view={view}
+        {...legacyListProps(view)}
         trashAction={noop}
         pinAction={noop}
         registerHref={registerHref}
@@ -148,7 +150,7 @@ test("ゴミ箱の案内と「新規登録」は共存する (復元か新規か
 // 切替そのものは下部バーへ移したので (BottomActionBar.test.tsx)、
 // ここでは受け取ったモードで描き分けられることだけを見る
 
-test("カード表示はカラム数を指定せず画面幅に任せる", () => {
+test("グリッド表示はカラム数を指定せず画面幅に任せる", () => {
   // スマホ 1 列 / PC 2 列以上は auto-fill が決める。モードでカラム数を
   // 固定すると、狭い画面で 2 列になり何も読めなくなる
   const html = render([makeItem()], "", null, 0, "card");
@@ -162,13 +164,13 @@ test("カードの下限幅は器の幅で頭打ちにする (狭い画面で横
   expect(html).toContain("minmax(min(20rem,100%),1fr)");
 });
 
-test("小表示は今までどおりの 1 カラムの一覧 (グリッドにしない)", () => {
+test("リスト表示は 1 カラムの一覧 (グリッドにしない)", () => {
   const html = render([makeItem()], "", null, 0, "compact");
   expect(html).toContain("divide-y");
   expect(html).not.toContain("auto-fill");
 });
 
-test("0 件の案内はカード表示でも全カラムに渡す", () => {
+test("0 件の案内はグリッド表示でも全カラムに渡す", () => {
   const html = render([], "", null, 0, "card");
   expect(html).toContain("該当する部品がありません");
   expect(html).toContain("col-span-full");
@@ -320,7 +322,7 @@ function renderWithSecretLabels(view: ViewMode = "compact") {
         sort="updated"
         action={async () => ({ mode: "add", changes: [] })}
         undoTagAction={async () => {}}
-        view={view}
+        {...legacyListProps(view)}
         trashAction={noop}
         pinAction={noop}
         registerHref={null}
@@ -370,7 +372,7 @@ test("シークレット内の一致の行は顔 (サムネ) を出さない —
         sort="updated"
         action={async () => ({ mode: "add", changes: [] })}
         undoTagAction={async () => {}}
-        view="card"
+        {...legacyListProps("card")}
         trashAction={noop}
         pinAction={noop}
         registerHref={null}

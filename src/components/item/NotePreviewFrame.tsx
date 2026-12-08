@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { RowSize } from "@/lib/items/itemRowDecor";
 
 // 一覧のノート全体プレビューの縮小枠 (docs/71-一覧ノートプレビュー計画.md §2)。
 //
@@ -12,20 +13,17 @@ import type { ReactNode } from "react";
 // (画像サムネの THUMB_SIZE_CLASS とは独立にここで完結させる理由)。
 // 比は rem どうしなので、文字サイズ設定 (docs/61) で root が伸縮しても崩れない。
 //
-//   compact … 10rem × 0.25 = 2.5rem (size-10)。40px では文字は模様にしかならず、
-//             キャンバスを小さくしたほうが「何かが書いてある」感が残る
-//   card    … 20rem × 0.3  = 6rem   (size-24)。見出しや図の形が判る
-const FRAME: Record<
-  "compact" | "medium" | "card",
-  { canvas: string; scale: string; frame: string }
-> = {
-  compact: { canvas: "h-40 w-40", scale: "scale-[0.15]", frame: "size-6" },
-  medium: { canvas: "h-40 w-40", scale: "scale-[0.25]", frame: "size-10" },
-  card: { canvas: "h-80 w-80", scale: "scale-[0.3]", frame: "size-24" },
+//   md … 10rem × 0.25 = 2.5rem (size-10)。40px では文字は模様にしかならず、
+//        キャンバスを小さくしたほうが「何かが書いてある」感が残る
+//   lg … 20rem × 0.3  = 6rem   (size-24)。見出しや図の形が判る
+const FRAME: Record<RowSize, { canvas: string; scale: string; frame: string }> = {
+  sm: { canvas: "h-40 w-40", scale: "scale-[0.15]", frame: "size-6" },
+  md: { canvas: "h-40 w-40", scale: "scale-[0.25]", frame: "size-10" },
+  lg: { canvas: "h-80 w-80", scale: "scale-[0.3]", frame: "size-24" },
 };
 
 interface NotePreviewFrameProps {
-  view: "compact" | "medium" | "card";
+  size: RowSize;
   children: ReactNode;
 }
 
@@ -34,8 +32,8 @@ interface NotePreviewFrameProps {
 // チェックボックスの絵が入る。押せる物は描いていない (NotePreviewThumb の
 // 差し替えが正本) が、フォーカス・選択・クリックの経路ごと塞いで二重に守る
 // (inert は古い iOS Safari に無いので pointer-events-none も残す)
-export function NotePreviewFrame({ view, children }: NotePreviewFrameProps) {
-  const { canvas, scale, frame } = FRAME[view];
+export function NotePreviewFrame({ size, children }: NotePreviewFrameProps) {
+  const { canvas, scale, frame } = FRAME[size];
   return (
     <div
       aria-hidden

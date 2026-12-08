@@ -1,4 +1,5 @@
-// 押した直後の「送った先の表示モード」(docs/118 §10 案 B)。
+// 押した直後の「送った先の表示」(docs/118 §10 案 B)。持つのはレイアウトと
+// 行に出す項目の組 (ListDisplay。docs/134) — 項目のチェックも押した瞬間に描き替える。
 //
 // 表示モードの正本は cookie で、サーバが描画前に読む。ただ cookie の書き換えと
 // 描き直しの往復を待つと、押してから一覧が変わるまで本番で 150〜270ms かかり、
@@ -15,17 +16,17 @@
 // くるまでは送った先を持ち続ける
 import { useEffect } from 'react'
 import { createExternalStore } from '@/lib/prefs/externalStore'
-import type { ViewMode } from '@/lib/prefs/viewMode'
+import { sameListDisplay, type ListDisplay } from '@/lib/prefs/listDisplay'
 
 export interface PendingViewSwitch {
-  readonly mode: ViewMode | null
+  readonly mode: ListDisplay | null
   readonly inflight: number
 }
 
 export const IDLE_VIEW_SWITCH: PendingViewSwitch = { mode: null, inflight: 0 }
 
 // 押した。送った先を見せ、返事待ちを 1 つ増やす
-export function beginViewSwitch(state: PendingViewSwitch, next: ViewMode): PendingViewSwitch {
+export function beginViewSwitch(state: PendingViewSwitch, next: ListDisplay): PendingViewSwitch {
   return { mode: next, inflight: state.inflight + 1 }
 }
 
@@ -38,11 +39,13 @@ export function endViewSwitch(state: PendingViewSwitch, ok: boolean): PendingVie
 
 // サーバの描き直しが送った先に追いついたら、もう持っている理由がない。
 // 待ちが残っている間は捨てない (次の描き直しで更に先へ進むため)
-export function settleViewSwitch(state: PendingViewSwitch, serverMode: ViewMode): PendingViewSwitch {
-  return state.inflight === 0 && state.mode === serverMode ? IDLE_VIEW_SWITCH : state
+export function settleViewSwitch(state: PendingViewSwitch, serverMode: ListDisplay): PendingViewSwitch {
+  return state.inflight === 0 && state.mode !== null && sameListDisplay(state.mode, serverMode)
+    ? IDLE_VIEW_SWITCH
+    : state
 }
 
-export function shownViewMode(state: PendingViewSwitch, serverMode: ViewMode): ViewMode {
+export function shownViewMode(state: PendingViewSwitch, serverMode: ListDisplay): ListDisplay {
   return state.mode ?? serverMode
 }
 
@@ -59,7 +62,7 @@ export const pendingViewModeStore = createExternalStore<PendingViewSwitch>({
 // 瞬間に「追いついた」と誤判定して送った先を捨てる (docs/123 §12-10)。
 // 呼ぶのは画面の根 (SearchResultsClient・TrashScreen) だけにし、子へは
 // 戻り値を props で配る
-export function useShownViewMode(serverMode: ViewMode): ViewMode {
+export function useShownViewMode(serverMode: ListDisplay): ListDisplay {
   const pending = pendingViewModeStore.useStore()
   useEffect(() => {
     const settled = settleViewSwitch(pendingViewModeStore.get(), serverMode)

@@ -46,7 +46,7 @@ import {
 import { firstPageSource } from "@/components/notepage/notePages";
 import { DEFAULT_SECRET_LABEL } from "@/lib/secret/secrets";
 import { isValidImageName } from "@/lib/uploads/names";
-import type { ViewMode } from "@/lib/prefs/viewMode";
+import type { RowSize } from "@/lib/items/itemRowDecor";
 import "katex/dist/katex.min.css";
 
 // itemId → 描画済みプレビュー。サーバ (page.tsx) が作り、client 境界を
@@ -202,22 +202,22 @@ export const NotePreviewThumb = memo(function NotePreviewThumb({ markdown }: { m
 // (buildMathTexts と同じ)。**loadCircuitThumbs の後に呼ぶこと** — 回路図
 // サムネが出るノートに作っても使われず、パースが丸ごと無駄になる。
 //
-// view を受けるのは buildMathTexts / loadCircuitThumbs と同じ作法:
-//   image … 行が無い (ImageMasonry がタイルを描く) ので作らない
-//   compact / medium … 24px・40px では文字が模様にしかならないので、
-//     ソースをさらに足切り
+// 行の大きさ (itemRowDecor.ts の rowSizeOf) で作り方を変える:
+//   null … 顔を出さない (画像表示はタイルを描く・項目の「画像」が切れている)
+//     ので作らない
+//   sm / md … 24px・40px では文字が模様にしかならないので、ソースをさらに足切り
 export function buildNotePreviews(
   items: readonly { itemId: string; memo: string }[],
   circuitThumbs: CircuitThumbMap,
-  view: ViewMode,
+  size: RowSize | null,
 ): NotePreviewMap {
-  if (view === "image") {
+  if (size === null) {
     return {};
   }
   // 小・中の枠 (24px / 40px) では文字が模様にしかならないので、元の本文を
   // さらに足切りする。読める大きさになるのはカードの 96px から
   const maxChars =
-    view === "card"
+    size === "lg"
       ? NOTE_PREVIEW_MAX_SOURCE_CHARS
       : NOTE_PREVIEW_COMPACT_SOURCE_CHARS;
   // 上限から先は黙って作らない (一覧の後ろのページほど文字だけに戻る。

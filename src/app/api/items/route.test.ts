@@ -156,7 +156,7 @@ describe('成功', () => {
       page: 1,
       through: 1,
       sort: 'updated',
-      view: 'compact',
+      view: 'list',
     })
   })
 

@@ -11,14 +11,16 @@ import { ViewSlot } from "@/components/bottombar/ViewSlot";
 import { TRASH_SORT_SPEC } from "@/lib/prefs/sortDirection";
 import { TRASH_SORT_COOKIE } from "@/lib/prefs/sortMode";
 import type { TrashSort } from "@/lib/validation";
-import type { ViewMode } from "@/lib/prefs/viewMode";
+import type { ListDisplay } from "@/lib/prefs/listDisplay";
 
 type SlotAction = (formData: FormData) => void | Promise<void>;
 
 interface TrashActionBarProps {
-  view: ViewMode;
+  display: ListDisplay;
   sort: TrashSort;
   viewAction: SlotAction;
+  // 項目のチェックを押した (TrashScreen が switchViewMode へ渡す)
+  onDisplayChange: (next: ListDisplay) => void;
   sortAction: SlotAction;
   // 非本番はヘッダー・検索画面のバーと同じくピンクに塗る
   isProd: boolean;
@@ -33,10 +35,14 @@ interface TrashActionBarProps {
 // 出さないスロットが 3 つある。スキャン・画像検索はゴミ箱に当たっても
 // 開けないノートを指すだけで、押す意味がない。選択モードは行ごとの
 // 復元 / 永久削除で足りている (docs/12-ゴミ箱計画.md §5 の判断のまま)。
+// ゴミ箱の行は下に削除日時を出しているので、項目の「日付」は押せなくする
+const TRASH_DISABLED_FIELDS = ["date"] as const;
+
 export function TrashActionBar({
-  view,
+  display,
   sort,
   viewAction,
+  onDisplayChange,
   sortAction,
   isProd,
 }: TrashActionBarProps) {
@@ -62,8 +68,10 @@ export function TrashActionBar({
       >
         <div className={BOTTOM_BAR_INNER_NARROW_CLASS}>
           <ViewSlot
-            view={view}
+            display={display}
             action={viewAction}
+            onDisplayChange={onDisplayChange}
+            disabledFields={TRASH_DISABLED_FIELDS}
             open={openMenu === "view"}
             onOpen={openView}
             onClose={closeMenu}

@@ -64,7 +64,7 @@ beforeEach(() => {
 describe('loadSearchPayload', () => {
   test('1 ページ目は付属情報を付け、ノートは DTO にする', async () => {
     // Act
-    const { payload, meta } = await loadSearchPayload({ query: '抵抗', page: 1, sort: 'updated', view: 'compact' })
+    const { payload, meta } = await loadSearchPayload({ query: '抵抗', page: 1, sort: 'updated', view: 'list' })
 
     // Assert
     expect(payload.items[0].createdAt).toBe('1970-01-01T00:00:00.000Z')
@@ -90,7 +90,7 @@ describe('loadSearchPayload', () => {
 
   test('through は 1〜N ページの累積で引く', async () => {
     // Act
-    const { meta } = await loadSearchPayload({ query: '', page: 1, through: 3, sort: 'title', view: 'compact' })
+    const { meta } = await loadSearchPayload({ query: '', page: 1, through: 3, sort: 'title', view: 'list' })
 
     // Assert
     expect(mocks.searchItems).toHaveBeenCalledWith('!#予定', 3, 'title')
@@ -100,8 +100,8 @@ describe('loadSearchPayload', () => {
 
   test('タグ検索は特性表を、チェック状態の検索は進捗を引く', async () => {
     // Act
-    const tag = await loadSearchPayload({ query: '#抵抗', page: 1, sort: 'updated', view: 'compact' })
-    const todo = await loadSearchPayload({ query: '#英単語 is:todo', page: 1, sort: 'updated', view: 'compact' })
+    const tag = await loadSearchPayload({ query: '#抵抗', page: 1, sort: 'updated', view: 'list' })
+    const todo = await loadSearchPayload({ query: '#英単語 is:todo', page: 1, sort: 'updated', view: 'list' })
 
     // Assert
     expect(tag.payload.extras?.props.rows).toHaveLength(1)
@@ -111,7 +111,7 @@ describe('loadSearchPayload', () => {
   // 一覧の暗黙の絞り (docs/132)
   test('予定を除いた式で引き、外した予定の件数を付属情報に載せる', async () => {
     // Act
-    const { payload } = await loadSearchPayload({ query: '抵抗', page: 1, sort: 'updated', view: 'compact' })
+    const { payload } = await loadSearchPayload({ query: '抵抗', page: 1, sort: 'updated', view: 'list' })
 
     // Assert
     expect(mocks.searchItemsPage).toHaveBeenCalledWith('!#予定 (抵抗)', 1, 'updated', 1)
@@ -121,7 +121,7 @@ describe('loadSearchPayload', () => {
 
   test('式が #予定 に触れていれば書き換えず、外した件数も数えない', async () => {
     // Act
-    const { payload } = await loadSearchPayload({ query: '#予定 歯医者', page: 1, sort: 'updated', view: 'compact' })
+    const { payload } = await loadSearchPayload({ query: '#予定 歯医者', page: 1, sort: 'updated', view: 'list' })
 
     // Assert
     expect(mocks.searchItemsPage).toHaveBeenCalledWith('#予定 歯医者', 1, 'updated', 1)
@@ -134,7 +134,7 @@ describe('loadSearchPayload', () => {
     mocks.searchItemsPage.mockResolvedValue({ items: [], total: 0, page: 1, pageCount: 1 })
 
     // Act
-    await loadSearchPayload({ query: '#英単語 is:todo', page: 1, sort: 'updated', view: 'compact' })
+    await loadSearchPayload({ query: '#英単語 is:todo', page: 1, sort: 'updated', view: 'list' })
 
     // Assert
     expect(mocks.searchItemProps).toHaveBeenCalledWith('!#予定 (#英単語 is:todo)', 'updated')
@@ -144,7 +144,7 @@ describe('loadSearchPayload', () => {
 
   test('続きのページでは外した件数を数えない', async () => {
     // Act
-    await loadSearchPayload({ query: '抵抗', page: 2, sort: 'updated', view: 'compact' })
+    await loadSearchPayload({ query: '抵抗', page: 2, sort: 'updated', view: 'list' })
 
     // Assert
     expect(mocks.countSearchItems).not.toHaveBeenCalled()
@@ -155,7 +155,7 @@ describe('loadSearchPayload', () => {
     mocks.searchItemsPage.mockResolvedValue({ items: [], total: 0, page: 1, pageCount: 1 })
 
     // Act
-    const { payload } = await loadSearchPayload({ query: '4901234567894', page: 1, sort: 'updated', view: 'compact' })
+    const { payload } = await loadSearchPayload({ query: '4901234567894', page: 1, sort: 'updated', view: 'list' })
 
     // Assert
     expect(payload.extras?.registerHref).toContain('/edit/019a0000-0000-7000-8000-0000000000ff')

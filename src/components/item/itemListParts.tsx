@@ -11,6 +11,7 @@ import type { NotePreviewMap } from "./NotePreviewThumb";
 import { itemIdFromPathname } from "@/lib/search/url";
 import type { Sort } from "@/lib/validation";
 import type { ViewMode } from "@/lib/prefs/viewMode";
+import { rowLayoutOf, type RowDateKey, type RowFields } from "@/lib/prefs/listDisplay";
 import { BulkTagToolbar } from "../search/BulkTagToolbar";
 import { ImageMasonry } from "./ImageMasonry";
 import { SearchTileMenuProvider } from "./row-actions/TileActions";
@@ -30,8 +31,8 @@ export function usePreviewItemId(): string | null {
   return shownItemId ?? itemIdFromPathname(pathname);
 }
 
-// 小 … 今までどおりの 1 カラムの一覧 (区切り線で仕切る)。
-// 大 … カードを敷き詰めるグリッド。**カラム数は指定しない**。auto-fill に
+// リスト   … 1 カラムの一覧 (区切り線で仕切る)。
+// グリッド … カードを敷き詰める格子。**カラム数は指定しない**。auto-fill に
 //      任せることで、スマホは 1 列・タブレット/PC は 2 列以上と画面が決める。
 //      20rem を下限にするのは、これより狭いカードではタイトルも本文 3 行も
 //      読めず、密度を上げた意味が無くなるため。
@@ -41,7 +42,7 @@ export function usePreviewItemId(): string | null {
 //      広がり、横スクロールが出る。100% との min を取ることで、狭い画面では
 //      「器いっぱいの 1 列」に畳まれる
 export function listClassOf(view: ViewMode): string {
-  return view === "card"
+  return view === "grid"
     ? "grid gap-2 grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))]"
     : "divide-y divide-gray-200 rounded border border-gray-200 bg-white";
 }
@@ -50,6 +51,9 @@ export function listClassOf(view: ViewMode): string {
 export interface RowContext {
   itemHref: (itemId: string) => string;
   view: ViewMode;
+  // 行に出す項目 (いまのレイアウトの分。docs/134) と、日付に出す列
+  fields: RowFields;
+  dateKey: RowDateKey;
   circuitThumbs?: CircuitThumbMap;
   mathTexts?: MathTextMap;
   notePreviews?: NotePreviewMap;
@@ -73,12 +77,12 @@ function SecretRowBadge({ labels }: { labels: readonly string[] }) {
 // 1 行ぶんの ItemRow の props (選択の印・スワイプ以外)
 export function rowProps(item: Item, ctx: RowContext) {
   // 画像モードの行はない (masonry が描く)。選択モード中のフォールバックなど
-  // ItemRow に流すときは compact に畳む — ItemRow に 'image' が来ないことを
-  // 型 (RowViewMode) で保証する
-  const rowView = ctx.view === "image" ? "compact" : ctx.view;
+  // ItemRow に流すときはリストに畳む — ItemRow に 'image' が来ないことを
+  // 型 (RowView の layout) で保証する
+  const rowView = { layout: rowLayoutOf(ctx.view), fields: ctx.fields, dateKey: ctx.dateKey };
   const secretLabels = ctx.secretLabels?.[item.itemId];
   return {
-    // 行の下の補助行 (ItemRow の footer) に印を出す。小・中・大のどれでも出る
+    // 行の下の補助行 (ItemRow の footer) に印を出す。リスト・グリッドのどちらでも出る
     footer: secretLabels ? <SecretRowBadge labels={secretLabels} /> : undefined,
     // シークレット内の一致の行は顔 (サムネ) を出さない (docs/131 §2)。出すと、
     // 行が出た瞬間にそのノートの画像を取りに行き、どのノートが一致したかが
@@ -129,7 +133,7 @@ export function masonryList({
 // 1 件を削除した後に戻る先 (ItemList.tsx の注)
 type SearchState = { q: string; page: number; sort: Sort };
 
-// スワイプ削除は一覧系の表示すべて (小・中・大。docs/43 §9)。画像モードは
+// スワイプ削除は一覧系の表示すべて (リスト・グリッド。docs/43 §9)。画像モードは
 // 非選択時に ImageMasonry へ early return するので、ここには来ない。
 export function swipeOf(
   item: Item,

@@ -3,7 +3,8 @@
 // 枠はページ (20 件) ごとの塊にする。塊が画面に近づいたら、その塊のページ
 // までを 1 回で取りに行く (listStore の loadThrough)
 import { PAGE_SIZE } from '@/lib/items/limits'
-import type { ViewMode } from '@/lib/prefs/viewMode'
+import { rowHeightRem } from '@/lib/items/itemRowDecor'
+import { rowLayoutOf, shownRowFields, type ListDisplay } from '@/lib/prefs/listDisplay'
 
 export interface PlaceholderChunk {
   // この塊を埋めるページ
@@ -39,11 +40,13 @@ export function lastVisiblePage(visible: ReadonlySet<number>): number | null {
   return visible.size === 0 ? null : Math.max(...visible)
 }
 
-// 枠 1 つの高さ。行の見積もり (lib/items/itemRowDecor.ts の ROW_SKIP_OFFSCREEN_CLASS)
-// と同じ値にして、埋まったときに位置がずれにくくする
-export const PLACEHOLDER_HEIGHT: Record<ViewMode, string> = {
-  compact: '2.25rem',
-  medium: '3.5rem',
-  card: '7.5rem',
-  image: '8rem',
+// 枠 1 つの高さ。行の見積もり (lib/items/itemRowDecor.ts の rowHeightRem) と
+// 同じ値にして、埋まったときに位置がずれにくくする。画像表示はタイルの高さ
+const IMAGE_PLACEHOLDER_HEIGHT = '8rem'
+
+export function placeholderHeight(display: ListDisplay): string {
+  if (display.view === 'image') {
+    return IMAGE_PLACEHOLDER_HEIGHT
+  }
+  return `${rowHeightRem({ layout: rowLayoutOf(display.view), fields: shownRowFields(display) })}rem`
 }

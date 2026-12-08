@@ -8,15 +8,15 @@ interface ItemRowCompactProps {
   swipe?: RowSwipe;
 }
 
-// 小 (compact) と中 (medium) 表示の 1 行。
+// リスト表示の 1 行 (docs/134)。
 //
-//   compact … 「#番号 タイトル」の 1 行 + 右端に 1 行ぶんのサムネ。
-//   medium  … + 2 行目にタグ + 少し大きいサムネ。
+//   「#番号 タイトル」(+ 右端に日付) の行、その下にタグの行と本文 2 行。
+//   右端にサムネ (タグも本文も無ければ 1 行ぶん、あれば 2 行ぶん)。
 //
-// 違いはタグの有無とサムネの寸法だけで、どちらも ItemRow が parts に組んで渡す。
+// どれを出すかとサムネの寸法は ItemRow が parts に組んで渡す。
 // 枠は ul が持ち区切り線で仕切るので、li は枠を持たない
 export function ItemRowCompact({ parts, swipe }: ItemRowCompactProps) {
-  const { itemId, name, href, selected, checkbox, title, tags, footer, thumb } = parts;
+  const { itemId, name, checkbox, tags, date, preview, footer, thumb } = parts;
   return (
     <MaybeSwipeRow
       itemId={itemId}
@@ -35,31 +35,51 @@ export function ItemRowCompact({ parts, swipe }: ItemRowCompactProps) {
       >
         {checkbox}
         <div className="min-w-0 flex-1">
-          <Link
-            href={href}
-            // 先読みしない (docs/118 §5)。/item は動的経路で、先読みで届くのは
-            // 待ち画面までしかなく、本文は押したときに取る。それなのに一覧の
-            // 行が画面に入るたびに要求が出て (1 検索で 8〜75 本)、iPhone では
-            // 押した直後の要求がその後ろに並んで 287ms 待たされていた
-            prefetch={false}
-            // 検索画面では端末で開く印 (docs/123 §12。lib/client/clientNoteNav.ts)
-            data-client-note=""
-            // マウスの 2 度押しで編集画面へ送る印 (clientNoteNav.ts の
-            // ROW_EDIT_ATTR)。選択モードでは付けない (押すのは選ぶため)
-            data-row-edit={checkbox ? undefined : ""}
-            // 押した瞬間に読み込み中の器へ題を出す印 (docs/86 §4-18。noteHint.ts)
-            data-note-title={parts.hintTitle}
-            transitionTypes={["nav-forward"]}
-            aria-current={selected ? "page" : undefined}
-            className={`block truncate text-sm text-gray-600 ${parts.linkClass}`}
-          >
-            {title}
-          </Link>
+          {date ? (
+            // 題を詰めて日付を右端に寄せる。日付は削らない (shrink-0)
+            <div className="flex items-baseline gap-2">
+              {titleLink(parts, "min-w-0 flex-1")}
+              {date}
+            </div>
+          ) : (
+            titleLink(parts, "")
+          )}
           {tags && <div className="mt-0.5">{tags}</div>}
+          {preview && (
+            // 行数は CSS で決める (ItemRowCard の本文と同じ理由)
+            <p className="mt-0.5 line-clamp-2 text-sm text-gray-500">{preview}</p>
+          )}
           {footer}
         </div>
         {thumb}
       </div>
     </MaybeSwipeRow>
+  );
+}
+
+// 番号と見出しのリンク。extraClass は日付と並べるときの伸び縮み
+function titleLink(parts: RowParts, extraClass: string) {
+  const { href, selected, checkbox, title } = parts;
+  return (
+    <Link
+      href={href}
+      // 先読みしない (docs/118 §5)。/item は動的経路で、先読みで届くのは
+      // 待ち画面までしかなく、本文は押したときに取る。それなのに一覧の
+      // 行が画面に入るたびに要求が出て (1 検索で 8〜75 本)、iPhone では
+      // 押した直後の要求がその後ろに並んで 287ms 待たされていた
+      prefetch={false}
+      // 検索画面では端末で開く印 (docs/123 §12。lib/client/clientNoteNav.ts)
+      data-client-note=""
+      // マウスの 2 度押しで編集画面へ送る印 (clientNoteNav.ts の
+      // ROW_EDIT_ATTR)。選択モードでは付けない (押すのは選ぶため)
+      data-row-edit={checkbox ? undefined : ""}
+      // 押した瞬間に読み込み中の器へ題を出す印 (docs/86 §4-18。noteHint.ts)
+      data-note-title={parts.hintTitle}
+      transitionTypes={["nav-forward"]}
+      aria-current={selected ? "page" : undefined}
+      className={`block truncate text-sm text-gray-600 ${extraClass} ${parts.linkClass}`}
+    >
+      {title}
+    </Link>
   );
 }

@@ -14,7 +14,8 @@ import type { SaveState } from '@/lib/editor/saveState'
 import { switchPaneMode } from '@/components/panes/switchPaneMode'
 import { switchViewMode } from '@/components/search/switchViewMode'
 import { PANE_MODE_COOKIE, parsePaneMode } from '@/lib/prefs/paneMode'
-import { parseViewMode, VIEW_MODE_COOKIE } from '@/lib/prefs/viewMode'
+import { readListDisplay, ROW_FIELDS_COOKIE } from '@/lib/prefs/listDisplay'
+import { VIEW_MODE_COOKIE } from '@/lib/prefs/viewMode'
 import { buildSearchUrl, buildTrashUrl } from '@/lib/search/url'
 import { parseSort, parseTrashSort } from '@/lib/validation'
 import type { BenchStatus } from '@/lib/diag/benchStatus'
@@ -237,8 +238,11 @@ export async function emptyTrashAction(): Promise<void> {
 // 表示モードとペイン構成。押した瞬間に描き替える仕組み (switchViewMode・
 // switchPaneMode) に渡す。検索のツールバーとヘッダーのボタンは submit を
 // 拾って先に呼ぶので、ここへ来るのはそれ以外 (ゴミ箱の操作バー) だけ
+// 表示の釦 (ViewSlot) のフォーム。レイアウトは押した釦の値、項目は今の値を
+// hidden で持ち回す (ViewSlot が置く)。2 つは組で保存する (docs/134)
 export async function setViewModeAction(formData: FormData): Promise<void> {
-  await switchViewMode(parseViewMode(formData.get(VIEW_MODE_COOKIE)), refreshServerView)
+  const display = readListDisplay(formData.get(VIEW_MODE_COOKIE), formData.get(ROW_FIELDS_COOKIE))
+  await switchViewMode(display, refreshServerView)
 }
 
 export async function setPaneModeAction(formData: FormData): Promise<void> {

@@ -6,7 +6,7 @@
 // 読み方の規則はそれぞれのモジュールが持ち、ここは束ねるだけ:
 //
 //   並び順     … prefs/sortMode.ts   (URL → cookie → 既定)
-//   表示モード … prefs/viewMode.ts   (docs/23-検索結果表示モード計画.md §5)
+//   表示       … prefs/listDisplay.ts (レイアウト view + 項目 fields。docs/134)
 //   ペイン構成 … prefs/paneMode.ts   (docs/86 §4-4)
 //
 // cookie の読み口は next/headers の cookies() が返す物をそのまま受ける。
@@ -20,7 +20,8 @@ import {
   TRASH_SORT_COOKIE,
 } from './sortMode'
 import type { Sort, TrashSort } from '../validation'
-import { parseViewMode, VIEW_MODE_COOKIE, type ViewMode } from './viewMode'
+import { readListDisplay, ROW_FIELDS_COOKIE, type ListDisplay } from './listDisplay'
+import { VIEW_MODE_COOKIE } from './viewMode'
 
 export interface CookieReader {
   get(name: string): { value: string } | undefined
@@ -28,13 +29,21 @@ export interface CookieReader {
 
 export interface SearchPrefs {
   sort: Sort
-  view: ViewMode
+  display: ListDisplay
   paneMode: PaneMode
 }
 
 export interface TrashPrefs {
   sort: TrashSort
-  view: ViewMode
+  display: ListDisplay
+}
+
+// 表示 (レイアウトと行に出す項目)。2 つの cookie を組で読む (docs/134 §1)
+function readDisplay(cookieStore: CookieReader): ListDisplay {
+  return readListDisplay(
+    cookieStore.get(VIEW_MODE_COOKIE)?.value,
+    cookieStore.get(ROW_FIELDS_COOKIE)?.value,
+  )
 }
 
 // 検索一覧 ((search)/page.tsx)。urlSort は `?sort=` の値 (無ければ undefined)
@@ -50,7 +59,7 @@ export function readSearchPrefs(
     // 表示モードは検索状態ではなく端末ごとの好みなので URL ではなく cookie。
     // ここ (サーバ) で読めるから初回描画から正しい見た目で出る
     // (docs/23-検索結果表示モード計画.md §5)
-    view: parseViewMode(cookieStore.get(VIEW_MODE_COOKIE)?.value),
+    display: readDisplay(cookieStore),
     // ペイン構成 (docs/86 §4-4)。フォルダーを出すか、先頭のノートを自動で
     // 選ぶかがここで決まる。**サーバで決めるのが要点** — クライアントで
     // 隠すだけだと、出さない構成でもタグの集計を引いてしまう
@@ -68,6 +77,6 @@ export function readTrashPrefs(
 ): TrashPrefs {
   return {
     sort: resolveTrashSort(urlSort, cookieStore.get(TRASH_SORT_COOKIE)?.value),
-    view: parseViewMode(cookieStore.get(VIEW_MODE_COOKIE)?.value),
+    display: readDisplay(cookieStore),
   }
 }

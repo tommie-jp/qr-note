@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import type { Item } from "@/generated/prisma/client";
 import type { ListValue } from "@/lib/client/listStore";
 import type { ViewMode } from "@/lib/prefs/viewMode";
+import type { ListDisplay } from "@/lib/prefs/listDisplay";
 import {
   matchSecretTexts,
   mergeSecretRows,
@@ -51,8 +52,8 @@ export function useSecretRows(query: string, view: ViewMode): SecretRows | null 
 // シークレット内の一致を先頭に足した写しを作って ItemList に渡す。件数・続き・
 // 空の枠は元の値 (value) で動くので、足した行の分はずれない。控えにも入らない
 // ので、一致したノートが端末 (IndexedDB) に残ることもない
-export function useShownRows(value: ListValue, query: string, view: ViewMode) {
-  const secret = useSecretRows(query, view);
+export function useShownRows(value: ListValue, query: string, display: ListDisplay) {
+  const secret = useSecretRows(query, display.view);
   const rows = useMemo(
     () =>
       secret === null || secret.items.length === 0
@@ -65,6 +66,6 @@ export function useShownRows(value: ListValue, query: string, view: ViewMode) {
     secretLabels: secret?.labels,
     // 一致を行として出している (黄色い枠は見出しだけにする)
     hasSecretRows: secret !== null,
-    ...useResultPreviews(rows, view),
+    ...useResultPreviews(rows, display),
   };
 }

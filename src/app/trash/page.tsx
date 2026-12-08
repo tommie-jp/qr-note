@@ -27,7 +27,7 @@ interface TrashPageProps {
 export default async function TrashPage({ searchParams }: TrashPageProps) {
   await requireUser();
   const { sort: sortParam } = await searchParams;
-  const { sort, view } = readTrashPrefs(await cookies(), sortParam);
+  const { sort, display } = readTrashPrefs(await cookies(), sortParam);
   // 一覧は端末が GET /api/trash から引く (docs/123 §4-3)。ここは cookie と門番だけ
   return (
     <PageTransition>
@@ -52,7 +52,7 @@ export default async function TrashPage({ searchParams }: TrashPageProps) {
             画像を押すと覆いで大きく見せる (docs/116 §2。ノートのペインが
             無い画面なので常に覆い) */}
         <ImageViewerProvider overlayOnly>
-          <TrashScreen sort={sort} serverView={view} isProd={isProductionEnv()} />
+          <TrashScreen sort={sort} serverDisplay={display} isProd={isProductionEnv()} />
         </ImageViewerProvider>
       </div>
 

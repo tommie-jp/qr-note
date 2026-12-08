@@ -1,7 +1,7 @@
 {
   "circular": 0,
   "totals": {
-    "max-lines-per-function": 120,
+    "max-lines-per-function": 119,
     "complexity": 14,
     "max-depth": 0,
     "max-params": 1,
@@ -200,9 +200,6 @@
       "max-lines-per-function": 1
     },
     "src/components/item/row-actions/useSwipeDrawer.ts": {
-      "max-lines-per-function": 1
-    },
-    "src/components/item/rowParts.tsx": {
       "max-lines-per-function": 1
     },
     "src/components/markdown/BoardDiagram.tsx": {

@@ -9,6 +9,7 @@ import type { MathTextMap } from "@/lib/markdown/mathTextTypes";
 import type { NotePreviewMap } from "../item/NotePreviewThumb";
 import { formatJstDateTime } from "@/lib/datetime";
 import { DEFAULT_VIEW_MODE, type ViewMode } from "@/lib/prefs/viewMode";
+import { DEFAULT_LAYOUT_FIELDS, type RowFields } from "@/lib/prefs/listDisplay";
 import { ConfirmSubmitButton } from "../chrome/ConfirmSubmitButton";
 import { ImageMasonry, tileCountOf } from "../item/ImageMasonry";
 import { TrashTileMenuProvider } from "../item/row-actions/TileActions";
@@ -20,9 +21,11 @@ type TrashAction = (formData: FormData) => void | Promise<void>;
 
 interface TrashListProps {
   items: Item[];
-  // 表示形式 (docs/67-ゴミ箱表示形式計画.md §3)。切替そのものは下部バーが
-  // 持つので、ここは受け取って描き分けるだけ (ItemList と同じ)
+  // 表示形式 (docs/67-ゴミ箱表示形式計画.md §3) と、いまのレイアウトで行に
+  // 出す項目 (docs/134)。切替そのものは下部バーが持つので、ここは受け取って
+  // 描き分けるだけ (ItemList と同じ)。日付は出さない (行の下に削除日時がある)
   view?: ViewMode;
+  fields?: RowFields;
   restoreAction: TrashAction;
   purgeAction: TrashAction;
   emptyTrashAction: TrashAction;
@@ -86,7 +89,7 @@ function RowActions({
 // 「写真で思い出す」「本文を読んで確かめる」は同じだけ要る — むしろ消してよいか
 // の判断は一覧より慎重なので、見えるものが少ない理由がない。
 //
-// 行ごとの復元 / 永久削除は、小・大表示では行の下にボタンで、画像表示では
+// 行ごとの復元 / 永久削除は、リスト・グリッド表示では行の下にボタンで、画像表示では
 // タイルの ⋮ のメニューに出す (docs/107 §9)。画像表示のタイルは「画像 1 枚
 // = 1 リンク」で同じノートが何枚も並ぶので、永久削除をボタンで並べると
 // 取り返しの付かない操作がタイルの数だけ重複する。メニューに畳み、確認文で
@@ -94,6 +97,7 @@ function RowActions({
 export function TrashList({
   items,
   view = DEFAULT_VIEW_MODE,
+  fields = DEFAULT_LAYOUT_FIELDS.list,
   restoreAction,
   purgeAction,
   emptyTrashAction,
@@ -110,9 +114,9 @@ export function TrashList({
   }
 
   // 画像表示はタイルを敷き詰めるので、行の枠も区切り線も持たない。
-  // 小・大の器は ItemList と同じ (docs/23 §1、docs/32 §1)
+  // リスト・グリッドの器は ItemList と同じ (docs/134、docs/32 §1)
   const listClass =
-    view === "card"
+    view === "grid"
       ? "grid gap-2 grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))]"
       : "divide-y divide-gray-200 rounded border border-gray-200 bg-white";
 
@@ -157,7 +161,11 @@ export function TrashList({
               key={item.itemId}
               item={item}
               href={itemHref(item.itemId)}
-              view={view}
+              view={{
+                layout: view === "grid" ? "grid" : "list",
+                fields: { ...fields, date: false },
+                dateKey: "updatedAt",
+              }}
               circuitThumb={circuitThumbs?.[item.itemId]?.[0]}
               mathTitle={mathTexts?.[item.itemId]?.title}
               mathPreview={mathTexts?.[item.itemId]?.preview}
@@ -198,7 +206,7 @@ function UntiledNotice({
   return (
     <p className="text-sm text-gray-500">
       画像・回路図の無いノート {untiled} 件は画像表示に出ません。
-      小・大表示に切り替えると、復元・永久削除できます。
+      リスト・グリッド表示に切り替えると、復元・永久削除できます。
     </p>
   );
 }

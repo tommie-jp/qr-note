@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import type { Sort } from "@/lib/validation";
 import type { ViewMode } from "@/lib/prefs/viewMode";
+import { DEFAULT_LAYOUT_FIELDS } from "@/lib/prefs/listDisplay";
 import { ResultsToolbar } from "./ResultsToolbar";
 import { SelectModeProvider } from "./SelectModeProvider";
 
@@ -16,7 +17,7 @@ vi.mock("next/navigation", () => ({
 const noop = () => {};
 
 const render = (
-  view: ViewMode = "compact",
+  view: ViewMode = "list",
   sort: Sort = "updated",
   query = "",
   trashCount = 0,
@@ -26,7 +27,7 @@ const render = (
       <ResultsToolbar
         query={query}
         sort={sort}
-        view={view}
+        display={{ view, fields: DEFAULT_LAYOUT_FIELDS }}
         viewAction={noop}
         sortAction={noop}
         trashCount={trashCount}
@@ -36,37 +37,37 @@ const render = (
 
 test("表示・並び順・選択の 3 つを出す", () => {
   const html = render();
-  for (const label of ["小", "更新順", "選択"]) {
+  for (const label of ["リスト", "更新順", "選択"]) {
     expect(html).toContain(label);
   }
 });
 
-// 表示は 小→大→画像 の循環トグル、並び順は 2 択のトグル。どちらも 1 スロットで
+// 表示は リスト→グリッド→画像 の循環トグル、並び順は 2 択のトグル。どちらも 1 スロットで
 // ラベルには**現在の値**を出す (docs/31-下部操作バー計画.md §3-4、docs/32 §3)
 
 test("表示トグルは現在のモードを見せ、送信値は次のモードになる", () => {
-  const html = render("compact");
+  const html = render("list");
   // いま何が選ばれているかが押さなくても判る
-  expect(html).toContain(">小<");
-  // 押したら切り替わる先 (小 → 中 → 大 → 画像 の循環)
-  expect(html).toContain('value="medium"');
-  expect(html).not.toContain('value="compact"');
+  expect(html).toContain(">リスト<");
+  // 押したら切り替わる先 (リスト → グリッド → 画像 の循環)
+  expect(html).toContain('value="grid"');
+  expect(html).not.toContain('value="list"');
 });
 
-test("カード表示の次は画像表示", () => {
-  const html = render("card");
-  expect(html).toContain(">大<");
+test("グリッド表示の次は画像表示", () => {
+  const html = render("grid");
+  expect(html).toContain(">グリッド<");
   expect(html).toContain('value="image"');
-  expect(html).not.toContain('value="card"');
+  expect(html).not.toContain('value="grid"');
 });
 
-test("画像表示の次は小に戻る (循環の最後の辺)", () => {
+test("画像表示の次はリストに戻る (循環の最後の辺)", () => {
   const html = render("image");
   expect(html).toContain(">画像<");
-  expect(html).toContain('value="compact"');
+  expect(html).toContain('value="list"');
   expect(html).not.toContain('value="image"');
   // 行き先も読み上げに乗せる (押す前に循環の次が判る)
-  expect(html).toContain("表示: 画像 (押すと小に切替、長押しで一覧)");
+  expect(html).toContain("表示: 画像 (押すとリストに切替、長押しで一覧)");
 });
 
 // 並び順は 更新順 → アクセス順 → 登録順 → タイトル順 の 4 値循環
@@ -74,7 +75,7 @@ test("画像表示の次は小に戻る (循環の最後の辺)", () => {
 // **リンクではなくフォーム送信**にしてあるのは cookie に覚えるため
 // (src/lib/prefs/sortMode.ts)。value は循環の次の並び
 test("更新順の次はアクセス順", () => {
-  const html = render("compact", "updated", "npn");
+  const html = render("list", "updated", "npn");
   expect(html).toContain(">更新順<");
   expect(html).toContain('value="accessed"');
   // 行き先も読み上げに乗せる (押す前に循環の次が判る)
@@ -85,7 +86,7 @@ test("更新順の次はアクセス順", () => {
 
 // 向きは保つ (docs/64 追記 案 B)。アクセス順の新しい順の次は、登録順の新しい順
 test("アクセス順の次は登録順 (向きを保つ)", () => {
-  const html = render("compact", "accessed");
+  const html = render("list", "accessed");
   expect(html).toContain(">アクセス順<");
   expect(html).toContain('value="registeredDesc"');
   expect(html).toContain(
@@ -94,7 +95,7 @@ test("アクセス順の次は登録順 (向きを保つ)", () => {
 });
 
 test("登録順の次はタイトル順", () => {
-  const html = render("compact", "registered");
+  const html = render("list", "registered");
   expect(html).toContain(">登録順<");
   expect(html).toContain('value="title"');
   expect(html).toContain(
@@ -103,7 +104,7 @@ test("登録順の次はタイトル順", () => {
 });
 
 test("タイトル順の次は更新順に戻る (循環の最後の辺。昇順を保つ)", () => {
-  const html = render("compact", "title");
+  const html = render("list", "title");
   expect(html).toContain(">タイトル順<");
   expect(html).toContain('value="updatedAsc"');
   expect(html).toContain(
@@ -114,7 +115,7 @@ test("タイトル順の次は更新順に戻る (循環の最後の辺。昇順
 // 逆順 (docs/64)。種別の釦のラベルは種別のまま (幅が増えない) で、
 // 向きは隣の向きの釦と読み上げに出す
 test("逆順でも種別のラベルは変わらず、方向は読み上げに出る", () => {
-  const html = render("compact", "updatedAsc");
+  const html = render("list", "updatedAsc");
   expect(html).toContain(">更新順<");
   expect(html).toContain(
     "並び順: 更新順・古い順 (押すとアクセス順に切替、長押しで一覧)",
@@ -125,26 +126,26 @@ test("逆順でも種別のラベルは変わらず、方向は読み上げに�
 // 押す前に見えている矢印が、押した後の並びの向きのまま
 test("逆順から短いタップで回すと次の種別の同じ向きへ行く", () => {
   // 昇順 (古い順) の更新順 → 昇順のアクセス順
-  expect(render("compact", "updatedAsc")).toContain('value="accessedAsc"');
+  expect(render("list", "updatedAsc")).toContain('value="accessedAsc"');
   // 降順 (新しい順) の登録順 → 降順のタイトル順
-  expect(render("compact", "registeredDesc")).toContain('value="titleDesc"');
+  expect(render("list", "registeredDesc")).toContain('value="titleDesc"');
   // 降順のタイトル順 → 降順 (既定) の更新順
-  expect(render("compact", "titleDesc")).toContain('value="updated"');
+  expect(render("list", "titleDesc")).toContain('value="updated"');
 });
 
 // 向きの釦 (docs/64 追記 2026-11-17)。押すと種別はそのままで向きだけ裏返す
 test("向きの釦は同じ種別の逆向きを送る", () => {
-  expect(render("compact", "updated")).toContain('value="updatedAsc"');
-  expect(render("compact", "updatedAsc")).toContain('value="updated"');
-  expect(render("compact", "registered")).toContain('value="registeredDesc"');
-  expect(render("compact", "titleDesc")).toContain('value="title"');
+  expect(render("list", "updated")).toContain('value="updatedAsc"');
+  expect(render("list", "updatedAsc")).toContain('value="updated"');
+  expect(render("list", "registered")).toContain('value="registeredDesc"');
+  expect(render("list", "titleDesc")).toContain('value="title"');
 });
 
 test("向きの釦は今の向きと押した先を読み上げに出す", () => {
-  expect(render("compact", "updated")).toContain(
+  expect(render("list", "updated")).toContain(
     'aria-label="並び順の向き: 新しい順 (押すと古い順に切替)"',
   );
-  expect(render("compact", "title")).toContain(
+  expect(render("list", "title")).toContain(
     'aria-label="並び順の向き: 昇順 (押すと降順に切替)"',
   );
 });
@@ -152,8 +153,8 @@ test("向きの釦は今の向きと押した先を読み上げに出す", () =>
 test("向きごとに違うアイコンを出す (昇順と降順で描画が変わる)", () => {
   // 形そのもの (上向き / 下向きの矢印) はブラウザで確認する。ここで固定
   // できるのは「方向で描き分けている」ことだけ
-  expect(render("compact", "accessed")).not.toBe(
-    render("compact", "accessedAsc"),
+  expect(render("list", "accessed")).not.toBe(
+    render("list", "accessedAsc"),
   );
 });
 
@@ -175,7 +176,7 @@ test("並び順は cookie 名で送るフォームになっている", () => {
 
 test("並び順の切替は検索語を持ち回す", () => {
   // 並び替えただけで検索語が消えては困る。フォームなので hidden で運ぶ
-  const html = render("compact", "updated", "npn");
+  const html = render("list", "updated", "npn");
   expect(html).toContain('name="q" value="npn"');
 });
 
@@ -245,7 +246,7 @@ test("ラベルを削っても読み上げは完全なまま", () => {
 
 // 帯の並び (docs/86 §4-33)。出たり消えたりするゴミ箱は末尾寄り
 test("帯は ? / カレンダー / 表示 / 並び順 / 向き / 選択 / ゴミ箱 の順に並ぶ", () => {
-  const html = render("compact", "updated", "", 51);
+  const html = render("list", "updated", "", 51);
   const order = [
     'aria-label="検索ヘルプ"',
     'aria-label="カレンダー"',

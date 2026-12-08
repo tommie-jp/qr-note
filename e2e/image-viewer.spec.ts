@@ -40,7 +40,7 @@ async function serveImages(context: BrowserContext): Promise<void> {
   )
 }
 
-async function openResults(page: Page, panes: '1' | '2' | '3', view: 'image' | 'compact') {
+async function openResults(page: Page, panes: '1' | '2' | '3', view: 'image' | 'list') {
   await serveImages(page.context())
   await page.context().addCookies([
     { name: 'view', value: view, url: BASE_URL },
@@ -170,9 +170,9 @@ test.describe('検索結果の画像ビューア', () => {
     await expect(page).toHaveURL((url) => url.pathname === '/')
   })
 
-  test('小表示の行のサムネからも開ける', async ({ page }) => {
+  test('リスト表示の行のサムネからも開ける', async ({ page }) => {
     // Arrange: 行のサムネは本文の画像を出現順に並べる (最大 5 枚。b11d2a3)
-    const openers = await openResults(page, '2', 'compact')
+    const openers = await openResults(page, '2', 'list')
     await expect(openers).toHaveCount(2)
 
     // Act
@@ -545,7 +545,11 @@ test.describe('検索結果のスライドショー (動画)', () => {
     expect(badgeBox?.width ?? 0).toBeLessThanOrEqual(33)
   })
 
-  // 行の表示 (中・大) の顔を動画にしたノートで開く
+  // 行の表示 (リスト + タグ = 旧い 中・グリッド = 旧い 大) の顔を動画にしたノートで開く
+  const ROW_PREFS = {
+    medium: { view: 'list', fields: 'list:img.tags|grid:img.tags.body' },
+    card: { view: 'grid', fields: 'list:img|grid:img.tags.body' },
+  } as const
   async function openVideoRows(page: Page, view: 'medium' | 'card') {
     await serveImages(page.context())
     await serveVideo(page.context())
@@ -553,7 +557,8 @@ test.describe('検索結果のスライドショー (動画)', () => {
     await putE2eNote(setup, VIDEO_NOTE, `${VIDEO_NOTE.heading}\n![録画](${IMAGES_PATH}/${CLIP})\n`)
     await closePage(setup)
     await page.context().addCookies([
-      { name: 'view', value: view, url: BASE_URL },
+      { name: 'view', value: ROW_PREFS[view].view, url: BASE_URL },
+      { name: 'fields', value: ROW_PREFS[view].fields, url: BASE_URL },
       { name: 'panes', value: '3', url: BASE_URL },
     ])
     await openSearch(page, VIDEO_NOTE.key)

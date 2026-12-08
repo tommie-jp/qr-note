@@ -5,10 +5,10 @@ import { COMPACT_ACTION_LINK_CLASS } from "@/components/ui";
 import { listClassOf } from "@/components/item/itemListParts";
 import { afterNextPaint } from "@/lib/afterNextPaint";
 import { perfStart } from "@/lib/perf/perfClient";
-import type { ViewMode } from "@/lib/prefs/viewMode";
+import type { ListDisplay } from "@/lib/prefs/listDisplay";
 import { PREFETCH_MARGIN } from "./AutoLoadMore";
 import { LOAD_MORE_EVENT } from "./loadMore";
-import { lastVisiblePage, PLACEHOLDER_HEIGHT, type PlaceholderChunk } from "./placeholderPlan";
+import { lastVisiblePage, placeholderHeight, type PlaceholderChunk } from "./placeholderPlan";
 import { scrollRootOf } from "./useFitsInScroller";
 import { useCoveredByNote, useScrollArmed } from "./useScrollArmed";
 
@@ -28,7 +28,7 @@ import { useCoveredByNote, useScrollArmed } from "./useScrollArmed";
 
 interface PlaceholderPagesProps {
   searchKey: string;
-  view: ViewMode;
+  display: ListDisplay;
   chunks: readonly PlaceholderChunk[];
   // まだ出ていないノートの数 (枠の分も含む)
   remaining: number;
@@ -40,7 +40,7 @@ interface PlaceholderPagesProps {
 
 export function PlaceholderPages({
   searchKey,
-  view,
+  display,
   chunks,
   remaining,
   onLoadThrough,
@@ -64,7 +64,7 @@ export function PlaceholderPages({
   );
 
   // key … 塊が入れ替わる (ページが届く) か、表示モードで枠の要素が作り直されたら張り直す
-  useWatchChunks(ref, { key: `${firstPage}-${lastPage}-${view}`, armed, enabled: !coveredByNote && !failed, mode, load });
+  useWatchChunks(ref, { key: `${firstPage}-${lastPage}-${display.view}`, armed, enabled: !coveredByNote && !failed, mode, load });
 
   // 画像ビューアの → からの頼み (loadMore.ts)。次のページを読む
   useEffect(() => {
@@ -76,7 +76,7 @@ export function PlaceholderPages({
   return (
     <div ref={ref} data-auto-load-more="" className="space-y-2">
       {chunks.map((chunk) => (
-        <ChunkFrames key={chunk.page} chunk={chunk} view={view} />
+        <ChunkFrames key={chunk.page} chunk={chunk} display={display} />
       ))}
       <MoreButton
         remaining={remaining}
@@ -157,8 +157,9 @@ function useWatchChunks(
 }
 
 // 1 ページぶんの枠。中身は無く、行と同じ高さの箱を並べるだけ
-const ChunkFrames = memo(function ChunkFrames({ chunk, view }: { chunk: PlaceholderChunk; view: ViewMode }) {
-  const height = PLACEHOLDER_HEIGHT[view];
+const ChunkFrames = memo(function ChunkFrames({ chunk, display }: { chunk: PlaceholderChunk; display: ListDisplay }) {
+  const { view } = display;
+  const height = placeholderHeight(display);
   const frames = Array.from({ length: chunk.count }, (_, i) => i);
   if (view === "image") {
     return (
@@ -176,7 +177,7 @@ const ChunkFrames = memo(function ChunkFrames({ chunk, view }: { chunk: Placehol
   return (
     <ul data-placeholder-page={chunk.page} aria-hidden="true" className={listClassOf(view)}>
       {frames.map((i) => (
-        <li key={i} style={{ height }} className={view === "card" ? "rounded border border-gray-200 bg-gray-50" : "bg-gray-50"} />
+        <li key={i} style={{ height }} className={view === "grid" ? "rounded border border-gray-200 bg-gray-50" : "bg-gray-50"} />
       ))}
     </ul>
   );
@@ -185,6 +186,6 @@ const ChunkFrames = memo(function ChunkFrames({ chunk, view }: { chunk: Placehol
 // 最初の 1 ページが届く前に出す枠 (中身なし)。件数がまだ判らないので 1 画面ぶん
 export const INITIAL_PLACEHOLDER_COUNT = 12;
 
-export function InitialPlaceholders({ view }: { view: ViewMode }) {
-  return <ChunkFrames chunk={{ page: 0, count: INITIAL_PLACEHOLDER_COUNT }} view={view} />;
+export function InitialPlaceholders({ display }: { display: ListDisplay }) {
+  return <ChunkFrames chunk={{ page: 0, count: INITIAL_PLACEHOLDER_COUNT }} display={display} />;
 }

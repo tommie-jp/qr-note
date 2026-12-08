@@ -36,7 +36,7 @@ export default async function Home() {
   const cookieStore = await cookies();
   // 並び順・表示モード・ペイン構成。規則と理由は lib/prefs/searchPrefs.ts。
   // 並び順は URL も見るが、URL は端末が読むので、ここは cookie の値だけを渡す
-  const { view } = readSearchPrefs(cookieStore, undefined);
+  const { display } = readSearchPrefs(cookieStore, undefined);
   const cookieSort = parseSort(cookieStore.get(SORT_COOKIE)?.value);
 
   return (
@@ -54,7 +54,7 @@ export default async function Home() {
             />
             <SearchResultsClient
               cookieSort={cookieSort}
-              serverView={view}
+              serverDisplay={display}
               paneBgClass={paneBgClass()}
               isDemo={isDemoMode()}
             />

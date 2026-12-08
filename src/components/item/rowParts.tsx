@@ -13,22 +13,28 @@ import {
   CARD_EXTRA_THUMB_PX,
   CARD_EXTRA_THUMB_SIZE_CLASS,
   extraThumbClass,
-  ROW_SKIP_OFFSCREEN_CLASS,
+  hasRowText,
+  rowDate,
   rowFace,
+  rowPreview,
+  rowSizeOf,
+  rowSkipOffscreenClass,
   rowTintClass,
   rowTitle,
   showsRowTags,
   stretchedLinkClass,
   THUMB_PX,
   THUMB_SIZE_CLASS,
+  type RowSize,
   type RowText,
   type RowThumbEntry,
   isExternalThumb,
-  type RowViewMode,
+  type RowView,
 } from "@/lib/items/itemRowDecor";
+import { formatJstDate } from "@/lib/datetime";
 import { tagSearchHref } from "@/lib/markdown/tags/tags";
 
-// カードと小・中表示の行が共通に並べる部品 (ItemRow が 1 度だけ組む)。
+// グリッドのカードとリストの行が共通に並べる部品 (ItemRow が 1 度だけ組む)。
 // 何を出すかの判断は lib/items/itemRowDecor.ts、ここは React の形にするだけ
 export interface RowParts {
   itemId: string;
@@ -47,6 +53,13 @@ export interface RowParts {
   title: ReactNode;
   // タグの行。出さない表示では false
   tags: ReactNode;
+  // 項目の「タグ」が入っているか。グリッドはタグの無いノートでも行の高さを
+  // 取り、隣のカードと本文の始まる位置を揃える (ItemRowCard)
+  hasTagLine: boolean;
+  // 日付 (項目の「日付」。docs/134)。出さないときは null
+  date: ReactNode;
+  // 本文の抜粋 (項目の「本文」)。出さない・空なら null
+  preview: ReactNode;
   // 補助行 (膜より前に出す包み込み済み)
   footer: ReactNode;
   // 右端のサムネ枠の中身。顔が無ければ null
@@ -55,8 +68,8 @@ export interface RowParts {
   linkClass: string;
   // 行の地色 (プレビュー中の選択色 / hover)
   tintClass: string;
-  // 画面外で描画を飛ばすクラス (ROW_SKIP_OFFSCREEN_CLASS)。中は小と同じ部品で
-  // 描くので、表示モードを知るここで決めて渡す
+  // 画面外で描画を飛ばすクラス (rowSkipOffscreenClass)。行の高さは出す項目で
+  // 変わるので、表示を知るここで決めて渡す
   skipOffscreenClass: string;
 }
 
@@ -64,10 +77,11 @@ interface RowPartsInput {
   item: Item;
   href: string;
   checkbox?: ReactNode;
-  view: RowViewMode;
+  view: RowView;
   footer?: ReactNode;
   circuitThumb?: string;
   mathTitle?: string;
+  mathPreview?: string;
   notePreview?: ReactNode;
   selected: boolean;
   // 顔 (右端のサムネ枠) を出さない。ItemRow の hideFace
@@ -111,19 +125,19 @@ function ThumbCell({
   index,
   itemId,
   href,
-  view,
+  size,
   isSelecting,
 }: {
   info: RowThumbEntry;
   index: number;
   itemId: string;
   href: string;
-  view: RowViewMode;
+  size: RowSize;
   isSelecting: boolean;
 }) {
-  const isExtraCard = view === "card" && index > 0;
-  const sizePx = isExtraCard ? CARD_EXTRA_THUMB_PX : THUMB_PX[view];
-  const sizeClass = isExtraCard ? CARD_EXTRA_THUMB_SIZE_CLASS : THUMB_SIZE_CLASS[view];
+  const isExtraCard = size === "lg" && index > 0;
+  const sizePx = isExtraCard ? CARD_EXTRA_THUMB_PX : THUMB_PX[size];
+  const sizeClass = isExtraCard ? CARD_EXTRA_THUMB_SIZE_CLASS : THUMB_SIZE_CLASS[size];
   if (isExternalThumb(info)) {
     return (
       <ExternalRowThumb
@@ -154,8 +168,8 @@ function ThumbCell({
 
 // 行の右端に並べる画像・動画のサムネの帯 (本文の出現順。最大 ROW_THUMB_MAX 枚)。
 //
-//   小・中 … 同じ寸法で横に並べる。左が 1 枚目 (顔)。
-//   大     … 1 枚目は今までの 96px、2 枚目以降は 46px を 2 段に積んで左隣に。
+//   sm・md … 同じ寸法で横に並べる。左が 1 枚目 (顔)。
+//   lg     … 1 枚目は今までの 96px、2 枚目以降は 46px を 2 段に積んで左隣に。
 //
 // 何枚まで見せるかは行の幅で決まる (extraThumbClass)。
 //
@@ -174,26 +188,26 @@ function ThumbStrip({
   thumbs,
   itemId,
   href,
-  view,
+  size,
   isSelecting,
 }: {
   thumbs: RowThumbEntry[];
   itemId: string;
   href: string;
-  view: RowViewMode;
+  size: RowSize;
   isSelecting: boolean;
 }) {
   const cells = thumbs.map((info, index) => (
     <span
       key={isExternalThumb(info) ? info.url : info.name}
-      className={extraThumbClass(view, index)}
+      className={extraThumbClass(size, index)}
     >
       <ThumbCell
         info={info}
         index={index}
         itemId={itemId}
         href={href}
-        view={view}
+        size={size}
         isSelecting={isSelecting}
       />
     </span>
@@ -201,11 +215,11 @@ function ThumbStrip({
   const [first, ...rest] = cells;
   return (
     <div
-      data-row-thumb={isSelecting ? undefined : view}
+      data-row-thumb={isSelecting ? undefined : size}
       // relative … 近道の釦 (RowQuickActionsSlot) をこの帯の左に置く基準
       className="relative flex shrink-0 gap-1 self-center"
     >
-      {view === "card" ? (
+      {size === "lg" ? (
         <>
           {rest.length > 0 && (
             <div className="grid grid-flow-col grid-rows-2 gap-1">{rest}</div>
@@ -228,6 +242,7 @@ function renderThumb(
   >,
 ): ReactNode {
   const { item, href, checkbox, view, circuitThumb, notePreview } = input;
+  const size = rowSizeOf(view);
   const face = rowFace(item, { circuitThumb, hasNotePreview: Boolean(notePreview) });
   switch (face?.kind) {
     case "image":
@@ -236,7 +251,7 @@ function renderThumb(
           thumbs={face.thumbs}
           itemId={item.itemId}
           href={href}
-          view={view}
+          size={size}
           isSelecting={Boolean(checkbox)}
         />
       );
@@ -245,20 +260,44 @@ function renderThumb(
         <CircuitThumb
           variant="row"
           hash={face.hash}
-          sizeClass={THUMB_SIZE_CLASS[view]}
+          sizeClass={THUMB_SIZE_CLASS[size]}
         />
       );
     case "preview":
       // 枠の寸法は NotePreviewFrame が持つ (キャンバスと縮小率と釣り合う組で
       // 持たないとずれるため。THUMB_SIZE_CLASS と同じ値を別に定義している)
-      return <NotePreviewFrame view={view}>{notePreview}</NotePreviewFrame>;
+      return <NotePreviewFrame size={size}>{notePreview}</NotePreviewFrame>;
     default:
       return null;
   }
 }
 
+// 日付 (docs/134 §3)。JST の年月日で固定する — 「3 日前」のような相対表記は
+// サーバと端末で文字が食い違い、hydration が合わなくなる
+function RowDate({ date, dateKey }: { date: Date; dateKey: RowView["dateKey"] }) {
+  return (
+    <time
+      dateTime={date.toISOString()}
+      title={dateKey === "createdAt" ? "作成日" : "更新日"}
+      className="shrink-0 font-mono text-xs text-gray-500"
+    >
+      {formatJstDate(date)}
+    </time>
+  );
+}
+
+// 本文の抜粋。項目の「本文」が入っていて、中身があるときだけ
+function previewOf(item: Item, view: RowView, mathPreview?: string): ReactNode {
+  if (!view.fields.body) {
+    return null;
+  }
+  const preview = rowPreview(item, mathPreview);
+  return hasRowText(preview) ? renderRowText(preview) : null;
+}
+
 export function buildRowParts(input: RowPartsInput): RowParts {
   const { item, href, checkbox, view, footer, mathTitle, selected } = input;
+  const date = rowDate(item, view);
   return {
     itemId: item.itemId,
     name: noteName(item),
@@ -268,13 +307,17 @@ export function buildRowParts(input: RowPartsInput): RowParts {
     checkbox,
     title: renderRowText(rowTitle(item, mathTitle)),
     tags: showsRowTags(view, item.tags) && <RowTags tags={item.tags} />,
+    hasTagLine: view.fields.tags,
+    date: date && <RowDate date={date} dateKey={view.dateKey} />,
+    preview: previewOf(item, view, input.mathPreview),
     // 補助行は膜 (stretched link) の上に出す。下に居るとボタンを押しても
     // ノートが開いてしまう — タグを relative z-10 にしているのと同じ理由。
     // 呼ぶ側に任せず、ここで包んで敷き忘れを防ぐ
     footer: footer && <div className="relative z-10 mt-1">{footer}</div>,
-    thumb: input.hideFace ? null : renderThumb(input),
+    // 顔を出さないのは、項目の「画像」が切れているときと hideFace のとき
+    thumb: input.hideFace || !view.fields.img ? null : renderThumb(input),
     linkClass: stretchedLinkClass(Boolean(checkbox)),
     tintClass: rowTintClass(selected),
-    skipOffscreenClass: ROW_SKIP_OFFSCREEN_CLASS[view],
+    skipOffscreenClass: rowSkipOffscreenClass(view),
   };
 }

@@ -19,7 +19,9 @@ import { warmNotes } from "@/lib/client/warmNotes";
 import { perfQuery } from "@/lib/perf/perfLine";
 import { buildMathSummaries, buildMathTexts } from "@/lib/markdown/mathText";
 import { useShownViewMode } from "@/lib/prefs/pendingViewMode";
-import type { ViewMode } from "@/lib/prefs/viewMode";
+import { fetchViewOf } from "@/lib/prefs/viewMode";
+import { rowLayoutOf, shownRowFields, type ListDisplay } from "@/lib/prefs/listDisplay";
+import { rowSizeOf } from "@/lib/items/itemRowDecor";
 import type { Sort } from "@/lib/validation";
 
 // 検索結果 (SearchResultsClient) の一覧側が使うフック
@@ -64,7 +66,7 @@ function isDimmed({
 }
 
 // 出す一覧を決める。新しい鍵の結果が届くまでは前に出していた結果を出す
-export function useShownResults(cookieSort: Sort, serverView: ViewMode, isDemo: boolean) {
+export function useShownResults(cookieSort: Sort, serverDisplay: ListDisplay, isDemo: boolean) {
   // 端末に残した一覧の控えを読み戻し、以後は残していく (docs/129 §3)。
   // 下の useEntry の取得より前に始める (effect は書いた順に走る)。デモは
   // 共有アカウントなので残さない
@@ -74,8 +76,11 @@ export function useShownResults(cookieSort: Sort, serverView: ViewMode, isDemo: 
     }
   }, [isDemo]);
   const { query, sort, page: urlPage } = useSearchState(cookieSort);
-  const view = useShownViewMode(serverView);
-  const key: ListKey = useMemo(() => ({ query, sort, view }), [query, sort, view]);
+  const display = useShownViewMode(serverDisplay);
+  // 控えの鍵はリストとグリッドを同じ値に畳む (fetchViewOf)。サーバの応答は
+  // 同じなので、切り替えても取り直さず手元の一覧をそのまま描き替える
+  const fetchView = fetchViewOf(display.view);
+  const key: ListKey = useMemo(() => ({ query, sort, view: fetchView }), [query, sort, fetchView]);
   // 前の結果があれば、新しい鍵の一覧を取りに行くのは画面に出た後 (docs/123 §11-7)。
   // 表示モードの切替は前の結果を新しい表示ですぐ出せるので、その描画を先に出す
   const entry = listCache.useEntry(key, { afterPaint: true });
@@ -94,7 +99,7 @@ export function useShownResults(cookieSort: Sort, serverView: ViewMode, isDemo: 
     query,
     sort,
     urlPage,
-    view,
+    display,
     key,
     entry,
     fresh,
@@ -120,21 +125,29 @@ export function useLoadUrlPage(
 
 // タイトル・プレビューの数式 (docs/69) と本文の縮小プレビュー (docs/71)。
 // どちらも本文から作れるので端末で作る (サーバ描画の頃は pageData.ts)
-// 作り直すのは中身が変わるときだけ (docs/123 §11-7)。数式はカードだけ本文の
-// 抜粋も作り、プレビューは画像表示で作らず小・中とカードで文字数が違う。
-// 小 ↔ 中の切替で作り直すと、同じ物を作るために一覧の行が全部描き直される
-export function useResultPreviews(value: ListValue, view: ViewMode) {
+// 作り直すのは中身が変わるときだけ (docs/123 §11-7)。数式は項目の「本文」を
+// 出すときだけ本文の抜粋も作り、プレビューは顔を出さないとき (画像表示・項目の
+// 「画像」が切れている) は作らず、行の大きさで文字数が違う (sm・md は同じ)。
+// sm ↔ md の切替で作り直すと、同じ物を作るために一覧の行が全部描き直される
+export function useResultPreviews(value: ListValue, display: ListDisplay) {
   const { items, circuitThumbs, extras } = value;
-  const mathMode = view === "card" ? "both" : "title";
-  const previewView: ViewMode = view === "card" || view === "image" ? view : "compact";
+  const fields = shownRowFields(display);
+  const isImage = display.view === "image";
+  const mathMode = !isImage && fields.body ? "both" : "title";
+  const previewSize =
+    isImage || !fields.img
+      ? null
+      : rowSizeOf({ layout: rowLayoutOf(display.view), fields }) === "lg"
+        ? "lg"
+        : "md";
   const mathTexts = useMemo(() => buildMathTexts(items, mathMode), [items, mathMode]);
   const mathSummaries = useMemo(
     () => buildMathSummaries(extras.props.rows, mathTexts),
     [extras.props.rows, mathTexts],
   );
   const notePreviews = useMemo(
-    () => buildNotePreviews(items, circuitThumbs, previewView),
-    [items, circuitThumbs, previewView],
+    () => buildNotePreviews(items, circuitThumbs, previewSize),
+    [items, circuitThumbs, previewSize],
   );
 
   // 開く前に本文を解析しておく (docs/123 §11-4)。一覧が入れ替わったら前の分は止める
@@ -188,7 +201,7 @@ export function useLoadMoreHandlers(listKey: ListKey) {
 export function useSearchPerfFields(
   query: string,
   mode: string,
-  view: ViewMode,
+  view: string,
   count: number,
   total: number,
 ) {
