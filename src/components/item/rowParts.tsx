@@ -6,6 +6,7 @@ import { CircuitThumb } from "@/components/item/CircuitThumb";
 import { MathText } from "@/components/markdown/MathText";
 import { NotePreviewFrame } from "@/components/item/NotePreviewFrame";
 import { RowThumb } from "@/components/item/RowThumb";
+import { ExternalRowThumb } from "@/components/item/ExternalRowThumb";
 import { ViewerImageButton } from "@/components/imageviewer/ViewerImageButton";
 import { RowQuickActionsSlot } from "@/components/item/row-actions/RowActions";
 import {
@@ -21,7 +22,8 @@ import {
   THUMB_PX,
   THUMB_SIZE_CLASS,
   type RowText,
-  type RowThumbInfo,
+  type RowThumbEntry,
+  isExternalThumb,
   type RowViewMode,
 } from "@/lib/items/itemRowDecor";
 import { tagSearchHref } from "@/lib/markdown/tags/tags";
@@ -96,6 +98,67 @@ function RowTags({ tags }: { tags: readonly string[] }) {
   );
 }
 
+// 帯の 1 枚。自前の添付は押すとビューアで大きく見せる。
+//
+// 外部の画像・動画 (docs/133 §10) はビューアに載せない (ビューアは添付の
+// 保存名で動く)。押すとノートが開くよう、行の見出しと同じ行き先のリンクで包む。
+// 行の当たり判定 (stretched link) には任せられない — 帯は relative で膜より
+// 上に重なるので、素の絵だと押しても何も起きない (E2E で踏んだ)。
+// data-client-note … 端末で開く印 (見出しのリンク・画像タイルと同じ)。
+// tabIndex・aria-hidden … 同じ行き先のリンクが 2 つ読み上げられないように
+function ThumbCell({
+  info,
+  index,
+  itemId,
+  href,
+  view,
+  isSelecting,
+}: {
+  info: RowThumbEntry;
+  index: number;
+  itemId: string;
+  href: string;
+  view: RowViewMode;
+  isSelecting: boolean;
+}) {
+  const isExtraCard = view === "card" && index > 0;
+  const sizePx = isExtraCard ? CARD_EXTRA_THUMB_PX : THUMB_PX[view];
+  const sizeClass = isExtraCard ? CARD_EXTRA_THUMB_SIZE_CLASS : THUMB_SIZE_CLASS[view];
+  if (isExternalThumb(info)) {
+    const external = <ExternalRowThumb thumb={info} sizePx={sizePx} sizeClass={sizeClass} />;
+    return isSelecting ? (
+      external
+    ) : (
+      <Link
+        href={href}
+        prefetch={false}
+        data-client-note=""
+        tabIndex={-1}
+        aria-hidden
+        className="flex shrink-0 rounded"
+      >
+        {external}
+      </Link>
+    );
+  }
+  const thumb = (
+    <RowThumb
+      name={info.name}
+      isVideo={info.isVideo}
+      animate={index === 0}
+      sizePx={sizePx}
+      sizeClass={sizeClass}
+    />
+  );
+  return isSelecting ? (
+    thumb
+  ) : (
+    <ViewerImageButton target={{ itemId, name: info.name, href }} className="shrink-0 rounded">
+      {thumb}
+    </ViewerImageButton>
+  );
+}
+
 // 行の右端に並べる画像・動画のサムネの帯 (本文の出現順。最大 ROW_THUMB_MAX 枚)。
 //
 //   小・中 … 同じ寸法で横に並べる。左が 1 枚目 (顔)。
@@ -121,38 +184,27 @@ function ThumbStrip({
   view,
   isSelecting,
 }: {
-  thumbs: RowThumbInfo[];
+  thumbs: RowThumbEntry[];
   itemId: string;
   href: string;
   view: RowViewMode;
   isSelecting: boolean;
 }) {
-  const cells = thumbs.map((info, index) => {
-    const isExtraCard = view === "card" && index > 0;
-    const thumb = (
-      <RowThumb
-        name={info.name}
-        isVideo={info.isVideo}
-        animate={index === 0}
-        sizePx={isExtraCard ? CARD_EXTRA_THUMB_PX : THUMB_PX[view]}
-        sizeClass={isExtraCard ? CARD_EXTRA_THUMB_SIZE_CLASS : THUMB_SIZE_CLASS[view]}
+  const cells = thumbs.map((info, index) => (
+    <span
+      key={isExternalThumb(info) ? info.url : info.name}
+      className={extraThumbClass(view, index)}
+    >
+      <ThumbCell
+        info={info}
+        index={index}
+        itemId={itemId}
+        href={href}
+        view={view}
+        isSelecting={isSelecting}
       />
-    );
-    return (
-      <span key={info.name} className={extraThumbClass(view, index)}>
-        {isSelecting ? (
-          thumb
-        ) : (
-          <ViewerImageButton
-            target={{ itemId, name: info.name, href }}
-            className="shrink-0 rounded"
-          >
-            {thumb}
-          </ViewerImageButton>
-        )}
-      </span>
-    );
-  });
+    </span>
+  ));
   const [first, ...rest] = cells;
   return (
     <div

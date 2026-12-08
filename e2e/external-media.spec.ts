@@ -10,7 +10,8 @@ import {
   test,
 } from './helpers'
 import { solidPng } from './imageBytes'
-import { e2eNote, putE2eNote, removeE2eNote } from './notes'
+import { e2eNote, openSearch, putE2eNote, removeE2eNote, searchResults } from './notes'
+import { BASE_URL } from './env'
 
 // 外部の画像・動画の URL を本文で表示する (docs/133-外部メディア表示計画.md)。
 // 外部ホストには依存させない — 存在しないホスト名 (.invalid) を route で横取りして配る。
@@ -30,6 +31,7 @@ const STREAM_URL = `${HOST}/stream?id=1`
 const X_POST_ID = '2127885502342636018'
 const X_POST_URL = `https://x.com/someone/status/${X_POST_ID}/video/1`
 const X_MP4_URL = 'https://video.twimg.com/ext_tw_video/1/pu/vid/720x960/clip.mp4'
+const X_POSTER_URL = 'https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/poster.jpg'
 
 const PNG = solidPng(40, 30, [30, 120, 200])
 const CLIP = readFileSync(path.join(__dirname, 'fixtures', 'slideshow-clip.webm'))
@@ -60,10 +62,14 @@ async function serveXPost(page: Page): Promise<{ referer: () => string | undefin
       contentType: 'application/json',
       body: JSON.stringify({
         success: true,
-        data: { media: [{ kind: 'video', url: X_MP4_URL, poster: null }] },
+        data: { media: [{ kind: 'video', url: X_MP4_URL, poster: X_POSTER_URL }] },
         error: null,
       }),
     }),
+  )
+  // 一覧のサムネが出す X の縮小画像 (§10)
+  await page.route('https://pbs.twimg.com/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'image/png', body: PNG }),
   )
   await page.route('https://video.twimg.com/**', async (route) => {
     referer = route.request().headers()['referer']
@@ -199,7 +205,9 @@ test.describe('形式が拡張子で決まらない URL (docs/133 §9)', () => {
     await page.goto(`/item/${NOTE.id}`)
 
     // Assert
-    const video = page.locator(`video[src="${X_MP4_URL}#t=0.001"]`).first()
+    // 窓口が最初の 1 枚を返すので、#t=0.001 は付けずに poster で出す
+    const video = page.locator(`video[src="${X_MP4_URL}"]`).first()
+    await expect(video).toHaveAttribute('poster', X_POSTER_URL)
     await expect(video).toBeVisible()
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(0)
     expect(x.referer()).toBeUndefined()
@@ -223,5 +231,44 @@ test.describe('形式が拡張子で決まらない URL (docs/133 §9)', () => {
     await expect(video).toBeVisible()
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(0)
     await expect(page.locator(`img[src="${STREAM_URL}"]`)).toHaveCount(0)
+  })
+})
+
+test.describe('一覧のサムネ (docs/133 §10)', () => {
+  test.afterAll(async ({ browser }) => {
+    const page = await newLoggedInPage(browser)
+    await removeE2eNote(page, NOTE)
+    await closePage(page)
+  })
+
+  test('外部の画像・動画・X の投稿が行のサムネに出て、押すとノートが開く', async ({ page }) => {
+    // Arrange
+    await serveExternal(page)
+    await serveXPost(page)
+    await putE2eNote(
+      page,
+      NOTE,
+      [NOTE.heading, '', `![](${IMAGE_URL})`, `![](${VIDEO_URL})`, `![](${X_POST_URL})`].join('\n'),
+    )
+    await page.context().addCookies([
+      { name: 'view', value: 'card', url: BASE_URL },
+      { name: 'panes', value: '1', url: BASE_URL },
+    ])
+
+    // Act
+    const results = await openSearch(page, NOTE.key)
+
+    // Assert: 画像は元の URL、X は縮小版 (240px)、動画は最初のコマ
+    const image = results.locator(`img[src="${IMAGE_URL}"]`).first()
+    await expect(image).toBeVisible()
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(40)
+    await expect(
+      results.locator('img[src="https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/poster?format=jpg&name=240x240"]'),
+    ).toBeVisible()
+    await expect(results.locator(`video[src="${VIDEO_URL}#t=0.001"]`)).toBeAttached()
+
+    // 押すと (ビューアではなく) ノートが開く
+    await image.click()
+    await expect(page).toHaveURL((url) => url.pathname === `/item/${NOTE.id}`)
   })
 })

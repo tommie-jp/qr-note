@@ -21,7 +21,7 @@ import { type CircuitThumbMap, MAX_CIRCUITS_PER_MEMO } from './types'
 import { CIRCUITIKZ_LANG, type CircuitFence } from './fences'
 import { circuitFencesOfMany } from './fenceStore'
 import { circuitYamlHash } from './yaml'
-import { firstThumbInfo } from '../images/memoImages'
+import { hasRowThumb } from '../images/externalThumbs'
 
 // first … 小/大のサムネ用。画像サムネの無いノートに 1 枚だけ
 // all   … 画像モードのタイル用。ノートの図を全部 (画像タイルと併記)
@@ -53,7 +53,7 @@ export async function loadCircuitThumbs(
   // 引いても使われない (優先順位の正本は lib/items/itemRowDecor.ts の rowFace)。
   // 回路の言語名を含まないノートは circuitFencesOfMany が引きにも行かずに外す
   const candidates = items.filter(
-    (item) => !(mode === 'first' && firstThumbInfo(item.memo) !== null),
+    (item) => !(mode === 'first' && hasRowThumb(item.memo)),
   )
   // 取り出しは DB の控えから (docs/122 §1)。控えに無い本文だけを解析する。
   // 追加読み込みは 1〜N ページを描き直すので、控えが無いと同じノートを毎回解析し直す

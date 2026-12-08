@@ -193,6 +193,8 @@ export async function prefetchOfflineThumbs(
   }
 
   // 一覧の行は複数のサムネを並べる (rowFace) ので、並ぶ分だけ控える
+  // 外部の画像・動画のサムネ (docs/133 §10) は意図して控えない — 他所のサイトの物で、
+  // 控えるとその都度相手のサイトへ取りに行くことになる。オフラインでは灰色の地になる
   const urls = items.flatMap((item) =>
     thumbInfos(item.memo, ROW_THUMB_MAX).map((thumb) => thumbUrl(thumb.name)),
   )

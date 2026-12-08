@@ -62,7 +62,7 @@ export function isImageBroken(el: HTMLImageElement): boolean {
 // error だけを見る。networkState の NETWORK_NO_SOURCE は使えない — 読み込みを
 // 始める最初の一瞬 (資源選択の手順の頭) にも必ずその値になるので、付いた直後に
 // 見ると、読める動画まで失敗と取り違える (E2E で実際に全部リンクになった)
-function isMediaBroken(el: HTMLMediaElement): boolean {
+export function isMediaBroken(el: HTMLMediaElement): boolean {
   return el.error !== null;
 }
 

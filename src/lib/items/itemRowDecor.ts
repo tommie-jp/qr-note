@@ -5,6 +5,7 @@
 // 両方から描かれるので、ここにも server-only / client-only は付けない。
 
 import type { Item } from '@/generated/prisma/client'
+import { externalThumbs, type ExternalThumbInfo } from '@/lib/images/externalThumbs'
 import { thumbInfos } from '@/lib/images/memoImages'
 import { memoPreview } from '@/lib/markdown/memoPreview'
 import { memoSummary } from '@/lib/markdown/memoSummary'
@@ -120,8 +121,16 @@ export const ROW_THUMB_MAX = 5
 
 export type RowThumbInfo = { name: string; isVideo: boolean }
 
+// 行のサムネ 1 枚。自前の添付 (name) か、本文に包んだ外部の画像・動画 (url。
+// docs/133-外部メディア表示計画.md §10) のどちらか
+export type RowThumbEntry = RowThumbInfo | ExternalThumbInfo
+
+export function isExternalThumb(entry: RowThumbEntry): entry is ExternalThumbInfo {
+  return 'url' in entry
+}
+
 export type RowFace =
-  | { kind: 'image'; thumbs: RowThumbInfo[] }
+  | { kind: 'image'; thumbs: RowThumbEntry[] }
   // 回路図の SVG の hash (docs/124 §1)
   | { kind: 'circuit'; hash: string }
   | { kind: 'preview' }
@@ -131,7 +140,14 @@ export function rowFace(
   item: RowItem,
   { circuitThumb, hasNotePreview }: { circuitThumb?: string; hasNotePreview: boolean },
 ): RowFace {
-  const thumbs = thumbInfos(item.memo, ROW_THUMB_MAX)
+  // 自前の添付を先に、外部の画像・動画をその後に並べる。本文の出現順に
+  // 混ぜないのは、2 つの抽出が別の規則で走るため (自前は保存名の検算、外部は
+  // 種類の振り分け)。顔 (1 枚目) は、添付があれば必ず添付になる
+  const own = thumbInfos(item.memo, ROW_THUMB_MAX)
+  const thumbs: RowThumbEntry[] = [
+    ...own,
+    ...externalThumbs(item.memo, ROW_THUMB_MAX - own.length),
+  ]
   if (thumbs.length > 0) {
     return { kind: 'image', thumbs }
   }

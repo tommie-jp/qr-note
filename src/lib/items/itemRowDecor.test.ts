@@ -68,6 +68,29 @@ describe('rowPreview / hasRowText', () => {
 })
 
 describe('rowFace', () => {
+  // docs/133-外部メディア表示計画.md §10
+  test('外部の画像・動画も顔になる。自前の添付が先、外部はその後', () => {
+    // Act
+    const face = rowFace(
+      memoNote(`![](https://example.com/a.png)\n![](/api/images/${IMAGE})\n![](https://example.com/v.mp4)`),
+      { circuitThumb: SVG, hasNotePreview: true },
+    )
+
+    // Assert
+    expect(face).toEqual({
+      kind: 'image',
+      thumbs: [
+        { name: IMAGE, isVideo: false },
+        { url: 'https://example.com/a.png', media: 'image' },
+        { url: 'https://example.com/v.mp4', media: 'video' },
+      ],
+    })
+  })
+
+  test('素の URL だけのノートは外部サムネを出さない', () => {
+    expect(rowFace(memoNote('https://example.com/a.png'), { hasNotePreview: false })).toBeNull()
+  })
+
   test('画像があれば画像を顔にする (回路図・プレビューより優先)', () => {
     // Act
     const face = rowFace(memoNote(`写真\n![](/api/images/${IMAGE})`), {
