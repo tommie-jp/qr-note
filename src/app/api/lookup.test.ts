@@ -197,3 +197,50 @@ describe('事前入力の口の拒否系 (実 DB・外部 API 不要)', () => {
     expect(res.status).toBe(400)
   })
 })
+
+// X の投稿の画像・動画の口 (docs/133-外部メディア表示計画.md §9)。
+// 書誌の口と同じ門番を通る。X の窓口を叩く踏み台にさせない
+describe('X の投稿の口の拒否系', () => {
+  const ID = '2127885502342636018'
+  const xRequest = (id: string, headers?: Record<string, string>) =>
+    [
+      new Request(`http://localhost/api/x-media/${id}`, { headers }),
+      { params: Promise.resolve({ id }) },
+    ] as const
+
+  test('第三者のページから叩けない (X の窓口を 1 回も叩かない)', async () => {
+    const { GET } = await import('./x-media/[id]/route')
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    const res = await GET(...xRequest(ID, { 'sec-fetch-site': 'cross-site' }))
+    expect(res.status).toBe(403)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  test('未ログインは 401', async () => {
+    const { GET } = await import('./x-media/[id]/route')
+    mocks.sessionToken = null
+    expect((await GET(...xRequest(ID, { 'sec-fetch-site': 'same-origin' }))).status).toBe(401)
+  })
+
+  test('番号でない値は 400 (窓口を叩かない)', async () => {
+    const { GET } = await import('./x-media/[id]/route')
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    const res = await GET(...xRequest('1;rm', { 'sec-fetch-site': 'same-origin' }))
+    expect(res.status).toBe(400)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  test('自分のページからは画像・動画の一覧が返る', async () => {
+    const { GET } = await import('./x-media/[id]/route')
+    vi.stubGlobal('fetch', async () =>
+      Response.json({
+        mediaDetails: [{ type: 'photo', media_url_https: 'https://pbs.twimg.com/media/p.jpg' }],
+      }),
+    )
+    const res = await GET(...xRequest('77', { 'sec-fetch-site': 'same-origin' }))
+    expect(res.status).toBe(200)
+    expect((await res.json()).data.media[0].url).toBe('https://pbs.twimg.com/media/p.jpg')
+  })
+})

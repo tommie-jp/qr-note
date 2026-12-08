@@ -113,6 +113,7 @@ describe('isPublicPath', () => {
     '/api/images/x.png',
     '/api/books/9784873115658',
     '/api/products/4901234567894',
+    '/api/x-media/2127885502342636018',
   ])('%s is not public', (path) => {
     expect(isPublicPath(path)).toBe(false)
   })

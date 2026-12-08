@@ -28,6 +28,7 @@ import {
 } from "./markdownPipeline";
 import { ZoomableImage } from "./ZoomableImage";
 import { ExternalAudio, ExternalLink, ExternalVideo } from "./ExternalMedia";
+import { ExternalAuto, XPostEmbed } from "./ExternalEmbeds";
 import { PdfLink } from "../pdf/PdfLink";
 import { AudioPlayer } from "../audio/AudioPlayer";
 import { VideoPlayer } from "../video/VideoPlayer";
@@ -36,7 +37,8 @@ import { SecretBlock } from "../secret/SecretBlock";
 import { BOX_CLASS } from "../ui";
 import { parseAltWidth } from "@/lib/images/altWidth";
 import { classifyImgSrc, type ImgSrcKind } from "@/lib/images/imgSrcKind";
-import { isExternalSrc, isInsecureSrc } from "@/lib/images/externalSrc";
+import { hasImageExtension, isExternalSrc, isInsecureSrc } from "@/lib/images/externalSrc";
+import { xPostRef } from "@/lib/external/xPostUrl";
 import { DEFAULT_SECRET_LABEL } from "@/lib/secret/secrets";
 import {
   HEALTH_LANG,
@@ -263,8 +265,10 @@ function preOrDiagram(holder: RenderDataHolder) {
 // 自前の添付用の部品 (poster・共有・ページ内ビューア) は外部 URL では働かないので、
 // 動画・音声は外部用の部品に、PDF・テキストはただのリンクにする。
 // http: は CSP で読めないので種類を問わずリンク。
-// **画像は null を返して ZoomableImage に任せる** — 拡大表示はそのまま使え、
-// 外部画像の扱い (参照元・釦・読めなかったとき) はあちらが持つ
+// **画像の拡張子を持つ URL は null を返して ZoomableImage に任せる** — 拡大表示は
+// そのまま使え、外部画像の扱い (参照元・釦・読めなかったとき) はあちらが持つ。
+// X の投稿は実体の URL をサーバーに引かせ、拡張子の無い URL はブラウザに
+// 画像 → 動画 → 音声の順で読ませて形式を決める (§9)
 function externalElement(
   kind: ImgSrcKind["kind"],
   src: string,
@@ -274,8 +278,17 @@ function externalElement(
   if (isInsecureSrc(src)) {
     return <ExternalLink href={src} label={label} />;
   }
-  if (!isExternalSrc(src) || kind === "image" || kind === "secret") {
+  if (!isExternalSrc(src) || kind === "secret") {
     return null;
+  }
+  const post = xPostRef(src);
+  if (post !== null) {
+    return <XPostEmbed src={src} postRef={post} label={label} width={width} />;
+  }
+  if (kind === "image") {
+    return hasImageExtension(src) ? null : (
+      <ExternalAuto src={src} label={label} width={width} />
+    );
   }
   if (kind === "video") {
     return <ExternalVideo src={src} label={label} width={width} />;

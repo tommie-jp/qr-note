@@ -12,6 +12,15 @@ export function isExternalSrc(src: string): boolean {
   return HTTPS_RE.test(src)
 }
 
+// ブラウザがそのまま表示できる画像の拡張子 (editor/dropFiles.ts と同じ並び + ico)。
+// これを持つ外部 URL は画像と決めて描く。持たない URL (`…/photo?w=800`・X の投稿) は
+// 形式が判らないので、閲覧が実際に読ませて決める (docs/133 §9)
+const IMAGE_EXT_RE = /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|ico)(?:[?#]|$)/i
+
+export function hasImageExtension(src: string): boolean {
+  return IMAGE_EXT_RE.test(src)
+}
+
 // http の外部 URL。CSP (`img-src … https:`) で読めないので、表示せずリンクにする
 export function isInsecureSrc(src: string): boolean {
   return HTTP_RE.test(src)

@@ -19,8 +19,12 @@ export interface HeaderPair {
 export const SECURITY_HEADERS: readonly HeaderPair[] = [
   // ユーザー由来のバイト列 (添付・SVG) を配るので、全応答で MIME の推測を禁じる
   { key: 'X-Content-Type-Options', value: 'nosniff' },
-  // 外部リンクと外部画像 (直リンク) にはオリジンだけ渡す。/item/<uuid> は漏らさない
-  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  // よそのサイトへは参照元を送らない (リンク・外部の画像・動画・音声とも)。
+  // 以前は strict-origin-when-cross-origin でオリジンだけ渡していたが、
+  // video.twimg.com (X の動画) はよそのサイトの参照元が付くと 403 で断る。
+  // <video> には要素ごとの referrerpolicy が無いので、文書の既定で止める
+  // (docs/133-外部メディア表示計画.md §9)。自分のサイトの中では今までどおり送る
+  { key: 'Referrer-Policy', value: 'same-origin' },
   // iframe に入れさせない (CSP の frame-ancestors 'none' と二重)。
   // 「図を編集」の殻は srcdoc で応答を持たないので、このヘッダの対象にならない
   { key: 'X-Frame-Options', value: 'DENY' },

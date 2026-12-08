@@ -63,3 +63,16 @@ test("素の URL は画像にせずリンクのまま", () => {
   expect(html).not.toContain("<img");
   expect(html).toContain('href="https://example.com/a.png"');
 });
+
+// §9 — 拡張子で形式が決まらない URL
+test("X の投稿は実体を引く間の表示を出す (サーバー描画では引かない)", () => {
+  const html = render("![](https://x.com/someone/status/2127885502342636018/video/1)");
+  expect(html).toContain("X の投稿を読み込み中");
+  expect(html).not.toContain("<img");
+});
+
+test("拡張子の無い URL はまず画像として読ませる", () => {
+  const html = render("![](https://cdn.example.com/photo?w=800)");
+  expect(html).toContain('src="https://cdn.example.com/photo?w=800"');
+  expect(html).toContain('referrerPolicy="no-referrer"');
+});

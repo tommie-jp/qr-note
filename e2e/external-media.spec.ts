@@ -22,6 +22,14 @@ const HOST = 'https://media.e2e.invalid'
 const IMAGE_URL = `${HOST}/photo.png`
 const MISSING_URL = `${HOST}/missing.png`
 const VIDEO_URL = `${HOST}/clip.webm`
+// 拡張子の無い URL。中身は動画 (ブラウザに読ませて形式を決める。docs/133 §9)
+const STREAM_URL = `${HOST}/stream?id=1`
+
+// X の投稿 (§9)。実体の URL はサーバーの口 (/api/x-media) が返す — E2E では
+// その口ごと横取りし、X には 1 回も問い合わせない
+const X_POST_ID = '2127885502342636018'
+const X_POST_URL = `https://x.com/someone/status/${X_POST_ID}/video/1`
+const X_MP4_URL = 'https://video.twimg.com/ext_tw_video/1/pu/vid/720x960/clip.mp4'
 
 const PNG = solidPng(40, 30, [30, 120, 200])
 const CLIP = readFileSync(path.join(__dirname, 'fixtures', 'slideshow-clip.webm'))
@@ -34,13 +42,39 @@ async function serveExternal(page: Page): Promise<Map<string, string | undefined
     referers.set(new URL(url).pathname, route.request().headers()['referer'])
     if (url.startsWith(IMAGE_URL)) {
       await route.fulfill({ status: 200, contentType: 'image/png', body: PNG })
-    } else if (url.startsWith(VIDEO_URL)) {
+    } else if (url.startsWith(VIDEO_URL) || url.startsWith(STREAM_URL)) {
       await route.fulfill({ status: 200, contentType: 'video/webm', body: CLIP })
     } else {
       await route.fulfill({ status: 404, body: 'not found' })
     }
   })
   return referers
+}
+
+// X の投稿の口と、その先の動画を横取りする。動画の要求に付いた Referer を返す
+async function serveXPost(page: Page): Promise<{ referer: () => string | undefined | null }> {
+  let referer: string | undefined | null = null
+  await page.route(`**/api/x-media/${X_POST_ID}`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        data: { media: [{ kind: 'video', url: X_MP4_URL, poster: null }] },
+        error: null,
+      }),
+    }),
+  )
+  await page.route('https://video.twimg.com/**', async (route) => {
+    referer = route.request().headers()['referer']
+    // video.twimg.com はよそのサイトの参照元が付くと 403 で断る (実物の振る舞い)
+    if (referer !== undefined && !referer.startsWith('https://x.com/')) {
+      await route.fulfill({ status: 403, body: '' })
+      return
+    }
+    await route.fulfill({ status: 200, contentType: 'video/webm', body: CLIP })
+  })
+  return { referer: () => referer }
 }
 
 // 送信値の正本 (MemoEditor の hidden input)
@@ -145,5 +179,49 @@ test.describe('外部の画像・動画の表示', () => {
     await page.getByRole('button', { name: '更新', exact: true }).click()
     await expect(page).toHaveURL((url) => url.pathname === `/item/${NOTE.id}`)
     await expect(page.locator(`img[src="${IMAGE_URL}"]`).first()).toBeVisible()
+  })
+})
+
+test.describe('形式が拡張子で決まらない URL (docs/133 §9)', () => {
+  test.afterAll(async ({ browser }) => {
+    const page = await newLoggedInPage(browser)
+    await removeE2eNote(page, NOTE)
+    await closePage(page)
+  })
+
+  test('X の投稿は動画として再生でき、参照元を送らない', async ({ page }) => {
+    // Arrange
+    await serveExternal(page)
+    const x = await serveXPost(page)
+    await putE2eNote(page, NOTE, [NOTE.heading, '', `![](${X_POST_URL})`].join('\n'))
+
+    // Act
+    await page.goto(`/item/${NOTE.id}`)
+
+    // Assert
+    const video = page.locator(`video[src="${X_MP4_URL}#t=0.001"]`).first()
+    await expect(video).toBeVisible()
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(0)
+    expect(x.referer()).toBeUndefined()
+    // 「元を開く」は mp4 ではなく投稿を指す
+    await expect(page.getByRole('link', { name: '元を開く' }).first()).toHaveAttribute(
+      'href',
+      X_POST_URL,
+    )
+  })
+
+  test('拡張子の無い URL も、中身が動画なら動画として描く', async ({ page }) => {
+    // Arrange
+    await serveExternal(page)
+    await putE2eNote(page, NOTE, [NOTE.heading, '', `![](${STREAM_URL})`].join('\n'))
+
+    // Act
+    await page.goto(`/item/${NOTE.id}`)
+
+    // Assert: 画像としては読めず、動画に切り替わる
+    const video = page.locator(`video[src="${STREAM_URL}#t=0.001"]`).first()
+    await expect(video).toBeVisible()
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(0)
+    await expect(page.locator(`img[src="${STREAM_URL}"]`)).toHaveCount(0)
   })
 })

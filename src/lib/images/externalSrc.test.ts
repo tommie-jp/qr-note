@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { isExternalSrc, isInsecureSrc } from './externalSrc'
+import { hasImageExtension, isExternalSrc, isInsecureSrc } from './externalSrc'
 import { classifyImgSrc } from './imgSrcKind'
 
 // docs/133-外部メディア表示計画.md §3
@@ -36,5 +36,15 @@ describe('classifyImgSrc の外部 URL', () => {
     expect(classifyImgSrc('https://example.com/a.mp4')).toEqual({ kind: 'video' })
     expect(classifyImgSrc('https://example.com/a.mp3')).toEqual({ kind: 'audio' })
     expect(classifyImgSrc('https://cdn.example.com/photo?w=800')).toEqual({ kind: 'image' })
+  })
+})
+
+describe('hasImageExtension', () => {
+  test('画像の拡張子を持つ URL だけ true (クエリ・ハッシュは無視)', () => {
+    expect(hasImageExtension('https://example.com/a.JPG?w=1')).toBe(true)
+    expect(hasImageExtension('https://example.com/a.svg#x')).toBe(true)
+    expect(hasImageExtension('https://cdn.example.com/photo?w=800')).toBe(false)
+    expect(hasImageExtension('https://x.com/a/status/1/video/1')).toBe(false)
+    expect(hasImageExtension('https://example.com/a.mp4')).toBe(false)
   })
 })

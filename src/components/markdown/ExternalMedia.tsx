@@ -24,22 +24,29 @@ export function ExternalLink({ href, label }: { href: string; label?: string }) 
 // 要素が付いた時点で状態も見て、既に壊れていれば失敗として扱う
 //
 // 失敗は **src ごと**に覚える。URL を直して保存し直すと、同じ位置の部品が
-// 使い回されたまま src だけ変わる — 真偽値で持つと、正しい URL でもリンクのまま残る
+// 使い回されたまま src だけ変わる — 真偽値で持つと、正しい URL でもリンクのまま残る。
+//
+// onFail は呼び手への知らせ。形式を試している部品 (ExternalAuto) が、失敗を
+// 受けて次の形式に切り替える
 export function useLoadFailed<T extends HTMLElement>(
   src: string,
   isBroken: (el: T) => boolean,
+  onFail?: () => void,
 ) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const fail = useCallback(() => {
+    setFailedSrc(src);
+    onFail?.();
+  }, [src, onFail]);
   const ref = useCallback(
     (el: T | null) => {
       if (el !== null && isBroken(el)) {
-        setFailedSrc(src);
+        fail();
       }
     },
-    [src, isBroken],
+    [isBroken, fail],
   );
-  const onError = useCallback(() => setFailedSrc(src), [src]);
-  return { failed: failedSrc === src, ref, onError };
+  return { failed: failedSrc === src, ref, onError: fail };
 }
 
 // SVG は外す。width / height を持たず viewBox だけの SVG は、ブラウザによっては
@@ -81,44 +88,63 @@ function OpenOriginal({ href }: { href: string }) {
   );
 }
 
+interface ExternalVideoProps {
+  src: string;
+  label: string;
+  width: number | null;
+  // 再生前の 1 枚。あれば #t=0.001 の代わりにこれを出す (X の動画は窓口が返す)
+  poster?: string | null;
+  // 「元を開く」と、読めなかったときのリンクの先。既定は src (X の動画は投稿の URL)
+  openHref?: string;
+  onLoadFailed?: () => void;
+}
+
 // 外部の動画。幅記法 (![|300](…)) は VideoPlayer と同じく上限として効かせる
 export function ExternalVideo({
   src,
   label,
   width,
-}: {
-  src: string;
-  label: string;
-  width: number | null;
-}) {
-  const { failed, ref, onError } = useLoadFailed(src, isMediaBroken);
+  poster = null,
+  openHref = src,
+  onLoadFailed,
+}: ExternalVideoProps) {
+  const { failed, ref, onError } = useLoadFailed(src, isMediaBroken, onLoadFailed);
   if (failed) {
-    return <ExternalLink href={src} label={label} />;
+    return <ExternalLink href={openHref} label={label} />;
   }
   return (
     <span className="flex flex-col gap-1">
-      {/* 参照元: <video>・<audio> には referrerpolicy の指定が無く、文書の
-          Referrer-Policy (strict-origin-when-cross-origin) でオリジンだけが渡る。
-          ノートの URL は渡らないので、これでよしとした (docs/133 §3-1) */}
+      {/* 参照元: <video>・<audio> には referrerpolicy の指定が無いので、文書の
+          Referrer-Policy (same-origin) で外へは送らない。video.twimg.com は
+          よそのサイトの参照元が付くと 403 で断る (docs/133 §9) */}
       <video
         ref={ref}
         controls
         playsInline
         preload="metadata"
-        src={withFirstFrame(src)}
+        src={poster === null ? withFirstFrame(src) : src}
+        poster={poster ?? undefined}
         aria-label={label || undefined}
         onError={onError}
         className={width === null ? "w-full max-w-md rounded" : "w-full rounded"}
         style={width === null ? undefined : { maxWidth: width }}
       />
-      <OpenOriginal href={src} />
+      <OpenOriginal href={openHref} />
     </span>
   );
 }
 
 // 外部の音声
-export function ExternalAudio({ src, label }: { src: string; label: string }) {
-  const { failed, ref, onError } = useLoadFailed(src, isMediaBroken);
+export function ExternalAudio({
+  src,
+  label,
+  onLoadFailed,
+}: {
+  src: string;
+  label: string;
+  onLoadFailed?: () => void;
+}) {
+  const { failed, ref, onError } = useLoadFailed(src, isMediaBroken, onLoadFailed);
   if (failed) {
     return <ExternalLink href={src} label={label} />;
   }

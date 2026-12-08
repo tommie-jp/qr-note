@@ -24,6 +24,9 @@ type ZoomableImageProps = ComponentProps<"img"> & {
   // 拡大表示に 90° 回転ボタンを出すか (docs/49-画像回転計画.md §2)。
   // ノート閲覧 (ItemView) からだけ true。公開ビュー・docs では出さない
   allowRotate?: boolean;
+  // 外部の画像が読めなかったときの知らせ。形式を試している呼び手
+  // (ExternalAuto) が、次の形式 (動画・音声) に切り替える (docs/133 §9)
+  onLoadFailed?: () => void;
 };
 
 // 連打を 1 リクエストにまとめる待ち時間 (ms)。押すたびに CSS で即回し、
@@ -55,6 +58,7 @@ function preloadImage(url: string): Promise<void> {
 export function ZoomableImage({
   alt,
   allowRotate = false,
+  onLoadFailed,
   ...props
 }: ZoomableImageProps) {
   const router = useRouter();
@@ -77,7 +81,7 @@ export function ZoomableImage({
   // URL のリンクに戻す。回転 (自前の /rotate) とコピー (自分のオリジンの fetch) は
   // 外部の画像には効かないので出さない
   const isExternal = isExternalSrc(currentSrc);
-  const loadState = useLoadFailed(currentSrc, isImageBroken);
+  const loadState = useLoadFailed(currentSrc, isImageBroken, onLoadFailed);
   const canRotate = allowRotate && !isExternal;
 
   // アンマウント時に確定待ちのタイマーを止める
