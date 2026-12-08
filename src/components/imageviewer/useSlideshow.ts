@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect } from "react";
-import { isValidVideoName } from "@/lib/uploads/names";
+import { isViewerVideo } from "@/lib/images/viewerSource";
 import { useSlideshowInterval } from "@/lib/prefs/slideshowInterval";
 import {
   neighborTarget,
@@ -180,7 +180,7 @@ export function useSlideshowTimer({
     current === null
       ? null
       : slideDelay({
-          isVideo: isValidVideoName(current.name),
+          isVideo: isViewerVideo(current.name),
           settled: status.settled,
           ended: status.ended,
           intervalMs: intervalSec * 1000,

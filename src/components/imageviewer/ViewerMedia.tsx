@@ -1,6 +1,6 @@
 "use client";
 
-import { isValidVideoName } from "@/lib/uploads/names";
+import { isViewerVideo } from "@/lib/images/viewerSource";
 import { ViewerImage } from "./ViewerImage";
 import { ViewerVideo } from "./ViewerVideo";
 
@@ -26,7 +26,7 @@ export function ViewerMedia({
   name: string;
   handlers: ViewerMediaHandlers;
 }) {
-  if (isValidVideoName(name)) {
+  if (isViewerVideo(name)) {
     return (
       <ViewerVideo
         key={handlers.visit}

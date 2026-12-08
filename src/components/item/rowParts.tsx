@@ -125,20 +125,13 @@ function ThumbCell({
   const sizePx = isExtraCard ? CARD_EXTRA_THUMB_PX : THUMB_PX[view];
   const sizeClass = isExtraCard ? CARD_EXTRA_THUMB_SIZE_CLASS : THUMB_SIZE_CLASS[view];
   if (isExternalThumb(info)) {
-    const external = <ExternalRowThumb thumb={info} sizePx={sizePx} sizeClass={sizeClass} />;
-    return isSelecting ? (
-      external
-    ) : (
-      <Link
-        href={href}
-        prefetch={false}
-        data-client-note=""
-        tabIndex={-1}
-        aria-hidden
-        className="flex shrink-0 rounded"
-      >
-        {external}
-      </Link>
+    return (
+      <ExternalRowThumb
+        thumb={info}
+        sizePx={sizePx}
+        sizeClass={sizeClass}
+        opener={isSelecting ? null : { itemId, href }}
+      />
     );
   }
   const thumb = (

@@ -5,12 +5,13 @@ import {
   clearEditor,
   closePage,
   expect,
+  expectHydrated,
   memoEditor,
   newLoggedInPage,
   test,
 } from './helpers'
 import { solidPng } from './imageBytes'
-import { e2eNote, openSearch, putE2eNote, removeE2eNote, searchResults } from './notes'
+import { e2eNote, openSearch, putE2eNote, removeE2eNote } from './notes'
 import { BASE_URL } from './env'
 
 // 外部の画像・動画の URL を本文で表示する (docs/133-外部メディア表示計画.md)。
@@ -270,5 +271,47 @@ test.describe('一覧のサムネ (docs/133 §10)', () => {
     // 押すと (ビューアではなく) ノートが開く
     await image.click()
     await expect(page).toHaveURL((url) => url.pathname === `/item/${NOTE.id}`)
+  })
+
+  test('外部の動画・X の動画のサムネを押すと、ビューアで自動再生する (§11)', async ({ page }) => {
+    // Arrange
+    await serveExternal(page)
+    const x = await serveXPost(page)
+    await putE2eNote(
+      page,
+      NOTE,
+      [NOTE.heading, '', `![](${VIDEO_URL})`, `![](${X_POST_URL})`].join('\n'),
+    )
+    await page.context().addCookies([
+      { name: 'view', value: 'card', url: BASE_URL },
+      { name: 'panes', value: '1', url: BASE_URL },
+    ])
+    const results = await openSearch(page, NOTE.key)
+    const players = results.getByRole('button', { name: '動画を再生' })
+    // 動画の URL は最初から、X の動画は投稿を引いてから釦になる
+    await expect(players).toHaveCount(2)
+    const videoPlayer = players.filter({ has: page.locator(`video[src="${VIDEO_URL}#t=0.001"]`) })
+    const xPlayer = players.filter({ has: page.locator('img[src*="pbs.twimg.com"]') })
+    await expectHydrated(videoPlayer)
+    const video = page.locator('[data-image-viewer] video')
+    const currentTime = () => video.evaluate((el) => (el as HTMLVideoElement).currentTime)
+
+    // Act
+    await videoPlayer.click()
+
+    // Assert: ノートは開かず、ビューアで押さなくても再生が進む
+    await expect(video).toHaveAttribute('src', VIDEO_URL)
+    await expect.poll(currentTime).toBeGreaterThan(0)
+    expect(new URL(page.url()).pathname).not.toBe(`/item/${NOTE.id}`)
+
+    // Act: 閉じて X の動画を押すと mp4 が流れる。参照元は送らない
+    await page.keyboard.press('Escape')
+    await expect(video).toHaveCount(0)
+    await xPlayer.click()
+
+    // Assert
+    await expect(video).toHaveAttribute('src', X_MP4_URL)
+    await expect.poll(currentTime).toBeGreaterThan(0)
+    expect(x.referer() ?? null).toBeNull()
   })
 })

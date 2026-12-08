@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { attachmentUrl, thumbUrl } from "@/lib/images/memoImages";
-import { isValidVideoName } from "@/lib/uploads/names";
+import { isViewerVideo, viewerMediaSrc, viewerPosterSrc } from "@/lib/images/viewerSource";
 import { sameTarget, type ViewerTarget } from "@/lib/images/viewerNav";
 import { requestLoadMore } from "../search/loadMore";
 import { acceptsArrowKeys, openersInPage, targetOf } from "./viewerDom";
@@ -36,10 +35,12 @@ export function usePreloadNeighbors(current: ViewerTarget | null, playing: boole
       ...targets.slice(Math.max(0, index - PRELOAD_BEHIND), index),
     ];
     for (const t of neighbors) {
-      // 動画は先に取らない (数十 MB になりうる)。poster だけ温めておく
-      new Image().src = isValidVideoName(t.name)
-        ? thumbUrl(t.name)
-        : attachmentUrl(t.name);
+      // 動画は先に取らない (数十 MB になりうる)。poster だけ温めておく。
+      // 外部の動画には poster が無いので何もしない
+      const src = isViewerVideo(t.name) ? viewerPosterSrc(t.name) : viewerMediaSrc(t.name);
+      if (src !== null) {
+        new Image().src = src;
+      }
     }
     // 末尾に近ければ次のページも頼む。送ったときだけでなく、末尾近くの
     // 画像を押して開いたときにも効く

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { attachmentUrl, thumbUrl } from "@/lib/images/memoImages";
+import { viewerMediaSrc, viewerPosterSrc } from "@/lib/images/viewerSource";
 import { sharedVideo } from "./sharedVideo";
 
 // 再生が始まらないまま (読み込みが返らない・形式を再生できない) これだけ
@@ -68,8 +68,14 @@ export function ViewerVideo({ name, ...handlers }: ViewerVideoProps) {
       }
     };
 
-    video.poster = thumbUrl(name);
-    video.src = attachmentUrl(name);
+    // 外部の動画 (docs/133 §11) には poster が無い。前の動画の poster を残さない
+    const poster = viewerPosterSrc(name);
+    if (poster === null) {
+      video.removeAttribute("poster");
+    } else {
+      video.poster = poster;
+    }
+    video.src = viewerMediaSrc(name);
     // 前の動画で変えた再生速度は持ち越さない (音量はプレーヤーの好みとして残す)
     video.playbackRate = 1;
     video.muted = !handlersRef.current.sound;

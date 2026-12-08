@@ -2,7 +2,7 @@
 
 import { attachmentUrl } from "@/lib/images/memoImages";
 import type { ViewerTarget } from "@/lib/images/viewerNav";
-import { isValidVideoName } from "@/lib/uploads/names";
+import { isViewerVideo } from "@/lib/images/viewerSource";
 import { CopyImageButton } from "../markdown/CopyImageButton";
 import { ModalOverlay } from "../modal/ModalOverlay";
 import { useIdleWhile } from "./useIdleWhile";
@@ -72,7 +72,7 @@ export function ImageViewerOverlay({
           <IntervalButton />
           <PlayPauseButton playing={playing} onToggle={onTogglePlay} />
           {/* 動画はクリップボードへ写せない (画像だけ) */}
-          {!isValidVideoName(target.name) && (
+          {!isViewerVideo(target.name) && (
             <CopyImageButton src={attachmentUrl(target.name)} />
           )}
           <OpenNoteLink href={target.href} onClose={onClose} />

@@ -1,7 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { PlayBadgeIcon, VideoThumbIcon } from "@/components/icons";
+import { useImageViewer } from "@/components/imageviewer/ImageViewerProvider";
+import { ViewerImageButton } from "@/components/imageviewer/ViewerImageButton";
 import { loadXPost } from "@/components/markdown/xPostClient";
 import {
   isImageBroken,
@@ -24,31 +27,98 @@ import { xPostRef } from "@/lib/external/xPostUrl";
 //   X    … 画面に近づいてから投稿の実体をサーバーに引かせ、X の縮小画像 (240px) を出す
 //   拡張子の無い URL … まず画像として読み、読めなければ動画として試す (本文の ExternalAuto と同じ順)
 //
-// 押してもビューアは開かない (ビューアは自前の添付の保存名で動く)。
-// 押すとノートが開く — リンクで包むのは呼び手 (rowParts の ThumbStrip)。
+// 押したとき (docs/133 §11):
+//   再生できる動画 (動画の URL・X の動画・動画と判った拡張子の無い URL)
+//     … ビューアが開いて自動で再生する (自前の動画のサムネと同じ。前後送り・
+//       スライドショーにも並ぶ)
+//   それ以外 (画像・X の写真・まだ判らない物) … ノートが開く
+// サムネの帯は行のリンクの膜より上にあるので、どちらも自分で釦・リンクにする。
 // 読めなかったら灰色の地に記号を出す (壊れた画像の印を一覧に残さない)
+
+// 押した先。選択モード中は null (行のどこを押しても選択にするので釦にしない)
+export interface ExternalThumbOpener {
+  itemId: string;
+  href: string;
+}
 
 interface ExternalRowThumbProps {
   thumb: ExternalThumbInfo;
   sizePx: number;
   sizeClass: string;
+  opener: ExternalThumbOpener | null;
 }
+
+// 再生できる動画の URL が判ったら知らせる
+type OnPlayable = (src: string) => void;
 
 // 画面からこれだけ手前で <video> を置く・X の投稿を引く。一覧を開いた瞬間に、
 // 画面の外の動画や投稿まで一斉に取りに行かないため
 const NEAR_ROOT_MARGIN = "200px";
 
-export function ExternalRowThumb({ thumb, sizePx, sizeClass }: ExternalRowThumbProps) {
+export function ExternalRowThumb({ thumb, sizePx, sizeClass, opener }: ExternalRowThumbProps) {
+  // 読んでみて動画と判った物 (X の動画・拡張子の無い URL)。どのサムネの話かと組で持つ
+  const [found, setFound] = useState<{ thumbUrl: string; src: string } | null>(null);
+  const onPlayable = useCallback((src: string) => setFound({ thumbUrl: thumb.url, src }), [thumb.url]);
+  const playableSrc =
+    thumb.media === "video" ? thumb.url : found?.thumbUrl === thumb.url ? found.src : null;
   return (
-    <span
-      className={`relative ${sizeClass} shrink-0 self-center overflow-hidden rounded bg-gray-100`}
+    <ThumbOpener opener={opener} playableSrc={playableSrc}>
+      <span
+        className={`relative ${sizeClass} shrink-0 self-center overflow-hidden rounded bg-gray-100`}
+      >
+        {thumb.media === "image" && (
+          <ThumbImageOrVideo
+            url={thumb.url}
+            sizePx={sizePx}
+            sizeClass={sizeClass}
+            onPlayable={onPlayable}
+          />
+        )}
+        {thumb.media === "video" && <ThumbVideo url={thumb.url} sizeClass={sizeClass} />}
+        {thumb.media === "x" && (
+          <ThumbXPost url={thumb.url} sizePx={sizePx} sizeClass={sizeClass} onPlayable={onPlayable} />
+        )}
+      </span>
+    </ThumbOpener>
+  );
+}
+
+// 動画はビューアで再生する釦、それ以外はノートへのリンクにする。
+// ビューアの無い所 (オフライン一覧など) では動画もノートを開く
+function ThumbOpener({
+  opener,
+  playableSrc,
+  children,
+}: {
+  opener: ExternalThumbOpener | null;
+  playableSrc: string | null;
+  children: ReactNode;
+}) {
+  const viewer = useImageViewer();
+  if (opener === null) {
+    return children;
+  }
+  if (playableSrc !== null && viewer !== null) {
+    return (
+      <ViewerImageButton
+        target={{ itemId: opener.itemId, name: playableSrc, href: opener.href }}
+        className="shrink-0 rounded"
+      >
+        {children}
+      </ViewerImageButton>
+    );
+  }
+  return (
+    <Link
+      href={opener.href}
+      prefetch={false}
+      data-client-note=""
+      tabIndex={-1}
+      aria-hidden
+      className="flex shrink-0 rounded"
     >
-      {thumb.media === "image" && (
-        <ThumbImageOrVideo url={thumb.url} sizePx={sizePx} sizeClass={sizeClass} />
-      )}
-      {thumb.media === "video" && <ThumbVideo url={thumb.url} sizeClass={sizeClass} />}
-      {thumb.media === "x" && <ThumbXPost url={thumb.url} sizePx={sizePx} sizeClass={sizeClass} />}
-    </span>
+      {children}
+    </Link>
   );
 }
 
@@ -57,18 +127,21 @@ function ThumbImageOrVideo({
   url,
   sizePx,
   sizeClass,
+  onPlayable,
 }: {
   url: string;
   sizePx: number;
   sizeClass: string;
+  onPlayable: OnPlayable;
 }) {
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const canBeVideo = !hasImageExtension(url);
   const onFail = useCallback(() => {
     if (canBeVideo) {
       setVideoUrl(url);
+      onPlayable(url);
     }
-  }, [canBeVideo, url]);
+  }, [canBeVideo, url, onPlayable]);
   if (videoUrl === url) {
     return <ThumbVideo url={url} sizeClass={sizeClass} />;
   }
@@ -168,7 +241,12 @@ function ThumbVideo({ url, sizeClass }: { url: string; sizeClass: string }) {
 
 // 画面に近づくまで投稿を引かない。X の投稿が並ぶノートが一覧に多いと、
 // 開いた瞬間に全部の問い合わせが走り、サーバーから X へ一斉に飛ぶため
-function ThumbXPost(props: { url: string; sizePx: number; sizeClass: string }) {
+function ThumbXPost(props: {
+  url: string;
+  sizePx: number;
+  sizeClass: string;
+  onPlayable: OnPlayable;
+}) {
   const { ref, near } = useNearViewport<HTMLSpanElement>();
   return (
     <span ref={ref} className="block">
@@ -181,10 +259,12 @@ function ThumbXPostLoaded({
   url,
   sizePx,
   sizeClass,
+  onPlayable,
 }: {
   url: string;
   sizePx: number;
   sizeClass: string;
+  onPlayable: OnPlayable;
 }) {
   const postRef = xPostRef(url);
   const id = postRef?.id ?? null;
@@ -202,12 +282,16 @@ function ThumbXPostLoaded({
         // 動画は最初の 1 枚 (poster)、写真はその画像。どちらも X の縮小版にする
         const image = item === null ? null : item.kind === "video" ? item.poster : item.url;
         setLoaded({ id, image, isVideo: item?.kind === "video" });
+        // 動画なら mp4 (video.twimg.com) をビューアで再生できる
+        if (item?.kind === "video") {
+          onPlayable(item.url);
+        }
       }
     });
     return () => {
       alive = false;
     };
-  }, [id, postRef?.index]);
+  }, [id, postRef?.index, onPlayable]);
   if (loaded === null || loaded.id !== id) {
     return null;
   }
