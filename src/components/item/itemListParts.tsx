@@ -51,7 +51,7 @@ export function listClassOf(view: ViewMode): string {
 export interface RowContext {
   itemHref: (itemId: string) => string;
   view: ViewMode;
-  // 行に出す項目 (いまのレイアウトの分。docs/134) と、日付に出す列
+  // 行に出す項目 (いまのレイアウトの分。docs/135) と、日付に出す列
   fields: RowFields;
   dateKey: RowDateKey;
   circuitThumbs?: CircuitThumbMap;

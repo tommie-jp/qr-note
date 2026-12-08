@@ -4,7 +4,7 @@ import { closePage, expect, expectHydrated, newLoggedInPage, test } from './help
 import { solidPng } from './imageBytes'
 import { e2eNote, openSearch, putE2eNote, removeE2eNote, rowOf } from './notes'
 
-// 検索結果の表示 (docs/134)。レイアウト (リスト / グリッド / 画像) と、行に出す
+// 検索結果の表示 (docs/135)。レイアウト (リスト / グリッド / 画像) と、行に出す
 // 項目 (画像・日付・タグ・本文) を 2 つの cookie (view・fields) に持つ。
 //
 // 確かめるのは 3 つ:

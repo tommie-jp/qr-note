@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 import { DEFAULT_LAYOUT_FIELDS, type ListDisplay } from "@/lib/prefs/listDisplay";
 import { fieldToggles, ViewSlot } from "./ViewSlot";
 
-// 長押しメニュー (docs/134 §3)。上段はレイアウトの 3 択、下段は行に出す項目
+// 長押しメニュー (docs/135 §3)。上段はレイアウトの 3 択、下段は行に出す項目
 const renderOpen = (display: ListDisplay, disabledFields?: readonly ("img" | "date" | "tags" | "body")[]) =>
   renderToStaticMarkup(
     <ViewSlot

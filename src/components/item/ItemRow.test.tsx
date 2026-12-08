@@ -619,7 +619,7 @@ test("行の li は幅でサムネの枚数を決める container になる", ()
   expect(html).toMatch(/<li class="@container/);
 });
 
-// 行に出す項目 (docs/134)。旧い 3 段に無かった組み合わせ
+// 行に出す項目 (docs/135)。旧い 3 段に無かった組み合わせ
 
 const NO_FIELDS = { img: false, date: false, tags: false, body: false };
 

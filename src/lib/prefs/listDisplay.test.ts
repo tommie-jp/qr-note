@@ -62,7 +62,7 @@ describe('readListDisplay (cookie 2 つから表示の組)', () => {
     })
   })
 
-  // docs/134 §2 の読み替え表
+  // docs/135 §2 の読み替え表
   test('旧い 小 はリスト + 画像', () => {
     const display = readListDisplay('compact', undefined)
 

@@ -29,7 +29,7 @@ export interface BarSlotMenuItem<T extends string> {
   ariaLabel?: string;
 }
 
-// メニューの下段に並べる入れ切りの項目 (表示の「出す項目」。docs/134 §3)。
+// メニューの下段に並べる入れ切りの項目 (表示の「出す項目」。docs/135 §3)。
 // **送信しない普通の釦で、押してもメニューを閉じない** — 項目は続けて
 // いくつも切り替えるのが普通で、1 つ押すたびに閉じると開き直す手間が増える
 export interface BarSlotToggle {

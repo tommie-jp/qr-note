@@ -239,7 +239,7 @@ export async function emptyTrashAction(): Promise<void> {
 // switchPaneMode) に渡す。検索のツールバーとヘッダーのボタンは submit を
 // 拾って先に呼ぶので、ここへ来るのはそれ以外 (ゴミ箱の操作バー) だけ
 // 表示の釦 (ViewSlot) のフォーム。レイアウトは押した釦の値、項目は今の値を
-// hidden で持ち回す (ViewSlot が置く)。2 つは組で保存する (docs/134)
+// hidden で持ち回す (ViewSlot が置く)。2 つは組で保存する (docs/135)
 export async function setViewModeAction(formData: FormData): Promise<void> {
   const display = readListDisplay(formData.get(VIEW_MODE_COOKIE), formData.get(ROW_FIELDS_COOKIE))
   await switchViewMode(display, refreshServerView)

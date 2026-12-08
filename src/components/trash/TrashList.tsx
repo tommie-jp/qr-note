@@ -22,7 +22,7 @@ type TrashAction = (formData: FormData) => void | Promise<void>;
 interface TrashListProps {
   items: Item[];
   // 表示形式 (docs/67-ゴミ箱表示形式計画.md §3) と、いまのレイアウトで行に
-  // 出す項目 (docs/134)。切替そのものは下部バーが持つので、ここは受け取って
+  // 出す項目 (docs/135)。切替そのものは下部バーが持つので、ここは受け取って
   // 描き分けるだけ (ItemList と同じ)。日付は出さない (行の下に削除日時がある)
   view?: ViewMode;
   fields?: RowFields;
@@ -114,7 +114,7 @@ export function TrashList({
   }
 
   // 画像表示はタイルを敷き詰めるので、行の枠も区切り線も持たない。
-  // リスト・グリッドの器は ItemList と同じ (docs/134、docs/32 §1)
+  // リスト・グリッドの器は ItemList と同じ (docs/135、docs/32 §1)
   const listClass =
     view === "grid"
       ? "grid gap-2 grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))]"

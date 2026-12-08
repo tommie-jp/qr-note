@@ -19,7 +19,7 @@ import {
 import { VIEW_MODES, VIEW_MODE_COOKIE, type ViewMode } from "@/lib/prefs/viewMode";
 
 // 表示は リスト → グリッド → 画像 の 3 値を 1 スロットで循環するトグル
-// (docs/32 §3・docs/134 §3)。セグメントにはしない。ラベルには**現在の値**を
+// (docs/32 §3・docs/135 §3)。セグメントにはしない。ラベルには**現在の値**を
 // 出す — ViewModeToggle がセグメントを選んだ理由 (いま何が選ばれているか
 // 常に見える) は、現在値をラベルに出すことで保たれる (docs/31 §3-4)
 const VIEW_LABEL: Record<ViewMode, string> = {

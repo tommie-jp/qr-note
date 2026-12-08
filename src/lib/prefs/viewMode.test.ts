@@ -20,7 +20,7 @@ test('既定はリスト (今までの既定の 小 と同じ見た目)', () => 
   expect(parseViewMode(undefined)).toBe('list')
 })
 
-// cookie に旧い値が残っている端末 (docs/134 §2)
+// cookie に旧い値が残っている端末 (docs/135 §2)
 test.each([
   ['compact', 'list'],
   ['medium', 'list'],

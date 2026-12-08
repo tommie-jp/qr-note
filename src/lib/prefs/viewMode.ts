@@ -1,4 +1,4 @@
-// 検索結果の表示モード (docs/134-表示モードの組み替え計画.md。もとは docs/23 §1)。
+// 検索結果の表示モード (docs/135-表示モードの組み替え計画.md。もとは docs/23 §1)。
 //
 // **レイアウトだけを持つ。** 行に何を出すか (画像・日付・タグ・本文) は
 // 別の cookie (src/lib/prefs/listDisplay.ts の fields) が持つ。
@@ -34,7 +34,7 @@ export type ViewMode = 'list' | 'grid' | 'image'
 // 行を描くレイアウト (画像表示は行を持たない)
 export type RowLayout = Exclude<ViewMode, 'image'>
 
-// 旧い 4 値 (docs/134 §2)。cookie に残っている端末のために読むだけ
+// 旧い 4 値 (docs/135 §2)。cookie に残っている端末のために読むだけ
 export type LegacyViewMode = 'compact' | 'medium' | 'card'
 
 const LEGACY_LAYOUT: Readonly<Record<LegacyViewMode, RowLayout>> = {

@@ -56,7 +56,7 @@ export interface RowParts {
   // 項目の「タグ」が入っているか。グリッドはタグの無いノートでも行の高さを
   // 取り、隣のカードと本文の始まる位置を揃える (ItemRowCard)
   hasTagLine: boolean;
-  // 日付 (項目の「日付」。docs/134)。出さないときは null
+  // 日付 (項目の「日付」。docs/135)。出さないときは null
   date: ReactNode;
   // 本文の抜粋 (項目の「本文」)。出さない・空なら null
   preview: ReactNode;
@@ -272,7 +272,7 @@ function renderThumb(
   }
 }
 
-// 日付 (docs/134 §3)。JST の年月日で固定する — 「3 日前」のような相対表記は
+// 日付 (docs/135 §3)。JST の年月日で固定する — 「3 日前」のような相対表記は
 // サーバと端末で文字が食い違い、hydration が合わなくなる
 function RowDate({ date, dateKey }: { date: Date; dateKey: RowView["dateKey"] }) {
   return (

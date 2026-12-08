@@ -6,7 +6,7 @@ import {
 } from '@/lib/prefs/pendingViewMode'
 
 // 表示の釦 (レイアウトの循環・メニューの行・項目のチェック) を押したときの流れ
-// (docs/118 §10 案 B・docs/134)。switchPaneMode の写し。
+// (docs/118 §10 案 B・docs/135)。switchPaneMode の写し。
 //
 //   1. 送った先のモードを store に置く → 一覧がその場で描き替わる
 //   2. cookie を api/settings/view-mode で書く (サーバアクションにしない理由は

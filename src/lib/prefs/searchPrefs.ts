@@ -6,7 +6,7 @@
 // 読み方の規則はそれぞれのモジュールが持ち、ここは束ねるだけ:
 //
 //   並び順     … prefs/sortMode.ts   (URL → cookie → 既定)
-//   表示       … prefs/listDisplay.ts (レイアウト view + 項目 fields。docs/134)
+//   表示       … prefs/listDisplay.ts (レイアウト view + 項目 fields。docs/135)
 //   ペイン構成 … prefs/paneMode.ts   (docs/86 §4-4)
 //
 // cookie の読み口は next/headers の cookies() が返す物をそのまま受ける。
@@ -38,7 +38,7 @@ export interface TrashPrefs {
   display: ListDisplay
 }
 
-// 表示 (レイアウトと行に出す項目)。2 つの cookie を組で読む (docs/134 §1)
+// 表示 (レイアウトと行に出す項目)。2 つの cookie を組で読む (docs/135 §1)
 function readDisplay(cookieStore: CookieReader): ListDisplay {
   return readListDisplay(
     cookieStore.get(VIEW_MODE_COOKIE)?.value,

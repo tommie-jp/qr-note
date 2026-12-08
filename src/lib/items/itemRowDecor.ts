@@ -16,7 +16,7 @@ import {
 } from '@/lib/prefs/listDisplay'
 import type { RowLayout } from '@/lib/prefs/viewMode'
 
-// 1 行の描き方 (docs/134 §1)。レイアウト・出す項目・日付に出す列の組。
+// 1 行の描き方 (docs/135 §1)。レイアウト・出す項目・日付に出す列の組。
 // 画像表示は ImageMasonry が描くのでここには来ない (ItemList がリストに
 // 畳んでから渡す)。型で 'image' を締め出して前提を保証する
 export interface RowView {

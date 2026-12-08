@@ -9,7 +9,7 @@ interface ItemRowCardProps {
   swipe?: RowSwipe;
 }
 
-// グリッド表示の 1 枚 (docs/134)。番号と見出し (+ 日付) + タグ + 本文 3 行 +
+// グリッド表示の 1 枚 (docs/135)。番号と見出し (+ 日付) + タグ + 本文 3 行 +
 // 大きめのサムネ。どれを出すかは ItemRow が parts に組んで渡す。
 // 枠と地色は各カードが持つ (CARD_FRAME_CLASS)
 export function ItemRowCard({ parts, swipe }: ItemRowCardProps) {

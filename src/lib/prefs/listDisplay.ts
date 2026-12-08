@@ -1,4 +1,4 @@
-// 一覧の表示 = レイアウト (viewMode.ts) + 行に出す項目 (docs/134 §1)。
+// 一覧の表示 = レイアウト (viewMode.ts) + 行に出す項目 (docs/135 §1)。
 //
 // 項目はタイトルを除く 4 つ。タイトルは常に出す (タイトルの無いノートは
 // #番号などで代わりに出す。lib/items/itemRowDecor.ts の rowTitle)。
@@ -8,7 +8,7 @@
 //   tags … タグの行
 //   body … 本文の抜粋 (リスト 2 行・グリッド 3 行)
 //
-// **項目はレイアウトごとに覚える** (docs/134 §1)。リストは密に、グリッドは
+// **項目はレイアウトごとに覚える** (docs/135 §1)。リストは密に、グリッドは
 // 本文まで、という使い分けが普通で、共通にすると切り替えるたびにチェックを
 // 直すことになる。画像表示は行を持たないので項目を持たない。
 //
@@ -110,7 +110,7 @@ export function parseLayoutFieldsStrict(value: unknown): LayoutFields | null {
 
 // cookie 2 つから表示の組を読む。fields が無い・壊れているときは既定に
 // 寄せ、旧い view が 中 (medium) ならリストにタグを足す — 中を使っていた
-// 端末が、この変更の後もタグの出た一覧を見られるように (docs/134 §2)
+// 端末が、この変更の後もタグの出た一覧を見られるように (docs/135 §2)
 export function readListDisplay(viewCookie: unknown, fieldsCookie: unknown): ListDisplay {
   const view = parseViewMode(viewCookie)
   const fields = parseLayoutFieldsStrict(fieldsCookie)

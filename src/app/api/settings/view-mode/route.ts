@@ -12,7 +12,7 @@ import { parseJsonBody } from '@/lib/route/parse'
 import { apiOk } from '@/lib/route/respond'
 
 // 検索結果の表示 (レイアウトと行に出す項目) を cookie に書く口 (docs/118 §10 案 B・
-// docs/134)。本文は { mode: 'list' | 'grid' | 'image', fields: 'list:img|grid:…' }。
+// docs/135)。本文は { mode: 'list' | 'grid' | 'image', fields: 'list:img|grid:…' }。
 // 2 つは**組で書く** — 片方だけ書くと、旧い view (中) からの読み替えのような
 // 「cookie の組み合わせで決まる値」が途中の形で残る。
 //

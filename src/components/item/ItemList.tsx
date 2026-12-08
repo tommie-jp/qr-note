@@ -45,7 +45,7 @@ interface ItemListProps {
   sort: Sort;
   action: BulkTagSubmit;
   undoTagAction: UndoTagAction;
-  // 表示モード (レイアウト) と、いまのレイアウトで行に出す項目 (docs/134)。
+  // 表示モード (レイアウト) と、いまのレイアウトで行に出す項目 (docs/135)。
   // 切替そのものは見出し行の釦が持つので、ここは受け取って描き分けるだけ
   view?: ViewMode;
   fields?: RowFields;
@@ -127,7 +127,7 @@ function emptyState(
   );
 }
 
-// 行を描く材料 (選択モードの内外で共通)。日付の列は並び順で決まる (docs/134)
+// 行を描く材料 (選択モードの内外で共通)。日付の列は並び順で決まる (docs/135)
 function rowContextOf(
   props: ItemListProps,
   itemHref: (itemId: string) => string,
