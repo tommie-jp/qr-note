@@ -6,7 +6,8 @@ import { PANE_BOX_CLASS } from "@/components/panes/paneBox";
 import type { ReactNode, RefObject } from "react";
 import { newItemId } from "@/lib/items/itemId";
 import type { DayEvent } from "../event/monthLayout";
-import { DAY_ROW_CLASS, DayEventList, dayLabel } from "./DayEventList";
+import { DAY_ROW_CLASS, DayEventList } from "./DayEventList";
+import { dayLabel } from "./DayHeader";
 import { DayRowContent } from "./DayRowParts";
 import { EventPopover, type EditingEvent } from "./EventPopover";
 
@@ -67,6 +68,7 @@ function paneRow(event: DayEvent, editing: EditingEvent | null, setEditing: (edi
 
 interface DayPaneProps {
   day: string;
+  today: string;
   events: readonly DayEvent[];
   loading: boolean;
   query: string;
@@ -92,7 +94,7 @@ interface DayPaneProps {
 //
 // **閉じる手段は持たない** (docs/126 §1-36)。カレンダーの 2・3 ペインでは日の一覧を
 // 常に出す (選んでいなければ今日か月の 1 日)。× も Esc も無く、境界を引き切っても隠さない
-export function DayPane({ day, events, loading, query, revealKey, resizer }: DayPaneProps) {
+export function DayPane({ day, today, events, loading, query, revealKey, resizer }: DayPaneProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const [editing, setEditing] = useState<EditingEvent | null>(null);
   const closeEditing = useCallback(() => setEditing(null), []);
@@ -126,6 +128,7 @@ export function DayPane({ day, events, loading, query, revealKey, resizer }: Day
         <div className="pb-3">
           <DayEventList
             day={day}
+            today={today}
             events={events}
             loading={loading}
             onAdd={add}

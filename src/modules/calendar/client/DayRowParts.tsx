@@ -10,8 +10,9 @@ import { TitleText } from "./TitleText";
 // 時刻は先頭の 0 を落とす (09:30 → 9:30)
 const shortTime = (time: string) => time.replace(/^0/, "");
 
-// 時刻は 1 行 (「10:00 ~ 11:00」)。終日は「終日」。押すと時刻のパネル (data-event-time)
-function TimeLabel({ event }: { event: DayEvent }) {
+// 時刻は 1 行 (「10:00 ~ 11:00」)。終日は「終日」。押すと時刻のパネル (data-event-time)。
+// 行の本体の外、︙ と済みの釦の間に置く (docs/126 §1-41)
+export function TimeLabel({ event }: { event: DayEvent }) {
   const start = eventTimeLabel(event);
   const end = eventEndLabel(event);
   return (
@@ -23,19 +24,17 @@ function TimeLabel({ event }: { event: DayEvent }) {
 
 // 済みの予定は題名に取り消し線を引く (マス目と同じ)。
 // 題名の文字 (data-event-title) を押すとインライン編集 (DayEventList)。文字の幅だけを
-// 的にし、行の残り (時刻・余白) は器の動き (フォーム・ノートを開く) に残す。
-// 題名の中の URL は押すとブラウザで開く (TitleText。§1-37)
+// 的にし、行の残り (余白) は器の動き (フォーム・ノートを開く) に残す。
+// 題名の中の URL は押すとブラウザで開く (TitleText。§1-37)。
+// 時刻は行の本体の外 (DayEventList の EventRow) に置く (§1-41)
 export function DayRowContent({ event }: { event: DayEvent }) {
   return (
-    <>
-      <TimeLabel event={event} />
-      {/* 長い題名は省略せず折り返す (英数字の長い連なりも途中で折る)。複数行の時は上下に 2px 空ける */}
-      <span className="min-w-0 flex-1 py-0.5 wrap-anywhere">
-        <span data-event-title="" className={`cursor-text ${event.done ? "line-through" : ""}`}>
-          <TitleText title={event.title || "(無題)"} />
-        </span>
+    // 長い題名は省略せず折り返す (英数字の長い連なりも途中で折る)。複数行の時は上下に 2px 空ける
+    <span className="min-w-0 flex-1 py-0.5 wrap-anywhere">
+      <span data-event-title="" className={`cursor-text ${event.done ? "line-through" : ""}`}>
+        <TitleText title={event.title || "(無題)"} />
       </span>
-    </>
+    </span>
   );
 }
 
@@ -86,7 +85,6 @@ export function TitleEditor({
   };
   return (
     <div className="flex min-h-7 min-w-0 flex-1 items-center gap-2 pr-1">
-      <TimeLabel event={event} />
       <input
         ref={inputRef}
         aria-label="題名"

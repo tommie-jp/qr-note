@@ -8,7 +8,8 @@ import { navigate } from "@/lib/client/navigation";
 import type { DayEvent } from "../event/monthLayout";
 import { placePopover, type Placement } from "../event/placePopover";
 import { eventNoteHref } from "./calendarUrl";
-import { DAY_ROW_CLASS, DayEventList, dayLabel } from "./DayEventList";
+import { DAY_ROW_CLASS, DayEventList } from "./DayEventList";
+import { dayLabel } from "./DayHeader";
 import { DayRowContent } from "./DayRowParts";
 import { useDismissOnOutside } from "./useDismissOnOutside";
 
@@ -62,6 +63,7 @@ function usePopoverPlacement(
 
 interface DayPopoverProps {
   day: string;
+  today: string;
   // 選んだマスの要素 (位置を測る)
   anchor: HTMLElement;
   events: readonly DayEvent[];
@@ -82,7 +84,7 @@ interface DayPopoverProps {
 //
 // 予定を押すとノートの「予定」タブが開く (端末で開く印 data-client-note。
 // 2・3 ペインは右のペイン、1 ペインは全画面)。押したら閉じる
-export function DayPopover({ day, anchor, events, loading, query, month, onClose }: DayPopoverProps) {
+export function DayPopover({ day, today, anchor, events, loading, query, month, onClose }: DayPopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
   const placement = usePopoverPlacement(ref, anchor, events, loading, onClose);
 
@@ -110,6 +112,7 @@ export function DayPopover({ day, anchor, events, loading, query, month, onClose
     >
       <DayEventList
         day={day}
+        today={today}
         events={events}
         loading={loading}
         onAdd={addEvent}

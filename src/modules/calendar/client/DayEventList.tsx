@@ -2,35 +2,23 @@
 
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import type { CalendarPrefs } from "../event/calendarPrefs";
-import { holidayName } from "../event/holidays";
 import { eventEndLabel, eventTimeLabel, type DayEvent } from "../event/monthLayout";
 import type { TimeRange } from "../event/timeOptions";
-import { DoneButton, DragHandle, TitleEditor } from "./DayRowParts";
+import { DayHeader } from "./DayHeader";
+import { DoneButton, DragHandle, TimeLabel, TitleEditor } from "./DayRowParts";
 import { EventRowMenu } from "./EventRowMenu";
 import { TimePopover } from "./TimePopover";
 import { useTitleLinkClicks } from "./TitleText";
 import { useCalendarPrefs } from "./prefsStore";
+import { useCopyPaste } from "./useCopyPaste";
 import { eventColor } from "./priorityColor";
 import { useEventDrag, moveId, type DragState } from "./useEventDrag";
 import { useEventOverrides } from "./useEventOverrides";
 
-const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"] as const;
-
-export function dayLabel(day: string): string {
-  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
-  return `${Number(day.slice(5, 7))}月${Number(day.slice(8))}日 (${WEEKDAYS[weekday]})`;
-}
-
-// 見出しに見せる形 (SaiSuke2 と同じ「10/31 土曜日」)。読み上げの名前は dayLabel
-export function dayTitle(day: string): string {
-  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
-  return `${Number(day.slice(5, 7))}/${Number(day.slice(8))} ${WEEKDAYS[weekday]}曜日`;
-}
-
 // 予定の行は SaiSuke2 と同じく色の帯 (優先度の色は設定から、済みは灰。priorityColor.ts)。
 // 高さは 28px (題名の 1 行 24px + 上下 2px。docs/126 §1-26 で 36px から詰めた)。
 // 題名が長いときは折り返して行が縦に伸びる (時刻は縦の中央のまま)。
-// 左に時刻 (1 行、終日は「終日」)、右に題名。色は行の器 (li) が持つ
+// 左から ︙・時刻 (1 行、終日は「終日」)・済みの釦・題名 (§1-41)。色は行の器 (li) が持つ
 export const DAY_ROW_CLASS = "flex min-h-7 min-w-0 flex-1 items-center gap-2 pr-1 text-left text-base leading-6 hover:brightness-95";
 
 // 行の本体 (renderRow が返す、押すとフォーム・ノートを開く要素) の目印。
@@ -56,36 +44,6 @@ interface Anchored {
 // 行のそばのフォーム、1 ペインはノートの予定タブ) をそのまま通る
 function editFromMenu(anchor: HTMLElement): void {
   anchor.closest("li")?.querySelector<HTMLElement>(`[${EVENT_ROW_ATTR}]`)?.click();
-}
-
-// 見出しの帯 (SaiSuke2 と同じ緑)
-function DayHeader({
-  day,
-  onAdd,
-  trailing,
-}: {
-  day: string;
-  onAdd: (button: HTMLElement) => void;
-  trailing?: ReactNode;
-}) {
-  return (
-    <div className="flex items-center gap-2 bg-[#82bd8a] px-2 py-0.5 text-white">
-      <h3 className="min-w-0 flex-1 truncate text-lg leading-8">
-        {dayTitle(day)}
-        {holidayName(day) !== null && <span className="ml-2 text-base">{holidayName(day)}</span>}
-      </h3>
-      <button
-        type="button"
-        onClick={(e) => onAdd(e.currentTarget)}
-        aria-label="予定を追加"
-        title="予定を追加"
-        className="flex size-7 items-center justify-center rounded bg-white text-lg leading-none font-medium text-emerald-700 active:bg-gray-100"
-      >
-        ＋
-      </button>
-      {trailing}
-    </div>
-  );
 }
 
 // 行で受ける操作 (どの予定の行かを第 1 引数に取る)
@@ -156,10 +114,17 @@ function onRowClickCapture(
   inlineEdit: boolean,
   actions: EventRowActions,
 ): void {
-  if (!inlineEdit || !(e.target instanceof Element)) {
+  if (!(e.target instanceof Element)) {
     return;
   }
   const time = e.target.closest<HTMLElement>("[data-event-time]");
+  if (!inlineEdit) {
+    // 時刻は行の本体の外にある (§1-41)。押したら本体 (ノートを開くリンク) を押したことにする
+    if (time !== null) {
+      e.currentTarget.querySelector<HTMLElement>(`[${EVENT_ROW_ATTR}]`)?.click();
+    }
+    return;
+  }
   const title = e.target.closest("[data-event-title]");
   if (time === null && title === null) {
     return;
@@ -184,7 +149,7 @@ interface EventRowProps {
   renderRow: (event: DayEvent) => ReactNode;
 }
 
-// 予定の 1 行 (つまみ・済み・本体)
+// 予定の 1 行 (つまみ・時刻・済み・本体)
 function EventRow({ event, color, dragging, inlineEdit, renaming, menuOpen, actions, renderRow }: EventRowProps) {
   return (
     <li
@@ -211,6 +176,7 @@ function EventRow({ event, color, dragging, inlineEdit, renaming, menuOpen, acti
         onClick={(e) => actions.toggleMenu(event, e)}
         onStep={(delta) => actions.step(event, delta)}
       />
+      <TimeLabel event={event} />
       <DoneButton event={event} onToggle={() => actions.toggleDone(event)} />
       {renaming === event.itemId ? (
         <TitleEditor
@@ -258,6 +224,29 @@ function EventRows({
   );
 }
 
+// ︙ のメニューから呼ぶ操作 (編集は行の本体を押すので持たない)
+interface MenuActions {
+  remove: (event: DayEvent) => void;
+  copy: (event: DayEvent) => void;
+  // コピーした予定が無ければ undefined (「予定をペースト」を出さない。§1-40)
+  paste: (() => void) | undefined;
+}
+
+// ︙ のメニュー (§1-38・§1-40)
+function RowMenuOverlay({ menu, event, actions, onClose }: { menu: Anchored; event: DayEvent; actions: MenuActions; onClose: () => void }) {
+  return (
+    <EventRowMenu
+      title={event.title || "(無題)"}
+      anchor={menu.anchor}
+      onEdit={() => editFromMenu(menu.anchor)}
+      onCopy={() => actions.copy(event)}
+      onPaste={actions.paste}
+      onDelete={() => actions.remove(event)}
+      onClose={onClose}
+    />
+  );
+}
+
 // 時刻のパネル・︙ のメニュー・保存の失敗
 function DayEventOverlays({
   shown,
@@ -267,7 +256,7 @@ function DayEventOverlays({
   onCloseTiming,
   onCloseMenu,
   retime,
-  remove,
+  menuActions,
 }: {
   shown: readonly DayEvent[];
   timing: Anchored | null;
@@ -276,7 +265,7 @@ function DayEventOverlays({
   onCloseTiming: () => void;
   onCloseMenu: () => void;
   retime: (event: DayEvent, range: TimeRange | null) => void;
-  remove: (event: DayEvent) => void;
+  menuActions: MenuActions;
 }) {
   const timingEvent = timing === null ? undefined : shown.find((e) => e.itemId === timing.itemId);
   const menuEvent = menu === null ? undefined : shown.find((e) => e.itemId === menu.itemId);
@@ -293,15 +282,8 @@ function DayEventOverlays({
         />
       )}
       {menu !== null && menuEvent !== undefined && (
-        <EventRowMenu
-          // 別の予定の ︙ を押したら作り直す (置き場所を測り直す)
-          key={menu.itemId}
-          title={menuEvent.title || "(無題)"}
-          anchor={menu.anchor}
-          onEdit={() => editFromMenu(menu.anchor)}
-          onDelete={() => remove(menuEvent)}
-          onClose={onCloseMenu}
-        />
+        // 別の予定の ︙ を押したら作り直す (置き場所を測り直す)
+        <RowMenuOverlay key={menu.itemId} menu={menu} event={menuEvent} actions={menuActions} onClose={onCloseMenu} />
       )}
       {error !== null && (
         <p role="alert" className="mt-1 rounded bg-yellow-50 px-2 py-1 text-sm text-yellow-800">
@@ -312,8 +294,19 @@ function DayEventOverlays({
   );
 }
 
+// 一覧の上に開く物の状態。︙ のメニュー (§1-38)・時刻のパネルを開いている予定と押した要素、
+// 題名を直している予定
+function useOpenedParts() {
+  const [menu, setMenu] = useState<Anchored | null>(null);
+  const [timing, setTiming] = useState<Anchored | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  return { menu, setMenu, timing, setTiming, renaming, setRenaming };
+}
+
 interface DayEventListProps {
   day: string;
+  // 今日 (JST)。見出しの「(今日)」「(3日前)」に使う (§1-42)
+  today: string;
   events: readonly DayEvent[];
   // 月の予定がまだ届いていない (「予定はありません」と言わない)
   loading: boolean;
@@ -333,6 +326,7 @@ interface DayEventListProps {
 // その場で直せ (§1-13。F2 でも)、時刻を押すと 15 分刻みの時刻のパネルが出る (§1-14)
 export function DayEventList({
   day,
+  today,
   events,
   loading,
   onAdd,
@@ -344,20 +338,16 @@ export function DayEventList({
   const rootRef = useRef<HTMLDivElement>(null);
   useTitleLinkClicks(rootRef);
   const listRef = useRef<HTMLUListElement>(null);
-  // ︙ のメニューを開いている予定と、押した ︙ (§1-38)
-  const [menu, setMenu] = useState<Anchored | null>(null);
+  const { menu, setMenu, timing, setTiming, renaming, setRenaming } = useOpenedParts();
   const closeMenu = () => setMenu(null);
   // rows … ドラッグ中は指の位置の並び
   const { drag, rows, startDrag, isAfterDrag } = useEventDrag({ day, shown, listRef, closeMenu, move, reorder });
-  // 時刻のパネルを開いている予定と、押した時刻の要素
-  const [timing, setTiming] = useState<Anchored | null>(null);
-  // 題名を直している予定
-  const [renaming, setRenaming] = useState<string | null>(null);
   const { prefs } = useCalendarPrefs();
+  const { copy, paste, error: pasteError } = useCopyPaste(day);
   const actions = makeRowActions({ shown, setTiming, setRenaming, setMenu, isAfterDrag, startDrag, rename, reorder, toggle });
   return (
     <div ref={rootRef}>
-      <DayHeader day={day} onAdd={onAdd} trailing={trailing} />
+      <DayHeader day={day} today={today} onAdd={onAdd} onPaste={paste} trailing={trailing} />
       {events.length === 0 ? (
         <p className="px-2 py-2 text-base text-gray-500">{loading ? "読み込み中…" : "予定はありません"}</p>
       ) : (
@@ -374,11 +364,11 @@ export function DayEventList({
         shown={shown}
         timing={timing}
         menu={menu}
-        error={error}
+        error={error ?? pasteError}
         onCloseTiming={() => setTiming(null)}
         onCloseMenu={closeMenu}
         retime={retime}
-        remove={remove}
+        menuActions={{ remove, copy, paste }}
       />
     </div>
   );

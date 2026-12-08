@@ -230,6 +230,26 @@ export function setEventDone(memo: string, doneDate: string | null): string {
   return lines.join(newline)
 }
 
+// 予定をペーストする本文 (日の一覧の ︙ の「予定をペースト」。docs/126 §1-40)。
+// コピー元の本文を丸写しし、日付を貼る日へ移し (until= も同じ日数ずらす)、
+// done= (未済で始める) と order= (その日の末尾に並ぶ) を外す
+export function copiedEventMemo(memo: string, date: string): string {
+  const moved = moveEventDate(memo, date)
+  const newline = moved.includes('\r\n') ? '\r\n' : '\n'
+  const lines = moved.split(/\r?\n/)
+  const eventLine = findEventLine(lines)
+  if (eventLine < 0) {
+    return moved
+  }
+  lines[eventLine] = (eventLineTokens(lines[eventLine]) ?? [])
+    .filter((t) => {
+      const key = parsePropToken(t)?.key
+      return key !== DONE_KEY && key !== 'order'
+    })
+    .join(' ')
+  return lines.join(newline)
+}
+
 // 検索式が必ず求めるタグ (AND で繋がった肯定のタグ)。OR・否定の中は数えない
 export function requiredTags(query: string): string[] {
   const walk = (expr: SearchExpr): string[] => {

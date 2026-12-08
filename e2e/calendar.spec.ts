@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { BASE_URL } from './env'
 import { closePage, expect, expectHydrated, newLoggedInPage, selectNoteTab, test } from './helpers'
-import { e2eNote, removeE2eNote, searchResults } from './notes'
+import { e2eNote, putE2eNote, removeE2eNote, searchResults } from './notes'
 
 // 予定カレンダー (docs/126、月曜始まり): 月を開く → 日を選ぶ (2 ペインは下のペインに一覧) →
 // 「+」・予定を押すと行のそばにフォーム → 時刻を直すと本文の行だけ変わる。
@@ -17,6 +17,8 @@ const LINK_URL = 'https://example.com/e2e-cal'
 const NOTE3 = e2eNote(47, `資料 ${LINK_URL}`)
 // 一覧から外れることを確かめる予定 (docs/132)
 const NOTE4 = e2eNote(48, `外す予定 ${Date.now() % 100000}`)
+// コピー・ペーストの元 (済み・順・本文を持つ。docs/126 §1-40)
+const NOTE5 = e2eNote(49, `写す予定 ${Date.now() % 100000}`)
 // 他の予定と混ざらないよう、このテストだけのタグで絞ったカレンダーを開く
 const TAG = 'zze2ecal'
 const QUERY = `#${TAG}`
@@ -78,6 +80,11 @@ function eventRow(pane: Locator): Locator {
   return pane.locator('button[aria-haspopup="dialog"]', { hasText: NOTE.key })
 }
 
+// 予定の行全体 (li)。時刻は行の本体の外、︙ と済みの釦の間にある (docs/126 §1-41)
+function eventLine(pane: Locator): Locator {
+  return pane.locator('li', { hasText: NOTE.key })
+}
+
 function noteHref(extra = ''): string {
   return `/item/${NOTE.id}?q=${encodeURIComponent(QUERY)}&cal=${MONTH}${extra}`
 }
@@ -103,6 +110,7 @@ test.describe('予定カレンダー', () => {
     await removeE2eNote(page, NOTE2)
     await removeE2eNote(page, NOTE3)
     await removeE2eNote(page, NOTE4)
+    await removeE2eNote(page, NOTE5)
     await closePage(page)
   })
 
@@ -112,6 +120,7 @@ test.describe('予定カレンダー', () => {
     await removeE2eNote(page, NOTE2)
     await removeE2eNote(page, NOTE4)
     await removeE2eNote(page, NOTE3)
+    await removeE2eNote(page, NOTE5)
     // 設定のテストが途中で落ちても既定へ戻す
     await page.request.put('/api/calendar/settings', { data: DEFAULT_PREFS })
     await closePage(page)
@@ -157,7 +166,7 @@ test.describe('予定カレンダー', () => {
     // 月に出る (控えを古くして取り直す)
     await expect(dayCell(page, DAY)).toContainText(NOTE.heading)
     await dayCell(page, DAY).click()
-    await expect(eventRow(pane)).toContainText('10:00')
+    await expect(eventLine(pane)).toContainText('10:00')
   })
 
   test('予定を押すと行のそばにフォームが出て、時刻を直すと本文の行だけ変わる', async ({ page }) => {
@@ -183,7 +192,7 @@ test.describe('予定カレンダー', () => {
     await form.getByRole('button', { name: '保存' }).click()
     // 保存したら閉じ、一覧が新しい時刻になる
     await expect(dialog).toHaveCount(0)
-    await expect(row).toContainText('13:00')
+    await expect(eventLine(pane)).toContainText('13:00')
 
     // 本文は決まった所だけ変わる (タグの行は残る)
     await page.evaluate((url) => window.history.pushState(null, '', url), noteHref())
@@ -537,7 +546,7 @@ test.describe('予定カレンダー', () => {
     const memo = async () =>
       ((await (await page.request.get(`/api/items/${NOTE.id}`)).json()) as { data: { item: { memo: string } } }).data.item
         .memo
-    const time = eventRow(pane).locator('[data-event-time]')
+    const time = eventLine(pane).locator('[data-event-time]')
     await expect(time).toHaveText('13:00 ~ 14:30')
 
     await time.click()
@@ -731,7 +740,7 @@ test.describe('予定カレンダー', () => {
     await handle.click()
 
     // Assert
-    await expect(menu.getByRole('menuitem')).toHaveText(['編集', '削除'])
+    await expect(menu.getByRole('menuitem')).toHaveText(['編集', '予定をコピー', '削除'])
     await expect(handle).toHaveAttribute('aria-expanded', 'true')
     // もう一度押すと閉じる
     await handle.click()
@@ -817,6 +826,93 @@ test.describe('予定カレンダー', () => {
       .toBe('trashed')
   })
 
+  test('︙ の「予定をコピー」と見出し・メニューの「予定をペースト」で別の日に同じ予定ができる (済み・順は外す)', async ({ page }) => {
+    // Arrange
+    const PASTE_DAY = '2026-11-06'
+    const memo = (date: string, extra: string) =>
+      `# ${NOTE5.heading}\n\n#予定 #${TAG}\ndate=${date} start=09:00 end=09:30${extra}\n本文の行\n`
+    await putE2eNote(page, NOTE5, memo(DAY, ` done=${DAY} order=3`))
+    // 貼った予定は番号を振り直すので E2E の門番で消せない。題名で探して後で消す
+    const pastedIds = async (): Promise<string[]> => {
+      const response = await page.request.get(`/api/calendar?${new URLSearchParams({ q: QUERY, month: MONTH })}`)
+      const body = (await response.json()) as { data: { events: { itemId: string; title: string }[] } }
+      return body.data.events.filter((e) => e.title === NOTE5.heading && e.itemId !== NOTE5.id).map((e) => e.itemId)
+    }
+    try {
+      await openCalendar(page)
+      await dayCell(page, DAY).click()
+      const pane = dayPane(page)
+      // まだコピーしていなければ、見出しにもメニューにもペーストは無い
+      await expect(pane.getByRole('button', { name: '予定をペースト' })).toHaveCount(0)
+
+      // Act: コピーして、予定の無い日の見出しの釦で貼る
+      await pane.getByRole('button', { name: `${NOTE5.heading} の操作` }).click()
+      await page.getByRole('menu').getByRole('menuitem', { name: '予定をコピー' }).click()
+      await dayCell(page, PASTE_DAY).click()
+      const otherPane = page.getByRole('region', { name: '11月6日 (金) の予定' })
+      await otherPane.getByRole('button', { name: '予定をペースト' }).click()
+
+      // Assert: 未済で現れ、本文は日付だけ移って done= order= が外れる
+      const pasted = otherPane.locator('li', { hasText: NOTE5.key })
+      await expect(pasted).toHaveCount(1)
+      await expect(pasted.getByRole('button', { name: /を済みにする/ })).toBeVisible()
+      await expect.poll(async () => (await pastedIds()).length).toBe(1)
+      const [id] = await pastedIds()
+      const item = (await (await page.request.get(`/api/items/${id}`)).json()) as { data: { item: { memo: string } } }
+      expect(item.data.item.memo).toBe(memo(PASTE_DAY, ''))
+
+      // メニューの「予定をペースト」はメニューを開いた行の日に貼る (何度でも貼れる)
+      await otherPane.getByRole('button', { name: `${NOTE5.heading} の操作` }).click()
+      await page.getByRole('menu').getByRole('menuitem', { name: '予定をペースト' }).click()
+      await expect(pasted).toHaveCount(2)
+    } finally {
+      const ids = await pastedIds()
+      for (const op of ['trash', 'purge'] as const) {
+        await page.request.post('/api/trash', { data: { op, itemIds: ids } })
+      }
+    }
+  })
+
+  test('日の一覧の行は ︙・時刻・済み・題名の順。1 ペインは時刻を押してもノートが開く', async ({ page }) => {
+    await putE2eNote(page, NOTE5, `# ${NOTE5.heading}\n\n#予定 #${TAG}\ndate=${DAY} start=09:00\n`)
+    await openCalendar(page)
+    await dayCell(page, DAY).click()
+    const row = dayPane(page).locator('li', { hasText: NOTE5.key })
+    const left = async (target: Locator) => (await target.boundingBox())!.x
+    const handle = await left(row.locator('[data-drag-handle]'))
+    const time = await left(row.locator('[data-event-time]'))
+    const done = await left(row.getByRole('button', { name: /を済みにする/ }))
+    const title = await left(row.locator('[data-event-title]'))
+    expect(handle).toBeLessThan(time)
+    expect(time).toBeLessThan(done)
+    expect(done).toBeLessThan(title)
+
+    await openCalendar(page, '1')
+    await dayCell(page, DAY).click()
+    const popover = page.getByRole('dialog', { name: '11月5日 (木) の予定' })
+    await popover.locator('li', { hasText: NOTE5.key }).locator('[data-event-time]').click()
+    await expect(page).toHaveURL(new RegExp(`/item/${NOTE5.id}`))
+  })
+
+  test('日の一覧の見出しに今日からの隔たり (今日・昨日・明日・n日前・n日後) が出る', async ({ page }) => {
+    await openCalendar(page)
+    const relative = page.locator('[data-day-pane] [data-relative-day]')
+    const cases: [string, string][] = [
+      ['2026-11-02', '(今日)'],
+      ['2026-11-01', '(昨日)'],
+      ['2026-11-03', '(明日)'],
+      ['2026-10-30', '(3日前)'],
+      ['2026-11-05', '(3日後)'],
+    ]
+    for (const [day, label] of cases) {
+      await dayCell(page, day).click()
+      await expect(relative).toHaveText(label)
+    }
+    // 祝日名はその後ろ
+    await dayCell(page, '2026-11-03').click()
+    await expect(page.locator('[data-day-pane]').getByRole('heading')).toHaveText('11/3 火曜日(明日)文化の日')
+  })
+
   test('検索窓の＋は選んだ日の新しい予定を開く (カレンダーの外では新規ノート)', async ({ page }) => {
     await openCalendar(page)
     const plus = page.getByRole('button', { name: 'カレンダーに追加' })
@@ -882,7 +978,7 @@ test.describe('予定カレンダー', () => {
     await openCalendar(page, '1')
     await dayCell(page, DAY).click()
     const popover = page.getByRole('dialog', { name: '11月5日 (木) の予定' })
-    await expect(popover.getByRole('link', { name: new RegExp(NOTE.key) })).toContainText('13:00')
+    await expect(eventLine(popover)).toContainText('13:00')
     await expectBesideCell(page, popover)
     await page.keyboard.press('Escape')
     await expect(popover).toHaveCount(0)

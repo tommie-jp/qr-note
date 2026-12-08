@@ -9,7 +9,8 @@ import { trashItemsAction } from "@/lib/client/actions";
 import { noteWritten } from "@/lib/client/invalidate";
 import { noteCache } from "@/lib/client/noteStore";
 import { formatBase } from "@/lib/editor/saveBase";
-import { moveEventDate, setEventDone, setEventOrder, setEventTime, setEventTitle } from "../event/eventMemo";
+import { newItemId } from "@/lib/items/itemId";
+import { copiedEventMemo, moveEventDate, setEventDone, setEventOrder, setEventTime, setEventTitle } from "../event/eventMemo";
 import { jstToday } from "../event/monthLayout";
 import { invalidateCalendar } from "./calendarStore";
 import { putMemo } from "./saveMemo";
@@ -46,6 +47,28 @@ export async function trashEvent(itemId: string): Promise<string | null> {
   } catch (error) {
     return `削除できませんでした: ${error instanceof Error ? error.message : String(error)}`;
   }
+  invalidateCalendar();
+  return null;
+}
+
+// 日の一覧の ︙ の「予定をペースト」(docs/126 §1-40)。コピーした予定の本文を
+// いま読み、日付を貼る日へ移した新しいノートを作る (copiedEventMemo)
+export async function pasteEvent(sourceId: string, day: string): Promise<string | null> {
+  let item;
+  try {
+    ({ item } = await noteCache.load(sourceId, { force: true }));
+  } catch (error) {
+    return `コピーした予定を読み込めませんでした: ${error instanceof Error ? error.message : String(error)}`;
+  }
+  if (item === null) {
+    return "コピーした予定が見つかりません (削除された可能性があります)";
+  }
+  const itemId = newItemId();
+  const result = await putMemo(itemId, copiedEventMemo(item.memo, day), formatBase(null));
+  if (result.kind !== "saved") {
+    return result.message;
+  }
+  noteWritten(itemId, isItemDto(result.dto) ? result.dto : undefined);
   invalidateCalendar();
   return null;
 }

@@ -81,6 +81,7 @@ function useMonthEvents(query: string, month: string, days: readonly string[]) {
 // 選んだ日の予定。2・3 ペインは下のペイン (DayPane)、1 ペインは押したマスの横 (DayPopover)
 function ShownDay({
   shown,
+  today,
   inPane,
   events,
   loading,
@@ -91,6 +92,7 @@ function ShownDay({
   onClose,
 }: {
   shown: OpenedDay;
+  today: string;
   inPane: boolean;
   events: readonly DayEvent[];
   loading: boolean;
@@ -102,7 +104,7 @@ function ShownDay({
 }) {
   if (inPane) {
     return (
-      <DayPane key={shown.day} day={shown.day} events={events} loading={loading} query={query} revealKey={revealKey} resizer={resizer} />
+      <DayPane key={shown.day} day={shown.day} today={today} events={events} loading={loading} query={query} revealKey={revealKey} resizer={resizer} />
     );
   }
   if (shown.cell === null) {
@@ -112,6 +114,7 @@ function ShownDay({
     <DayPopover
       key={shown.day}
       day={shown.day}
+      today={today}
       anchor={shown.cell}
       events={events}
       loading={loading}
@@ -166,6 +169,7 @@ export default function CalendarView({
       {shown !== null && (
         <ShownDay
           shown={shown}
+          today={today}
           inPane={inPane}
           events={byDay.get(shown.day) ?? NO_EVENTS}
           loading={loading}

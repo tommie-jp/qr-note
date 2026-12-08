@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
   applyEvent,
+  copiedEventMemo,
   eventTitleOf,
   moveEventDate,
   newEventMemo,
@@ -220,5 +221,23 @@ describe('moveEventDate', () => {
 
   test('予定の行が無ければそのまま', () => {
     expect(moveEventDate('# a\n', '2026-11-20')).toBe('# a\n')
+  })
+})
+
+describe('copiedEventMemo (予定をペースト)', () => {
+  test('date= を貼る日にし、done= と order= を外す。他は残す', () => {
+    expect(
+      copiedEventMemo('# a\n\n#予定\ndate=2026-11-05 start=10:00 done=2026-11-05 order=2 priority=high\n本文\n', '2026-12-08'),
+    ).toBe('# a\n\n#予定\ndate=2026-12-08 start=10:00 priority=high\n本文\n')
+  })
+
+  test('複数日なら until= も同じ日数だけずらす', () => {
+    expect(copiedEventMemo('# 旅行\ndate=2026-11-05 until=2026-11-07\n', '2026-12-30')).toBe(
+      '# 旅行\ndate=2026-12-30 until=2027-01-01\n',
+    )
+  })
+
+  test('予定の行が無ければそのまま', () => {
+    expect(copiedEventMemo('# a\n', '2026-11-20')).toBe('# a\n')
   })
 })
