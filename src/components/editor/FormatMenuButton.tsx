@@ -49,6 +49,8 @@ const TOGGLE_ITEMS: readonly FormatMenuItem[] = [
   { action: "quote", label: "引用", sample: ">" },
   { action: "code", label: "コード", sample: "`" },
   { action: "math", label: "数式", sample: "$" },
+  // 外部の画像・動画の URL を本文で表示する記法に包む・外す (docs/133 §4-3)
+  { action: "embed", label: "URL を表示", sample: "![](url)" },
 ];
 
 // 差し込むもの。**ライブプレビューが図として描けるもの**を並べる

@@ -33,7 +33,7 @@ const INLINE_CODE = /`[^`\n]*`/g;
 const CODE_BLOCK_NODES = new Set(["FencedCode", "CodeBlock"]);
 
 // その行がコードブロックの中か。構文木に聞く (行の文字だけでは判らない)
-function isCodeLine(state: EditorState, line: Line): boolean {
+export function isCodeLine(state: EditorState, line: Line): boolean {
   const inner = syntaxTree(state).resolveInner(line.from, 1);
   for (let node: typeof inner | null = inner; node !== null; node = node.parent) {
     if (CODE_BLOCK_NODES.has(node.name)) {

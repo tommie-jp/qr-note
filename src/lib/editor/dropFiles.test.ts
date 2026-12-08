@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import {
   acceptsDrop,
-  droppedImageUrl,
+  droppedMediaUrl,
   externalImageMarkup,
   hasDroppedFiles,
+  pastedMediaUrl,
 } from './dropFiles'
 
 const ORIGIN = 'https://note.example.jp'
@@ -32,7 +33,7 @@ describe('acceptsDrop', () => {
   })
 })
 
-describe('droppedImageUrl', () => {
+describe('droppedMediaUrl', () => {
   test('<img> の src があれば拡張子が無くても採る', () => {
     // Arrange
     const links = {
@@ -41,7 +42,7 @@ describe('droppedImageUrl', () => {
     }
 
     // Act
-    const url = droppedImageUrl(links, ORIGIN)
+    const url = droppedMediaUrl(links, ORIGIN)
 
     // Assert
     expect(url).toBe('https://cdn.example.com/photo?w=800')
@@ -49,10 +50,10 @@ describe('droppedImageUrl', () => {
 
   test('<img> が無ければ画像の拡張子を持つ URL だけ採る', () => {
     expect(
-      droppedImageUrl({ uriList: 'https://example.com/a/pic.PNG', imgSrc: null }, ORIGIN),
+      droppedMediaUrl({ uriList: 'https://example.com/a/pic.PNG', imgSrc: null }, ORIGIN),
     ).toBe('https://example.com/a/pic.PNG')
     expect(
-      droppedImageUrl({ uriList: 'https://example.com/article', imgSrc: null }, ORIGIN),
+      droppedMediaUrl({ uriList: 'https://example.com/article', imgSrc: null }, ORIGIN),
     ).toBeNull()
   })
 
@@ -61,7 +62,7 @@ describe('droppedImageUrl', () => {
     const uriList = '# dragged\r\n\r\nhttps://example.com/x.jpg\r\nhttps://example.com/y.jpg'
 
     // Act
-    const url = droppedImageUrl({ uriList, imgSrc: null }, ORIGIN)
+    const url = droppedMediaUrl({ uriList, imgSrc: null }, ORIGIN)
 
     // Assert
     expect(url).toBe('https://example.com/x.jpg')
@@ -69,7 +70,7 @@ describe('droppedImageUrl', () => {
 
   test('同じオリジンの画像は採らない (本文内の添付を動かすドラッグ)', () => {
     expect(
-      droppedImageUrl(
+      droppedMediaUrl(
         { uriList: `${ORIGIN}/api/images/a.webp`, imgSrc: `${ORIGIN}/api/images/a.webp` },
         ORIGIN,
       ),
@@ -77,10 +78,10 @@ describe('droppedImageUrl', () => {
   })
 
   test('data: と blob: と壊れた URL は採らない', () => {
-    expect(droppedImageUrl({ uriList: '', imgSrc: 'data:image/png;base64,AAAA' }, ORIGIN)).toBeNull()
-    expect(droppedImageUrl({ uriList: '', imgSrc: 'blob:https://x/1' }, ORIGIN)).toBeNull()
-    expect(droppedImageUrl({ uriList: 'not a url.png', imgSrc: null }, ORIGIN)).toBeNull()
-    expect(droppedImageUrl({ uriList: '', imgSrc: null }, ORIGIN)).toBeNull()
+    expect(droppedMediaUrl({ uriList: '', imgSrc: 'data:image/png;base64,AAAA' }, ORIGIN)).toBeNull()
+    expect(droppedMediaUrl({ uriList: '', imgSrc: 'blob:https://x/1' }, ORIGIN)).toBeNull()
+    expect(droppedMediaUrl({ uriList: 'not a url.png', imgSrc: null }, ORIGIN)).toBeNull()
+    expect(droppedMediaUrl({ uriList: '', imgSrc: null }, ORIGIN)).toBeNull()
   })
 })
 
@@ -89,5 +90,47 @@ describe('externalImageMarkup', () => {
     expect(externalImageMarkup('https://example.com/a_(1).png')).toBe(
       '![](https://example.com/a_%281%29.png)',
     )
+  })
+})
+
+// docs/133-外部メディア表示計画.md §4-2
+describe('droppedMediaUrl の動画・音声', () => {
+  test('uri-list の動画・音声の URL も拾う', () => {
+    expect(droppedMediaUrl({ uriList: 'https://example.com/v/clip.mp4', imgSrc: null }, ORIGIN)).toBe(
+      'https://example.com/v/clip.mp4',
+    )
+    expect(droppedMediaUrl({ uriList: 'https://example.com/v/clip.webm', imgSrc: null }, ORIGIN)).toBe(
+      'https://example.com/v/clip.webm',
+    )
+    expect(droppedMediaUrl({ uriList: 'https://example.com/a/song.mp3', imgSrc: null }, ORIGIN)).toBe(
+      'https://example.com/a/song.mp3',
+    )
+  })
+})
+
+// docs/133-外部メディア表示計画.md §4-1
+describe('pastedMediaUrl', () => {
+  test('画像・動画・音声の URL 1 本だけなら、その URL を返す', () => {
+    expect(pastedMediaUrl('https://example.com/a.png')).toBe('https://example.com/a.png')
+    expect(pastedMediaUrl('  https://example.com/v.MP4?t=1\n')).toBe('https://example.com/v.MP4?t=1')
+    expect(pastedMediaUrl('https://example.com/a.m4a')).toBe('https://example.com/a.m4a')
+  })
+
+  test('http の URL は包まない (CSP で読めず、閲覧ではリンクのまま)', () => {
+    expect(pastedMediaUrl('http://example.com/a.gif')).toBeNull()
+  })
+
+  test('拡張子の無い URL・普通のページは包まない', () => {
+    expect(pastedMediaUrl('https://example.com/article')).toBeNull()
+    expect(pastedMediaUrl('https://cdn.example.com/photo?w=800')).toBeNull()
+    expect(pastedMediaUrl('https://example.com/doc.pdf')).toBeNull()
+  })
+
+  test('文が混じる・URL が複数・URL でないものは包まない', () => {
+    expect(pastedMediaUrl('見て https://example.com/a.png')).toBeNull()
+    expect(pastedMediaUrl('https://example.com/a.png https://example.com/b.png')).toBeNull()
+    expect(pastedMediaUrl('a.png')).toBeNull()
+    expect(pastedMediaUrl('ftp://example.com/a.png')).toBeNull()
+    expect(pastedMediaUrl('')).toBeNull()
   })
 })

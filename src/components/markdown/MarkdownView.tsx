@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { Element } from "hast";
 import type { PluggableList } from "unified";
 import type { Components } from "hast-util-to-jsx-runtime";
@@ -27,6 +27,7 @@ import {
   urlTransform,
 } from "./markdownPipeline";
 import { ZoomableImage } from "./ZoomableImage";
+import { ExternalAudio, ExternalLink, ExternalVideo } from "./ExternalMedia";
 import { PdfLink } from "../pdf/PdfLink";
 import { AudioPlayer } from "../audio/AudioPlayer";
 import { VideoPlayer } from "../video/VideoPlayer";
@@ -34,7 +35,8 @@ import { TextLink } from "../text/TextLink";
 import { SecretBlock } from "../secret/SecretBlock";
 import { BOX_CLASS } from "../ui";
 import { parseAltWidth } from "@/lib/images/altWidth";
-import { classifyImgSrc } from "@/lib/images/imgSrcKind";
+import { classifyImgSrc, type ImgSrcKind } from "@/lib/images/imgSrcKind";
+import { isExternalSrc, isInsecureSrc } from "@/lib/images/externalSrc";
 import { DEFAULT_SECRET_LABEL } from "@/lib/secret/secrets";
 import {
   HEALTH_LANG,
@@ -257,6 +259,33 @@ function preOrDiagram(holder: RenderDataHolder) {
   };
 }
 
+// 外部 URL の画像記法 (docs/133-外部メディア表示計画.md §3) を振り分ける。
+// 自前の添付用の部品 (poster・共有・ページ内ビューア) は外部 URL では働かないので、
+// 動画・音声は外部用の部品に、PDF・テキストはただのリンクにする。
+// http: は CSP で読めないので種類を問わずリンク。
+// **画像は null を返して ZoomableImage に任せる** — 拡大表示はそのまま使え、
+// 外部画像の扱い (参照元・釦・読めなかったとき) はあちらが持つ
+function externalElement(
+  kind: ImgSrcKind["kind"],
+  src: string,
+  alt: string | undefined,
+): ReactNode | null {
+  const { label, width } = parseAltWidth(alt);
+  if (isInsecureSrc(src)) {
+    return <ExternalLink href={src} label={label} />;
+  }
+  if (!isExternalSrc(src) || kind === "image" || kind === "secret") {
+    return null;
+  }
+  if (kind === "video") {
+    return <ExternalVideo src={src} label={label} width={width} />;
+  }
+  if (kind === "audio") {
+    return <ExternalAudio src={src} label={alt ?? ""} />;
+  }
+  return <ExternalLink href={src} label={alt} />;
+}
+
 // 画像記法の src を種別ごとの部品に振り分ける。判定順は classifyImgSrc
 // (components/markdown/markdownPipeline.tsx) に一本化 — 一覧のプレビュー (NotePreviewThumb の
 // previewImg) も同じ判定で描くので、順や種類はここでいじらない。
@@ -296,6 +325,10 @@ function imgRenderer(holder: RenderDataHolder) {
     if (blobKind === "video") {
       const { label, width } = parseAltWidth(alt);
       return <VideoPlayer src={src} label={label || "video"} width={width} />;
+    }
+    const external = externalElement(cls.kind, src, alt);
+    if (external !== null) {
+      return external;
     }
     if (cls.kind === "audio") {
       // 音声プレイヤー + 共有ボタン。<audio> は iOS の長押し共有が効かないので、

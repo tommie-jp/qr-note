@@ -10,9 +10,11 @@ import {
 import { useRouter } from "next/navigation";
 import { refreshRouter } from "@/lib/client/navigation";
 import { errorText } from "@/lib/errorMessage";
+import { isExternalSrc } from "@/lib/images/externalSrc";
 import { pendingRotation } from "@/lib/images/rotationState";
 import { parseUploadResponse } from "@/lib/uploads/uploadResponse";
 import { CopyImageButton } from "./CopyImageButton";
+import { ExternalLink, isImageBroken, useLoadFailed } from "./ExternalMedia";
 import { useAsyncAction } from "../hooks/useAsyncAction";
 import { ModalOverlay } from "../modal/ModalOverlay";
 import { useEscapeKey } from "../modal/useEscapeKey";
@@ -71,6 +73,12 @@ export function ZoomableImage({
 
   const close = useCallback(() => setIsOpen(false), []);
   useEscapeKey(close, isOpen);
+  // 外部 URL の画像 (docs/133 §3)。直リンクなので参照元を渡さず、読めなければ
+  // URL のリンクに戻す。回転 (自前の /rotate) とコピー (自分のオリジンの fetch) は
+  // 外部の画像には効かないので出さない
+  const isExternal = isExternalSrc(currentSrc);
+  const loadState = useLoadFailed(currentSrc, isImageBroken);
+  const canRotate = allowRotate && !isExternal;
 
   // アンマウント時に確定待ちのタイマーを止める
   useEffect(() => {
@@ -149,6 +157,17 @@ export function ZoomableImage({
     transition: displayAngle === 0 ? "none" : "transform 150ms ease",
   };
 
+  if (isExternal && loadState.failed) {
+    return <ExternalLink href={currentSrc} label={alt} />;
+  }
+  const externalProps = isExternal
+    ? {
+        ref: loadState.ref,
+        onError: loadState.onError,
+        referrerPolicy: "no-referrer" as const,
+      }
+    : {};
+
   return (
     <>
       <button
@@ -166,6 +185,7 @@ export function ZoomableImage({
           loading="lazy"
           decoding="async"
           {...props}
+          {...externalProps}
           data-zoomable=""
           src={currentSrc}
           alt={alt}
@@ -178,6 +198,7 @@ export function ZoomableImage({
           <img
             src={currentSrc}
             alt={alt}
+            referrerPolicy={isExternal ? "no-referrer" : undefined}
             className="max-h-full max-w-full"
             style={rotateStyle}
           />
@@ -195,8 +216,8 @@ export function ZoomableImage({
               </p>
             )}
             <div className="flex items-center gap-2">
-              <CopyImageButton src={currentSrc} />
-              {allowRotate && (
+              {!isExternal && <CopyImageButton src={currentSrc} />}
+              {canRotate && (
                 <button
                   type="button"
                   aria-label="90度回転"

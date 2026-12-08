@@ -11,6 +11,7 @@
 // 部品 (プレイヤーにするかチップにするか) だけを消費側が持つ。
 
 import { AUDIO_EXTENSION_ALTERNATION } from '../audio/audioFormats'
+import { isExternalSrc } from './externalSrc'
 import { secretNameFromUrl } from '../secret/secrets'
 import { TEXT_EXTENSION_ALTERNATION } from '../text/textFormats'
 import { VIDEO_EXTENSION_ALTERNATION } from '../video/videoFormats'
@@ -46,6 +47,11 @@ const TEXT_SRC_RE = new RegExp(
   'i',
 )
 
+// 外部の .webm (docs/133-外部メディア表示計画.md §3)。自前の添付では .webm は録音
+// (音声) だが、外部サイトの .webm はほとんどが動画なので、音声より先に動画へ振る。
+// m4v / ogv は自前の保存名には無いが、外部ではよく見る動画の拡張子なので足す
+const EXTERNAL_VIDEO_SRC_RE = /\.(?:webm|m4v|ogv)(?:[?#]|$)/i
+
 export type ImgSrcKind =
   | { kind: 'secret'; name: string }
   | { kind: 'audio' | 'video' | 'pdf' | 'text' | 'image' }
@@ -54,6 +60,9 @@ export function classifyImgSrc(src: string): ImgSrcKind {
   const secretName = secretNameFromUrl(src)
   if (secretName !== null) {
     return { kind: 'secret', name: secretName }
+  }
+  if (isExternalSrc(src) && EXTERNAL_VIDEO_SRC_RE.test(src)) {
+    return { kind: 'video' }
   }
   if (AUDIO_SRC_RE.test(src)) {
     return { kind: 'audio' }

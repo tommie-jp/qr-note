@@ -14,7 +14,12 @@ import {
   shouldMakeThumbs,
 } from "@/lib/editor/attachmentKinds";
 import { insertText, replaceToken } from "@/lib/editor/cmDoc";
-import { droppedImageUrl, externalImageMarkup } from "@/lib/editor/dropFiles";
+import {
+  droppedMediaUrl,
+  externalImageMarkup,
+  pastedMediaUrl,
+} from "@/lib/editor/dropFiles";
+import { canWrapPasteAt, pasteMediaSpecs } from "../embedUrlFormat";
 import { errorText } from "@/lib/errorMessage";
 import type { UploadProgress } from "@/lib/progress/progressLabels";
 import { canShrink, shrinkImageFile } from "@/lib/images/shrinkImage";
@@ -176,7 +181,7 @@ function fileEventHandlers(
         // ファイルを貼ったのに 1 つも拾えなかったときだけ知らせる
         // (文字列のペーストはここに来ても files が空なので何も出ない)
         reportIgnored(event.clipboardData?.files, files);
-        return false;
+        return pasteMediaUrl(event, view);
       }
       event.preventDefault();
       // ペーストもクリップボード由来なので、上限を超えた画像は縮めて送る
@@ -202,6 +207,29 @@ function fileEventHandlers(
       return false;
     },
   });
+}
+
+// 画像・動画・音声の URL 1 本だけを貼ったら `![](url)` に包んで入れる
+// (docs/133-外部メディア表示計画.md §4-1)。包んだら true (標準の貼り付けを止める)。
+// それ以外の文字の貼り付けは CodeMirror 標準に任せる (false)
+function pasteMediaUrl(event: ClipboardEvent, view: EditorView): boolean {
+  const pasted = event.clipboardData?.getData("text/plain") ?? "";
+  const url = pastedMediaUrl(pasted);
+  const { selection } = view.state;
+  // カーソルが複数あるときは包まない (CodeMirror 標準の貼り付けに任せる)。
+  // 包む 2 手は主のカーソルだけで組むので、残りのカーソルに何も入らなくなる
+  if (
+    url === null ||
+    selection.ranges.length > 1 ||
+    !canWrapPasteAt(view.state, selection.main.from)
+  ) {
+    return false;
+  }
+  event.preventDefault();
+  for (const spec of pasteMediaSpecs(view.state, pasted, url)) {
+    view.dispatch(spec);
+  }
+  return true;
 }
 
 // 画像・音声・動画・PDF・テキストの挿入 (ファイル選択・ペースト・ドロップ・
@@ -339,7 +367,7 @@ export function useAttachmentInsert({
       reportIgnored(data.files, files); // 対応外のファイルだけだった
       return true;
     }
-    const url = droppedImageUrl(
+    const url = droppedMediaUrl(
       {
         uriList: data.getData("text/uri-list"),
         imgSrc: draggedImgSrc(data),
