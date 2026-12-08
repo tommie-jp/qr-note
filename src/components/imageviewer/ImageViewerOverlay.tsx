@@ -11,6 +11,7 @@ import {
   OpenNoteLink,
   PlayPauseButton,
   StepButton,
+  ViewerLoopButton,
 } from "./ViewerControls";
 import { ViewerMedia, type ViewerMediaHandlers } from "./ViewerMedia";
 
@@ -71,8 +72,12 @@ export function ImageViewerOverlay({
         >
           <IntervalButton />
           <PlayPauseButton playing={playing} onToggle={onTogglePlay} />
-          {/* 動画はクリップボードへ写せない (画像だけ) */}
-          {!isViewerVideo(target.name) && (
+          {/* 動画は繰り返し再生を切り替えられる (docs/134)。スライドショーの
+              再生中は繰り返さない (送りを優先) ので、ON と見せないよう出さない。
+              動画はクリップボードへ写せない (画像だけ) */}
+          {isViewerVideo(target.name) ? (
+            !playing && <ViewerLoopButton />
+          ) : (
             <CopyImageButton src={attachmentUrl(target.name)} />
           )}
           <OpenNoteLink href={target.href} onClose={onClose} />

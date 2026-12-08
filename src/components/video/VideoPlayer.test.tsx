@@ -30,3 +30,14 @@ test("poster に ?thumb=1 を渡す (幅指定があっても変わらない)", 
   expect(html).toContain('poster="/api/images/a.mp4?thumb=1"');
   expect(html).toContain("playsInline");
 });
+
+// 繰り返し再生 (docs/134)。サーバ描画では設定の既定 (OFF) で描き、釦は
+// 押されていない状態で出る。設定の読み書きは prefs/videoLoop.test.ts
+test("繰り返し再生の釦を出し、既定 (OFF) では loop を付けない", () => {
+  const html = renderToStaticMarkup(
+    <VideoPlayer src="/api/images/a.mp4" label="録画" />,
+  );
+  expect(html).toContain('aria-label="繰り返し再生"');
+  expect(html).toContain('aria-pressed="false"');
+  expect(html).not.toMatch(/<video[^>]*\sloop/);
+});

@@ -14,6 +14,8 @@ interface ViewerVideoProps {
   sound: boolean;
   // 利用者がプレーヤーで消音を切り替えた (次の動画もそれに倣う)
   onSoundChange: (sound: boolean) => void;
+  // 繰り返し再生する (docs/134 §2-4)。繰り返す間は onEnded が来ない
+  loop: boolean;
   // 再生できなかった (エラー・始まらない)。スライドショーは間隔ぶん見せて次へ
   onSettled: () => void;
   // 流れ始めた (遅れて始まった・やり直した)。「再生できなかった」を取り消す
@@ -22,7 +24,7 @@ interface ViewerVideoProps {
   onEnded: () => void;
 }
 
-type Handlers = Omit<ViewerVideoProps, "name">;
+type Handlers = Omit<ViewerVideoProps, "name" | "loop">;
 
 function isDomError(error: unknown, name: string): boolean {
   return error instanceof DOMException && error.name === name;
@@ -46,7 +48,7 @@ function isDomError(error: unknown, name: string): boolean {
 // - 親は relative で大きさを持つこと
 // - ビューアは表示ごとに key で作り直す (ViewerMedia)。要素は使い回すので、
 //   外した後に届いた前の表示の知らせ (play() の失敗など) は捨てる
-export function ViewerVideo({ name, ...handlers }: ViewerVideoProps) {
+export function ViewerVideo({ name, loop, ...handlers }: ViewerVideoProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   // 自動再生を拒まれ、利用者の操作を待っている
   const [blocked, setBlocked] = useState(false);
@@ -172,10 +174,22 @@ export function ViewerVideo({ name, ...handlers }: ViewerVideoProps) {
       // 読み込みを止めて外す。要素は次の動画で使い回す (許可は要素に残る)
       video.removeAttribute("src");
       video.removeAttribute("poster");
+      video.loop = false;
       video.load();
       video.remove();
     };
   }, [name]);
+
+  // 繰り返し再生は src を差し込む effect と分ける (docs/134 §2-4)。同じ effect に
+  // 入れると、切り替えるたびに src を入れ直して頭から読み直す。
+  // 宣言の順に走るので、表示のたびに上の effect の後でここが書く (name も
+  // 依存に入れ、上の後片付けで外した loop を必ず書き戻す)。
+  // 終わって止まっている動画を、ここから流し直すことはしない — スライドショーを
+  // 止めた瞬間 (playing が false に戻る) にも loop は true になり、止めた動画が
+  // 勝手に流れ出す。流し直すのは利用者の再生の操作 (本文の動画と同じ)
+  useEffect(() => {
+    sharedVideo().loop = loop;
+  }, [name, loop]);
 
   return (
     <div ref={boxRef} className="absolute inset-0">

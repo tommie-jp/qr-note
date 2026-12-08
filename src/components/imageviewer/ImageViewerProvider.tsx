@@ -7,6 +7,7 @@ import { ImageViewerPane } from "./ImageViewerPane";
 import { useScreenWakeLock } from "./useScreenWakeLock";
 import { useEscapeKey } from "../modal/useEscapeKey";
 import { useViewerMedia, useViewerState } from "./useViewerState";
+import { useVideoLoop } from "@/lib/prefs/videoLoop";
 import { useViewerAdvance, useViewerOpenClose } from "./useViewerNavigation";
 import {
   useAwaitMoreResults,
@@ -54,7 +55,10 @@ export function ImageViewerProvider({
 }) {
   const state = useViewerState(overlayOnly);
   const { current, asOverlay, playing, awaitingMore, visit } = state;
-  const { status, media } = useViewerMedia(visit);
+  // 繰り返し再生 (docs/134 §2-4)。スライドショーの再生中は外して送りを優先する
+  // (繰り返すと再生の終わりが来ず、その動画で止まり続ける)
+  const videoLoop = useVideoLoop() && !playing;
+  const { status, media } = useViewerMedia(visit, videoLoop);
   const { open, close, showFullscreen } = useViewerOpenClose(state);
   const { showTarget, advance, loopToFirst } = useViewerAdvance(state);
   const { step, togglePlay } = useViewerPlayControls({ ...state, advance, showFullscreen });

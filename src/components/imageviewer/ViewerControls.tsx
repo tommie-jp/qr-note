@@ -13,6 +13,10 @@ import {
   setSlideshowInterval,
   useSlideshowInterval,
 } from "@/lib/prefs/slideshowInterval";
+import {
+  VideoLoopButton,
+  type VideoLoopButtonSkin,
+} from "@/components/video/VideoLoopButton";
 
 // ペインと覆いが共有する操作の釦 (docs/116 §3)。地が暗い所に置くので
 // どれも拡大表示と同じ白い丸 (IMAGE_OVERLAY_BUTTON_CLASS)。
@@ -119,6 +123,20 @@ export function IntervalButton() {
       {seconds}秒
     </button>
   );
+}
+
+// 動画の繰り返し再生 (docs/134 §2-3)。いま出ているのが動画のときだけ置く。
+// 地と文字の色が状態で変わるので、IMAGE_OVERLAY_BUTTON_CLASS (白地・黒字) は
+// 使わず形だけ合わせる (色を足し合わせると CSS の定義順で勝敗が決まる)。
+// ON は indigo で塗りつぶし、隣の ▶ と同じ色の系統にする
+const LOOP_SKIN: VideoLoopButtonSkin = {
+  base: "inline-flex min-h-11 min-w-11 items-center justify-center rounded-full shadow transition active:scale-95",
+  on: "bg-indigo-600 text-white",
+  off: "bg-white/90 text-neutral-500",
+};
+
+export function ViewerLoopButton() {
+  return <VideoLoopButton skin={LOOP_SKIN} />;
 }
 
 export { ROUND_CLASS as VIEWER_ROUND_BUTTON_CLASS };

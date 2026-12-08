@@ -83,7 +83,7 @@ export function useViewerState(overlayOnly: boolean) {
 }
 
 // いま出ている 1 枚の読み込み・再生の状態と、それを 1 枚の部品から受け取る口
-export function useViewerMedia(visit: number) {
+export function useViewerMedia(visit: number, videoLoop: boolean) {
   // いま出ている 1 枚の読み込み・再生の状態。自動送りの時間はここから決める
   const [mediaStatus, setMediaStatus] = useState<MediaStatus>(NO_STATUS);
   // 動画を音つきで始めるか。利用者がプレーヤーで消音を切り替えたら次の
@@ -111,8 +111,9 @@ export function useViewerMedia(visit: number) {
         })),
       videoSound,
       onVideoSoundChange: setVideoSound,
+      videoLoop,
     }),
-    [visit, videoSound],
+    [visit, videoSound, videoLoop],
   );
   return { status, media };
 }

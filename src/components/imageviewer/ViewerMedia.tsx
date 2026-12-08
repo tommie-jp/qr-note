@@ -14,6 +14,8 @@ export interface ViewerMediaHandlers {
   onVideoEnded: () => void;
   videoSound: boolean;
   onVideoSoundChange: (sound: boolean) => void;
+  // 動画を繰り返すか (docs/134 §2-4)。スライドショーの再生中は false
+  videoLoop: boolean;
 }
 
 // ビューアの 1 枚。名前が動画なら動画を、それ以外は画像を出す (docs/117 §8)。
@@ -33,6 +35,7 @@ export function ViewerMedia({
         name={name}
         sound={handlers.videoSound}
         onSoundChange={handlers.onVideoSoundChange}
+        loop={handlers.videoLoop}
         onSettled={handlers.onSettled}
         onPlaying={handlers.onVideoPlaying}
         onEnded={handlers.onVideoEnded}

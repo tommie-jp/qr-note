@@ -248,3 +248,16 @@ export function PauseIcon() {
     </StrokeIcon>
   );
 }
+
+// 動画の繰り返し再生 (docs/134)。ON / OFF の状態を出すトグルなので色は持たない
+// (地の色ごと状態で変わる。この節の頭の「状態を出すトグル」と同じ)
+export function RepeatIcon() {
+  return (
+    <StrokeIcon>
+      <path d="M17 2.5 20.5 6 17 9.5" />
+      <path d="M3.5 11.5V10a4 4 0 0 1 4-4h13" />
+      <path d="M7 21.5 3.5 18 7 14.5" />
+      <path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13" />
+    </StrokeIcon>
+  );
+}

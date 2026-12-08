@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useVideoLoop } from "@/lib/prefs/videoLoop";
 import { SECONDARY_BUTTON_CLASS } from "../ui";
 
 // 外部 URL の画像記法 `![](https://…)` を描く部品 (docs/133-外部メディア表示計画.md §3)。
@@ -109,6 +110,9 @@ export function ExternalVideo({
   onLoadFailed,
 }: ExternalVideoProps) {
   const { failed, ref, onError } = useLoadFailed(src, isMediaBroken, onLoadFailed);
+  // 繰り返し再生は端末の設定に従う (docs/134 §2-3)。釦は置かない — 下に帯が
+  // 無く、足すと見た目が変わる。本文の添付動画かビューアの釦で切り替える
+  const loop = useVideoLoop();
   if (failed) {
     return <ExternalLink href={openHref} label={label} />;
   }
@@ -121,6 +125,7 @@ export function ExternalVideo({
         ref={ref}
         controls
         playsInline
+        loop={loop}
         preload="metadata"
         src={poster === null ? withFirstFrame(src) : src}
         poster={poster ?? undefined}

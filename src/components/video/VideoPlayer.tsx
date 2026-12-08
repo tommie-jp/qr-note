@@ -2,7 +2,17 @@
 
 import { attachmentShareName } from "@/lib/clipboard/shareFile";
 import { useAttachmentShare } from "@/components/hooks/useAttachmentShare";
-import { SECONDARY_BUTTON_CLASS } from "../ui";
+import { useVideoLoop } from "@/lib/prefs/videoLoop";
+import { SECONDARY_BUTTON_CLASS, STATE_TOGGLE_CLASS } from "../ui";
+import { VideoLoopButton, type VideoLoopButtonSkin } from "./VideoLoopButton";
+
+// 本文の白い地に置く「繰り返し再生」(docs/134 §2-3)。見出し行の状態トグル
+// (公開・オフライン) と同じ正方形にし、ON は indigo で塗る
+const NOTE_LOOP_SKIN: VideoLoopButtonSkin = {
+  base: STATE_TOGGLE_CLASS,
+  on: "border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100",
+  off: "border-gray-300 bg-white text-gray-500 hover:bg-gray-100",
+};
 
 interface VideoPlayerProps {
   src: string;
@@ -38,6 +48,8 @@ export function VideoPlayer({ src, label, width = null }: VideoPlayerProps) {
   // ダウンロード時のファイル名 (UUID のままでは何か判らないので、録画日時 +
   // 保存拡張子に直す。共有シートのファイル名と揃える)
   const downloadName = attachmentShareName(src, label, "録画");
+  // 繰り返し再生 (docs/134)。端末で 1 つの設定で、切り替えはその場で効く
+  const loop = useVideoLoop();
 
   // **書き出しの操作は動画の下に置く。** 横に並べると、<video> は w-full で
   // フレックス内で縮まず (intrinsic min-width)、iPhone の細い画面ではボタンが
@@ -53,6 +65,7 @@ export function VideoPlayer({ src, label, width = null }: VideoPlayerProps) {
       <video
         controls
         playsInline
+        loop={loop}
         preload="metadata"
         poster={`${src}?thumb=1`}
         src={src}
@@ -84,6 +97,7 @@ export function VideoPlayer({ src, label, width = null }: VideoPlayerProps) {
             保存
           </a>
         )}
+        <VideoLoopButton skin={NOTE_LOOP_SKIN} />
       </span>
       {error && <span className="text-sm text-red-700">{error}</span>}
     </span>

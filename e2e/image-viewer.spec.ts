@@ -713,6 +713,51 @@ test.describe('検索結果のスライドショー (動画)', () => {
     await expect(page.locator('[data-image-viewer]')).toBeVisible()
   })
 
+  // 繰り返し再生 (docs/134)。止めている間は繰り返し、スライドショーの再生中は
+  // 外して送りを優先する (繰り返すと再生の終わりが来ず、その動画で止まり続ける)
+  test('繰り返し再生を入れると止めている間は繰り返し、スライドショー中は次へ送る', async ({
+    page,
+  }) => {
+    // Arrange: 動画をペインで開く
+    const videoTile = await openVideoResults(page, '3')
+    await videoTile.click()
+    const pane = page.getByRole('region', { name: '画像の表示' })
+    const video = viewerVideo(pane)
+    await expect(video).toHaveAttribute('src', `${IMAGES_PATH}/${CLIP}`)
+    const loopButton = pane.getByRole('button', { name: '繰り返し再生' })
+    await expect(loopButton).toHaveAttribute('aria-pressed', 'false')
+
+    // Act: 繰り返しを入れる
+    await loopButton.click()
+
+    // Assert: 端末に覚え、動画は繰り返す (1.5 秒の動画が 3 秒たっても流れ続ける)
+    await expect(loopButton).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      await page.evaluate((key) => window.localStorage.getItem(key), 'qr-search:video-loop'),
+    ).toBe('1')
+    const isLooping = () => video.evaluate((el) => (el as HTMLVideoElement).loop)
+    await expect.poll(isLooping).toBe(true)
+    await page.waitForTimeout(3_000)
+    expect(await video.evaluate((el) => (el as HTMLVideoElement).paused)).toBe(false)
+    await expect(video).toHaveAttribute('src', `${IMAGES_PATH}/${CLIP}`)
+
+    // Act: ペインの ▶ (全画面のスライドショー)
+    await pane.getByRole('button', { name: 'スライドショー', exact: true }).click()
+
+    // Assert: 再生中は繰り返しを外し (釦も出さない)、動画の後に次の画像へ送る
+    // (一覧に出ている本文の動画にも同じ釦があるので、ビューアの中で数える)
+    await expect(
+      page.locator('[data-image-viewer]').getByRole('button', { name: '繰り返し再生' }),
+    ).toHaveCount(0)
+    const overlayVideo = viewerVideo(page)
+    await expect.poll(() => overlayVideo.evaluate((el) => (el as HTMLVideoElement).loop)).toBe(
+      false,
+    )
+    await expect(viewerImage(page)).toHaveAttribute('src', `${IMAGES_PATH}/${WIDE}`, {
+      timeout: SLIDE_WAIT_MS,
+    })
+  })
+
   test('スライドショーは動画を最後まで再生したら、間隔を待たずに次の画像へ送る', async ({
     page,
   }) => {

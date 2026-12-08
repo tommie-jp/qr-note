@@ -5,11 +5,13 @@ import { createPortal } from "react-dom";
 import { ClearIcon, OpenFullIcon } from "@/components/icons";
 import { PANE_BOX_CLASS } from "@/components/panes/paneBox";
 import type { ViewerTarget } from "@/lib/images/viewerNav";
+import { isViewerVideo } from "@/lib/images/viewerSource";
 import {
   OpenNoteLink,
   PlayPauseButton,
   StepButton,
   VIEWER_ROUND_BUTTON_CLASS,
+  ViewerLoopButton,
 } from "./ViewerControls";
 import { ViewerMedia, type ViewerMediaHandlers } from "./ViewerMedia";
 
@@ -80,6 +82,8 @@ export function ImageViewerPane({
         <OpenNoteLink href={target.href} onClose={onClose} />
         {/* ペインに出ている間は止まっている (再生は必ず全画面) */}
         <PlayPauseButton playing={false} onToggle={onTogglePlay} />
+        {/* 動画の繰り返し再生 (docs/134)。ペインでは常に止まっているので効く */}
+        {isViewerVideo(target.name) && <ViewerLoopButton />}
         <button
           type="button"
           aria-label="全画面で見る"
