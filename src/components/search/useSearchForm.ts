@@ -6,6 +6,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type MouseEvent,
+  type PointerEvent,
   useEffect,
   useRef,
   useState,
@@ -218,6 +219,10 @@ function useInputHandlers(
   }: FormParts<"setQuery" | "setIsFocused" | "inputRef" | "searchTyped" | "reloadLists" | "suggest">,
   keyActions: SuggestKeyActions,
 ) {
+  // 押し始めた時点で窓にフォーカスがあったか。フォーカスの無い窓を押すと
+  // focus → click の順に来て、focus が開いた一覧を click がすぐ閉じてしまう
+  // ので、「もう開いている窓をもう一度押した」とは押し始めで見分ける
+  const wasFocusedAtPress = useRef(false);
   return {
     onChange: (e: ChangeEvent<HTMLInputElement>) => {
       const value = e.target.value;
@@ -226,8 +231,20 @@ function useInputHandlers(
       searchTyped(value);
     },
     onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => suggest.handleKeyDown(e, keyActions),
-    onClick: (e: MouseEvent<HTMLInputElement>) =>
-      suggest.refresh(e.currentTarget.value, e.currentTarget.selectionStart ?? 0),
+    onPointerDown: (e: PointerEvent<HTMLInputElement>) => {
+      wasFocusedAtPress.current = document.activeElement === e.currentTarget;
+    },
+    // 開いているときにもう一度押したら閉じる (開閉の切り替え)。閉じている
+    // ときは押した位置のキャレットで候補を出し直す
+    onClick: (e: MouseEvent<HTMLInputElement>) => {
+      const isReclick = wasFocusedAtPress.current;
+      wasFocusedAtPress.current = false;
+      if (isReclick && suggest.dropdown !== null) {
+        suggest.dismiss();
+        return;
+      }
+      suggest.refresh(e.currentTarget.value, e.currentTarget.selectionStart ?? 0);
+    },
     // フォーカスしただけで候補を出す。窓が空なら登録パターンと
     // 最近の検索、打ちかけならその続き (docs/59-検索候補計画.md §1)
     onFocus: (e: FocusEvent<HTMLInputElement>) => {

@@ -77,6 +77,13 @@ export function useSuggestDropdown({
     setDropdown(null);
   };
 
+  // 利用者が閉じた (Escape・開いている窓をもう一度押す)。close と違い、
+  // 後からサーバの候補が届いても開き直さない
+  const dismiss = () => {
+    setDropdown(null);
+    setDismissed(true);
+  };
+
   // ☆ を押したら満杯だった。押せない見た目へ直す
   const markSavedFull = (dd: Dropdown) => {
     setDropdown(withSavedFull(dd));
@@ -128,8 +135,7 @@ export function useSuggestDropdown({
       }
       case "Escape":
         e.preventDefault();
-        setDropdown(null);
-        setDismissed(true);
+        dismiss();
         break;
     }
   };
@@ -139,6 +145,7 @@ export function useSuggestDropdown({
     refresh,
     showList,
     close,
+    dismiss,
     markSavedFull,
     reflectSaved,
     handleKeyDown,

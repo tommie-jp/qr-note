@@ -52,4 +52,40 @@ test.describe('検索画面', () => {
     await expect(results).toHaveAttribute('aria-busy', 'false')
     expect(await hasHorizontalScroll(page)).toBe(false)
   })
+
+  test('候補が開いているときに窓をもう一度押すと閉じ、さらに押すと開く', async ({ page }) => {
+    // Arrange
+    // キーワード候補 (is:todo など) は手元の DB の中身によらず出る
+    await page.goto('/')
+    await searchFor(page, 'is')
+    const box = searchBox(page)
+    const suggestions = page.locator('#search-suggestions')
+    await expect(suggestions).toBeVisible()
+
+    // Act / Assert — 開いた窓を押すと閉じる
+    await box.click()
+    await expect(suggestions).toBeHidden()
+    await expect(box).toHaveAttribute('aria-expanded', 'false')
+
+    // Act / Assert — 閉じた窓を押すと開き直す
+    await box.click()
+    await expect(suggestions).toBeVisible()
+    await expect(box).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  test('フォーカスの無い窓を押すと候補が開く (1 回目の押下では閉じない)', async ({ page }) => {
+    // Arrange
+    await page.goto('/')
+    await searchFor(page, 'is')
+    const box = searchBox(page)
+    const suggestions = page.locator('#search-suggestions')
+    await box.blur()
+    await expect(suggestions).toBeHidden()
+
+    // Act
+    await box.click()
+
+    // Assert
+    await expect(suggestions).toBeVisible()
+  })
 })

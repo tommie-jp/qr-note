@@ -91,6 +91,7 @@ function SearchQueryInput({
       onChange={handlers.onChange}
       onKeyDown={handlers.onKeyDown}
       {...compositionHandlers}
+      onPointerDown={handlers.onPointerDown}
       onClick={handlers.onClick}
       onFocus={handlers.onFocus}
       onBlur={handlers.onBlur}
