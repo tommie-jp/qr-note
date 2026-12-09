@@ -5,11 +5,13 @@ import "@atomic-editor/editor/styles.css";
 // 編集画面でもその CSS が要る。閲覧側 (MarkdownView) とは別の入り口なので
 // ここでも読み込む — 無いと数式が素の文字列として崩れて出る
 import "katex/dist/katex.min.css";
+import { EditorView } from "@codemirror/view";
 import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import {
   useContext,
   useEffect,
   useEffectEvent,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -59,6 +61,10 @@ export default function MemoEditorInner({
   const { ocr, tools, handleUpdate, toolbar, fileInputRef, handleFilePick } =
     useEditorWiring({ editorRef, wrapperRef, setError, hostEl });
   const { dropZone } = tools;
+  const extensions = useMemo(
+    () => [...tools.extensions, contentMinHeightTheme(minHeight)],
+    [tools.extensions, minHeight],
+  );
 
   return (
     <div ref={wrapperRef} className="space-y-2" {...dropZone.handlers}>
@@ -67,7 +73,7 @@ export default function MemoEditorInner({
           ref={editorRef}
           value={value}
           onChange={onChange}
-          extensions={tools.extensions}
+          extensions={extensions}
           autoFocus={autoFocus}
           minHeight={minHeight}
           placeholder="メモを入力して下さい。"
@@ -90,6 +96,14 @@ export default function MemoEditorInner({
       />
     </div>
   );
+}
+
+// minHeight の prop は外枠 (.cm-editor) にしか付かず、編集できる .cm-content は
+// 中身の行数ぶんの高さしかない。空き地は contenteditable の外なので、そこで
+// 右クリックしてもブラウザは「貼り付け」を出さない。.cm-content にも同じ
+// 最小の高さを付けて、枠全体を編集できる領域にする
+function contentMinHeightTheme(minHeight: string) {
+  return EditorView.theme({ ".cm-content, .cm-gutter": { minHeight } });
 }
 
 // 下部バーの差し込み口を申告し、マウント時に読み込み済みを親へ知らせる
