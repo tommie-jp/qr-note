@@ -11,7 +11,7 @@ import {
 } from "@/lib/images/viewerNav";
 import { requestLoadMore } from "../search/loadMore";
 import { playSharedVideoNow, unlockSharedVideo } from "./sharedVideo";
-import { openersInPage, targetOf } from "./viewerDom";
+import { nextTargetInPage, openersInPage, targetOf } from "./viewerDom";
 import {
   type MediaStatus,
   nextVisit,
@@ -159,7 +159,8 @@ export function useAwaitMoreResults({
 //
 // 動画は間隔ではなく**再生し終えたら**送る (docs/117 §8)。長い動画も
 // 最後まで見せる。再生できなかった動画 (settled) は画像と同じく間隔ぶん
-// 見せて送る。再生中の動画は待つ (始まらないときは ViewerVideo が見切る)
+// 見せて送る。再生中の動画は待つ (始まらないときは ViewerVideo が見切る)。
+// 次も動画なら終わってすぐ送る (動画の連続で間を空けない)
 export function useSlideshowTimer({
   playing,
   awaitingMore,
@@ -176,19 +177,13 @@ export function useSlideshowTimer({
   loopToFirst: () => void;
 }) {
   const intervalSec = useSlideshowInterval();
-  const delay =
-    current === null
-      ? null
-      : slideDelay({
-          isVideo: isViewerVideo(current.name),
-          settled: status.settled,
-          ended: status.ended,
-          intervalMs: intervalSec * 1000,
-          settleWaitMs: SETTLE_WAIT_MS,
-          endPauseMs: VIDEO_END_PAUSE_MS,
-        });
+  const { settled, ended } = status;
   useEffect(() => {
-    if (!playing || awaitingMore || delay === null) {
+    if (!playing || awaitingMore || current === null) {
+      return;
+    }
+    const delay = delayFor(current, settled, ended, intervalSec * 1000);
+    if (delay === null) {
       return;
     }
     const timer = setTimeout(() => {
@@ -197,5 +192,25 @@ export function useSlideshowTimer({
       }
     }, delay);
     return () => clearTimeout(timer);
-  }, [playing, delay, awaitingMore, current, advance, loopToFirst]);
+  }, [playing, awaitingMore, current, settled, ended, intervalSec, advance, loopToFirst]);
+}
+
+// いま出ている 1 枚を何 ms 見せるか。次の 1 枚は一覧の DOM から引くので、
+// 描画中ではなく effect の中で呼ぶ
+function delayFor(
+  current: ViewerTarget,
+  settled: boolean,
+  ended: boolean,
+  intervalMs: number,
+): number | null {
+  const next = nextTargetInPage(current);
+  return slideDelay({
+    isVideo: isViewerVideo(current.name),
+    settled,
+    ended,
+    intervalMs,
+    settleWaitMs: SETTLE_WAIT_MS,
+    endPauseMs: VIDEO_END_PAUSE_MS,
+    nextIsVideo: next !== null && isViewerVideo(next.name),
+  });
 }

@@ -16,7 +16,7 @@ import {
   useViewerPlayControls,
 } from "./useSlideshow";
 import type { ViewerMediaHandlers } from "./ViewerMedia";
-import { usePreloadNeighbors, useViewerKeys } from "./useViewerEffects";
+import { usePreloadNeighbors, usePreloadNextVideo, useViewerKeys } from "./useViewerEffects";
 
 interface ImageViewerState {
   current: ViewerTarget | null;
@@ -68,6 +68,7 @@ export function ImageViewerProvider({
 
   useScreenWakeLock(playing && current !== null);
   usePreloadNeighbors(current, playing);
+  usePreloadNextVideo(current, playing);
   useViewerKeys({ current, asOverlay, step, togglePlay });
 
   // Esc は覆いのときだけ。ペインは Esc を持たない流儀 (docs/86 §2) に合わせる

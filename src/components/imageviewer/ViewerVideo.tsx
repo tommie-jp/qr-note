@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { viewerMediaSrc, viewerPosterSrc } from "@/lib/images/viewerSource";
-import { sharedVideo } from "./sharedVideo";
+import { claimVideo, sharedVideo } from "./sharedVideo";
 
 // 再生が始まらないまま (読み込みが返らない・形式を再生できない) これだけ
 // 経ったら、読めなかったものとして親へ知らせる (スライドショーを止めない)
@@ -63,7 +63,10 @@ export function ViewerVideo({ name, loop, ...handlers }: ViewerVideoProps) {
     if (box === null) {
       return;
     }
-    const video = sharedVideo();
+    // スライドショーが裏で読ませておいた要素なら、それが表になって返る
+    // (sharedVideo.ts)。src は入れ直さない (入れ直すと頭から読み直す)
+    const src = viewerMediaSrc(name);
+    const video = claimVideo(src);
     // 外した後 (別の動画へ送った) に届く知らせを捨てる
     let alive = true;
     const notify = (pick: (h: Handlers) => void) => {
@@ -79,7 +82,11 @@ export function ViewerVideo({ name, loop, ...handlers }: ViewerVideoProps) {
     } else {
       video.poster = poster;
     }
-    video.src = viewerMediaSrc(name);
+    // 裏で読んでいる間に失敗していたら (error は済んでいて届かない)、
+    // 入れ直して失敗をここで受け取る
+    if (video.getAttribute("src") !== src || video.error !== null) {
+      video.src = src;
+    }
     // 前の動画で変えた再生速度は持ち越さない (音量はプレーヤーの好みとして残す)
     video.playbackRate = 1;
     video.muted = !handlersRef.current.sound;

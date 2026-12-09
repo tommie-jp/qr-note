@@ -62,7 +62,7 @@ test("先頭で前へ送ると、続きのページがあっても end", () => {
   expect(planStep(list, t("a", "1.jpg"), -1, true)).toEqual({ kind: "end" });
 });
 
-const DELAY = { intervalMs: 5000, settleWaitMs: 15000, endPauseMs: 800 };
+const DELAY = { intervalMs: 5000, settleWaitMs: 15000, endPauseMs: 800, nextIsVideo: false };
 
 test("画像は読み終えたら間隔、読み終わらなければ見切りの時間で送る", () => {
   expect(slideDelay({ ...DELAY, isVideo: false, settled: true, ended: false })).toBe(5000);
@@ -77,4 +77,14 @@ test("動画は再生中なら待ち、終わったら少しおいて送る", ()
 test("再生できなかった動画は画像と同じく間隔ぶん見せる。終わったほうが先", () => {
   expect(slideDelay({ ...DELAY, isVideo: true, settled: true, ended: false })).toBe(5000);
   expect(slideDelay({ ...DELAY, isVideo: true, settled: true, ended: true })).toBe(800);
+});
+
+test("動画のあとに動画が続くときは、終わったらすぐ送る (間を空けない)", () => {
+  const next = { ...DELAY, nextIsVideo: true };
+  expect(slideDelay({ ...next, isVideo: true, settled: false, ended: true })).toBe(0);
+  expect(slideDelay({ ...next, isVideo: true, settled: false, ended: false })).toBeNull();
+  // 再生できなかった動画は、次が動画でも間隔ぶん見せる
+  expect(slideDelay({ ...next, isVideo: true, settled: true, ended: false })).toBe(5000);
+  // 画像は次が動画でも変わらない
+  expect(slideDelay({ ...next, isVideo: false, settled: true, ended: false })).toBe(5000);
 });

@@ -73,7 +73,8 @@ export function planStep(
 // null は「まだ数えない」(再生中の動画は最後まで待つ)。
 //
 //   画像 … 原寸を読み終えたら間隔。読み終わらなければ settleWaitMs で見切る
-//   動画 … 再生し終えたら endPauseMs (最後のコマを見る間)。再生できなかったら
+//   動画 … 再生し終えたら endPauseMs (最後のコマを見る間)。次も動画なら間を
+//          置かずに送る (動画が続くときは間が「途切れ」に見える)。再生できなかったら
 //          画像と同じく間隔。再生中・始まる前は待つ (始まらないときは
 //          ViewerVideo が見切って settled にする)
 //
@@ -85,6 +86,8 @@ export interface SlideDelayInput {
   intervalMs: number;
   settleWaitMs: number;
   endPauseMs: number;
+  // 次の 1 枚も動画か
+  nextIsVideo: boolean;
 }
 
 export function slideDelay({
@@ -94,10 +97,11 @@ export function slideDelay({
   intervalMs,
   settleWaitMs,
   endPauseMs,
+  nextIsVideo,
 }: SlideDelayInput): number | null {
   if (isVideo) {
     if (ended) {
-      return endPauseMs;
+      return nextIsVideo ? 0 : endPauseMs;
     }
     return settled ? intervalMs : null;
   }

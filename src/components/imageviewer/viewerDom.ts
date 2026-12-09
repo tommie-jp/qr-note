@@ -1,4 +1,4 @@
-import type { ViewerTarget } from "@/lib/images/viewerNav";
+import { neighborTarget, type ViewerTarget } from "@/lib/images/viewerNav";
 
 // 一覧に並んでいる「押せる画像」を DOM の順で拾う (docs/116 §4)。
 // 無限スクロールは読み込んだページごとに別の一覧を描くので、どれか 1 つの
@@ -16,6 +16,11 @@ export function targetOf(el: HTMLElement): ViewerTarget {
     name: el.dataset.viewerImage ?? "",
     href: el.dataset.viewerHref ?? "",
   };
+}
+
+// 一覧で current の次に並ぶ 1 枚。末尾 (読み込み済みの範囲の) なら null
+export function nextTargetInPage(current: ViewerTarget): ViewerTarget | null {
+  return neighborTarget(openersInPage().map(targetOf), current, 1);
 }
 
 // ← → を受けるのは、焦点が「どこにも無い (body)」か、一覧・ビューアの中に
