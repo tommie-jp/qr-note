@@ -131,12 +131,14 @@
   },
   "overrides": {
     "katex": "$katex",
+    "css-what": "^8.1.0",
     "@tailwindcss/typography": {
       "postcss-selector-parser": "^6.1.6"
     },
     "generate-license-file": {
       "minimatch": "^11.0.9",
-      "glob": "^14.0.6"
+      "glob": "^14.0.6",
+      "tar": "^8.0.2"
     },
     "@prisma/config": {
       "effect": "^3.22.5"
