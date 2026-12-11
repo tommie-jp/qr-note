@@ -156,6 +156,11 @@ async function readFile(form: FormData): Promise<Parsed<ClipPayload>> {
   if (!(file instanceof File)) {
     return badRequest('file フィールドがありません')
   }
+  // 中身を写す前に見る。Content-Length の事前検査は chunked の要求では効かない
+  const maxBytes = maxUploadBytes()
+  if (file.size > maxBytes) {
+    return badRequest(tooLargeMessage(maxBytes))
+  }
   const bytes = new Uint8Array(await file.arrayBuffer())
   // 画像・動画以外 (音声・PDF・テキスト) は storeAttachment が受けてしまうので、
   // 振り分けに入る前に中身で断る。拡張が送るのは <img> の画像と <video> の動画だけ

@@ -111,12 +111,12 @@ export function cleanClipSource(raw: unknown): string | null {
 // そのまま残すので、`![](…)` に入れると `)` で記法の外へ抜けられ、末尾の `\` は
 // 閉じ括弧を打ち消す
 export function cleanClipMediaUrl(raw: unknown): string | null {
-  return (
-    cleanClipSource(raw)
-      ?.replaceAll('\\', '%5C')
-      .replaceAll('(', '%28')
-      .replaceAll(')', '%29') ?? null
-  )
+  const escaped = cleanClipSource(raw)
+    ?.replaceAll('\\', '%5C')
+    .replaceAll('(', '%28')
+    .replaceAll(')', '%29')
+  // 1 文字が 3 文字に伸びるので、上限はもう一度見る
+  return escaped === undefined || escaped.length > MAX_CLIP_SOURCE_LENGTH ? null : escaped
 }
 
 // 本文に貼る画像・動画 1 つ。url はサーバが発番した /api/images/<name> か、

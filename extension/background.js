@@ -27,6 +27,9 @@ const OK = { tone: 'ok', hideMs: SUCCESS_NOTICE_MS }
 // 送る前に見て、大きすぎる物を取り切ったり送ったりしない
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024
 const MAX_VIDEO_BYTES = 30 * 1024 * 1024
+// 画像・動画の取得を打ち切る時間。少しずつ返すサーバで「保存しています…」が残り続けない
+// ように (読み切るまでの全体に掛かる。fetch の signal は本文の読み取りも止める)
+const FETCH_TIMEOUT_MS = 60_000
 const WAIT = { tone: 'info', hideMs: 0 }
 
 // 動画のメニューは 2 つ (保存する・URL だけ)。同じ拡張の項目が 2 つ以上出るときは、
@@ -219,7 +222,10 @@ async function whileWaiting(tab, message, work) {
 // 取りに行かないようにする (docs/137 §4-3)。上限を超えたら読むのをやめる
 async function fetchMedia(url, maxBytes) {
   try {
-    const response = await fetch(url, { credentials: 'omit' })
+    const response = await fetch(url, {
+      credentials: 'omit',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    })
     if (!response.ok || response.body === null) {
       return { kind: 'failed' }
     }

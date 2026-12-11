@@ -191,6 +191,14 @@ describe('中身の検査', () => {
     expect(mocks.storeAttachment).not.toHaveBeenCalled()
   })
 
+  test('file が動画の上限 (30MB) を超えれば中身を読まずに 400', async () => {
+    const big = new Blob([new Uint8Array(30 * 1024 * 1024 + 1)])
+    const { status, body } = await envelope(await POST(clipRequest({ file: big })))
+    expect(status).toBe(400)
+    expect(body.error).toContain('30MB')
+    expect(mocks.storeAttachment).not.toHaveBeenCalled()
+  })
+
   test('画像でも動画でもなければ 400 (保存しない)', async () => {
     const { status, body } = await envelope(
       await POST(clipRequest({ file: new Blob([WAV_BYTES]) })),

@@ -89,6 +89,12 @@ describe('cleanClipMediaUrl', () => {
     )
   })
 
+  test('%xx で伸びた後も長さの上限を超えれば null', () => {
+    const url = `https://example.com/${'('.repeat(MAX_CLIP_SOURCE_LENGTH - 30)}`
+    expect(cleanClipSource(url)).not.toBeNull()
+    expect(cleanClipMediaUrl(url)).toBeNull()
+  })
+
   test('バックスラッシュも %xx にする (閉じ括弧を打ち消させない)', () => {
     expect(cleanClipMediaUrl('https://example.com/a.mp4?q=\\')).toBe('https://example.com/a.mp4?q=%5C')
   })
