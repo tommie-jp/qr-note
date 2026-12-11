@@ -29,6 +29,11 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: eslint
         update-types: ["version-update:semver-major"]
+      # zxing-wasm は public/zxing へ写す wasm の出どころ (scripts/assets.mjs)。JS 側は
+      # barcode-detector が抱える zxing-wasm なので、版は barcode-detector の依存と完全一致で
+      # 揃える。上だけ上げると JS と wasm の版がずれて読み取れなくなる (3.1.8 で E2E の
+      # scan-beep-scan が落ちた、2026-12-11)。barcode-detector を上げるときに手で合わせる
+      - dependency-name: zxing-wasm
   - package-ecosystem: github-actions
     directory: /
     schedule:
