@@ -17,6 +17,8 @@ const ICON = 'icon.png'
 const ACTION_OPEN = 'open'
 const ACTION_OPTIONS = 'options'
 const ACTION_NONE = 'none'
+// 成功の通知はこの時間で消す。失敗の通知は読んで手当てするまで残す
+const SUCCESS_NOTICE_MS = 4000
 
 // 動画のメニューは 2 つ (保存する・URL だけ)。同じ拡張の項目が 2 つ以上出るときは、
 // Chrome が拡張の名前の下にまとめる
@@ -128,13 +130,18 @@ async function clipXVideo(info, tab, mode) {
     notify('この動画は投稿できません', 'x.com の投稿の動画だけを扱います')
     return
   }
-  if (mode === 'save') {
-    notify('動画を保存しています…', 'X から取ってくるので少し待ちます')
-  }
+  const waiting = mode === 'save' ? notify('動画を保存しています…', 'X から取ってくるので少し待ちます') : null
   const form = newForm(tab, target.postUrl)
   form.append('xVideo', target.videoUrl)
   form.append('videoMode', mode)
-  await send(baseUrl, form)
+  try {
+    await send(baseUrl, form)
+  } finally {
+    // 結果の通知が出たら、待っている旨の通知は要らない
+    if (waiting !== null) {
+      chrome.notifications.clear(waiting)
+    }
+  }
 }
 
 // 画像は利用者の Cookie を付けずに取る。ページが指した URL へ、拡張が本人として
@@ -175,17 +182,22 @@ async function send(baseUrl, form) {
     notify('投稿できませんでした', body?.error ?? `HTTP ${response.status}`)
     return
   }
-  notify('QR-Note に投稿しました', '押すとノートを開きます', {
+  const id = notify('投稿しました', '押すとノートを開きます', {
     action: ACTION_OPEN,
     url: new URL(`/item/${body.data.itemId}`, baseUrl).href,
   })
+  // service worker はイベントの後もしばらく生きているので、数秒の待ちは間に合う
+  setTimeout(() => chrome.notifications.clear(id), SUCCESS_NOTICE_MS)
 }
 
+// 通知を出し、その id を返す (後で消すため)
 function notify(title, message, { action = ACTION_NONE, url = '' } = {}) {
-  chrome.notifications.create(`${Date.now()}|${action}|${url}`, {
+  const id = `${Date.now()}|${action}|${url}`
+  chrome.notifications.create(id, {
     type: 'basic',
     iconUrl: ICON,
     title,
     message,
   })
+  return id
 }
