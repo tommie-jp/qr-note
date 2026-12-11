@@ -10,13 +10,16 @@ import { apiFail, apiOk } from '@/lib/route/respond'
 import {
   maxAttachmentBytes,
   megabytesLabel,
+  maxUploadBytes,
   MULTIPART_OVERHEAD_BYTES,
   tooLargeMessage,
 } from '@/lib/uploads/limits'
 import { checkUploadRequest } from '@/lib/uploads/request'
 import { sniffImageFormat } from '@/lib/uploads/sniff/image'
+import { sniffVideoFormat } from '@/lib/uploads/sniff/video'
 import {
   buildClipMemo,
+  cleanClipMediaUrl,
   cleanClipSource,
   cleanClipTitle,
   parseClipXVideo,
@@ -24,9 +27,10 @@ import {
 import { type ClipPayload, storeClipMedia } from '@/lib/webClip/clipMedia'
 
 // Web 画像の投稿 (docs/137)。ブラウザ拡張の右クリック「QR-Note へ投稿する」から
-// 画像 1 枚か X の動画 1 本を受け取り、それを貼ったノートを 1 件作る。
+// 画像 1 枚か動画 1 本を受け取り、それを貼ったノートを 1 件作る。
 //
-//   画像    … file にバイト列。保存して貼る
+//   画像・Web の動画 … file にバイト列 (GIF・mp4・webm なども)。保存して貼る
+//   Web の動画の URL … videoUrl。保存せず URL を貼る (§3-6)
 //   X の動画 … xVideo に投稿の URL、videoMode に save (mp4 を取って保存) か
 //              link (保存せず投稿の URL を貼る)。動画の本体はサーバが X から取る
 //              (§3-5。拡張は blob: の動画を読めない)
@@ -45,14 +49,13 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!guard.ok) {
     return guard.response
   }
-  // 拡張から送られてくる最大の物は画像 (動画は投稿の URL しか送られない)。
-  // 本文の上限も画像の上限にする (動画の 30MB ではない)
-  const maxBytes = maxAttachmentBytes()
-  const rejection = checkClipRequest(request, maxBytes)
+  // 拡張から送られてくる最大の物は Web の動画 (30MB)。画像の上限 (10MB) は
+  // 中身を見てから readFile で掛ける
+  const rejection = checkClipRequest(request, maxUploadBytes())
   if (rejection) {
     return rejection
   }
-  const clip = await readClip(request, maxBytes)
+  const clip = await readClip(request)
   if (!clip.ok) {
     return clip.response
   }
@@ -89,19 +92,18 @@ function badRequest<T>(message: string): Parsed<T> {
   return { ok: false, response: apiFail(message, 400) }
 }
 
-async function readClip(request: Request, maxBytes: number): Promise<Parsed<ClipBody>> {
+async function readClip(request: Request): Promise<Parsed<ClipBody>> {
   const form = await parseFormBody(request, {
     log: 'Web 画像の投稿の multipart 解析に失敗しました:',
     message:
       '投稿に失敗しました (本文が最後まで届きませんでした)。' +
-      `画像が大きすぎる可能性があります (最大 ${megabytesLabel(maxBytes)})`,
+      `大きすぎる可能性があります (画像は ${megabytesLabel(maxAttachmentBytes())}・` +
+      `動画は ${megabytesLabel(maxUploadBytes())} まで)`,
   })
   if (!form.ok) {
     return form
   }
-  const payload = form.value.has('xVideo')
-    ? readXVideo(form.value)
-    : await readImage(form.value, maxBytes)
+  const payload = await readPayload(form.value)
   if (!payload.ok) {
     return payload
   }
@@ -129,21 +131,45 @@ function readXVideo(form: FormData): Parsed<ClipPayload> {
   return { ok: true, value: { kind: 'x-video', video, mode: mode as 'save' | 'link' } }
 }
 
-async function readImage(form: FormData, maxBytes: number): Promise<Parsed<ClipPayload>> {
+//   xVideo   … X の投稿の動画 (§3-5)
+//   videoUrl … X 以外の Web の動画を URL だけで (§3-6)
+//   file     … 拡張が取った画像か動画
+function readPayload(form: FormData): Promise<Parsed<ClipPayload>> | Parsed<ClipPayload> {
+  if (form.has('xVideo')) {
+    return readXVideo(form)
+  }
+  if (form.has('videoUrl')) {
+    return readVideoLink(form)
+  }
+  return readFile(form)
+}
+
+function readVideoLink(form: FormData): Parsed<ClipPayload> {
+  const url = cleanClipMediaUrl(form.get('videoUrl'))
+  return url === null
+    ? badRequest('動画の URL ではありません (http / https の動画だけを扱います)')
+    : { ok: true, value: { kind: 'link', url } }
+}
+
+async function readFile(form: FormData): Promise<Parsed<ClipPayload>> {
   const file = form.get('file')
   if (!(file instanceof File)) {
     return badRequest('file フィールドがありません')
   }
-  if (file.size > maxBytes) {
-    return badRequest(tooLargeMessage(maxBytes))
-  }
   const bytes = new Uint8Array(await file.arrayBuffer())
-  // 画像以外 (動画・音声・PDF・テキスト) は storeAttachment が受けてしまうので、
-  // 振り分けに入る前に中身で断る。拡張が送るのは <img> の画像だけのはず
-  if (sniffImageFormat(bytes) === null) {
-    return badRequest('画像ではないので投稿できません')
+  // 画像・動画以外 (音声・PDF・テキスト) は storeAttachment が受けてしまうので、
+  // 振り分けに入る前に中身で断る。拡張が送るのは <img> の画像と <video> の動画だけ
+  if (sniffVideoFormat(bytes) !== null) {
+    return { ok: true, value: { kind: 'file', bytes, isVideo: true } }
   }
-  return { ok: true, value: { kind: 'image', bytes } }
+  if (sniffImageFormat(bytes) === null) {
+    return badRequest('画像か動画ではないので投稿できません')
+  }
+  const maxImageBytes = maxAttachmentBytes()
+  if (bytes.byteLength > maxImageBytes) {
+    return badRequest(tooLargeMessage(maxImageBytes))
+  }
+  return { ok: true, value: { kind: 'file', bytes, isVideo: false } }
 }
 
 // ノートの作成に失敗すると、保存した画像は本文から参照されずに残る。

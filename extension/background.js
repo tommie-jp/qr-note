@@ -1,10 +1,12 @@
 // 画像・動画の右クリックに QR-Note への投稿を足し、押されたら QR-Note の
 // /api/clip に送る (docs/137 §2・§3・§3-5)。
 //
-//   画像       … 拡張が画像を取って送る
-//   X の動画   … 投稿の URL と何本目かだけを送り、保存ならサーバが X から mp4 を取る
-//                (X の動画は blob: で流し込まれていて拡張からは読めない)
-import { clipSourceUrl, fetchableImageUrl, originalImageUrl, xVideoTarget } from './sourceUrl.js'
+//   画像         … 拡張が画像を取って送る (GIF・WebP・AVIF なども。形式はサーバが中身で見る)
+//   X の動画     … 投稿の URL と何本目かだけを送り、保存ならサーバが X から mp4 を取る
+//                  (X の動画は blob: で流し込まれていて拡張からは読めない。GIF も同じ)
+//   Web の動画   … <video> の src が http(s) なら、保存は拡張が取って送り、URL だけは
+//                  その URL を送る (§3-6)。X でも投稿を突き止められなければこちら
+import { clipSourceUrl, fetchableMediaUrl, originalImageUrl, xVideoTarget } from './sourceUrl.js'
 import { showToast } from './toast.js'
 
 const MENU_IMAGE = 'qr-note-clip'
@@ -21,6 +23,10 @@ const ACTION_NONE = 'none'
 // 成功の知らせはこの時間で消す。失敗の知らせは読んで手当てするまで (× で閉じるまで) 残す
 const SUCCESS_NOTICE_MS = 4000
 const OK = { tone: 'ok', hideMs: SUCCESS_NOTICE_MS }
+// サーバの上限と揃える (lib/uploads/limits.ts の MAX_IMAGE_BYTES・MAX_VIDEO_BYTES)。
+// 送る前に見て、大きすぎる物を取り切ったり送ったりしない
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024
+const MAX_VIDEO_BYTES = 30 * 1024 * 1024
 const WAIT = { tone: 'info', hideMs: 0 }
 
 // 動画のメニューは 2 つ (保存する・URL だけ)。同じ拡張の項目が 2 つ以上出るときは、
@@ -44,8 +50,8 @@ chrome.runtime.onInstalled.addListener(() => {
 
 const HANDLERS = {
   [MENU_IMAGE]: clipImage,
-  [MENU_VIDEO_SAVE]: (info, tab) => clipXVideo(info, tab, 'save'),
-  [MENU_VIDEO_LINK]: (info, tab) => clipXVideo(info, tab, 'link'),
+  [MENU_VIDEO_SAVE]: (info, tab) => clipVideo(info, tab, 'save'),
+  [MENU_VIDEO_LINK]: (info, tab) => clipVideo(info, tab, 'link'),
 }
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
@@ -109,18 +115,31 @@ async function clipImage(info, tab) {
     return
   }
   const imageUrl = originalImageUrl(info.srcUrl)
-  if (!fetchableImageUrl(imageUrl)) {
+  if (!fetchableMediaUrl(imageUrl)) {
     notify(tab, 'この画像は投稿できません', 'http / https の画像だけを扱います')
     return
   }
-  const image = await fetchImage(imageUrl)
-  if (image === null) {
-    notify(tab, '画像を取得できませんでした', imageUrl)
+  const image = await fetchMedia(imageUrl, MAX_IMAGE_BYTES)
+  if (image.kind !== 'ok') {
+    notifyFetchFailure(tab, image, '画像', imageUrl)
     return
   }
-  const form = newForm(tab, clipSourceUrl({ linkUrl: info.linkUrl, pageUrl: info.pageUrl ?? tab?.url }))
-  form.append('file', image, 'clip')
+  const form = newForm(tab, pageSource(info, tab))
+  form.append('file', image.blob, 'clip')
   await send(tab, baseUrl, form)
+}
+
+function pageSource(info, tab) {
+  return clipSourceUrl({ linkUrl: info.linkUrl, pageUrl: info.pageUrl ?? tab?.url })
+}
+
+function notifyFetchFailure(tab, result, what, url) {
+  if (result.kind === 'too-large') {
+    const max = what === '動画' ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES
+    notify(tab, `${what}が大きすぎます (最大 ${max / 1024 / 1024}MB)`, url)
+  } else {
+    notify(tab, `${what}を取得できませんでした`, url)
+  }
 }
 
 // x.com の content script (xContextMenu.js) が右クリックの時に控えた投稿を聞く。
@@ -133,41 +152,104 @@ async function askLastVideo(tab, frameId) {
   }
 }
 
-async function clipXVideo(info, tab, mode) {
+async function clipVideo(info, tab, mode) {
   const baseUrl = await loadBaseUrl(tab)
   if (baseUrl === null) {
     return
   }
   const lastVideo = tab?.id === undefined ? null : await askLastVideo(tab, info.frameId ?? 0)
   const target = xVideoTarget(lastVideo, info.pageUrl ?? tab?.url)
-  if (target === null) {
-    notify(tab, 'この動画は投稿できません', 'x.com の投稿の動画だけを扱います')
-    return
+  if (target !== null) {
+    await clipXVideo(tab, baseUrl, target, mode)
+  } else {
+    await clipWebVideo(info, tab, baseUrl, mode)
   }
-  const waiting =
-    mode === 'save' ? await notify(tab, '動画を保存しています…', 'X から取ってくるので少し待ちます', WAIT) : null
+}
+
+async function clipXVideo(tab, baseUrl, target, mode) {
   const form = newForm(tab, target.postUrl)
   form.append('xVideo', target.videoUrl)
   form.append('videoMode', mode)
-  try {
+  if (mode === 'link') {
     await send(tab, baseUrl, form)
+    return
+  }
+  await whileWaiting(tab, 'X から取ってくるので少し待ちます', () => send(tab, baseUrl, form))
+}
+
+// X 以外の動画 (§3-6)。<video> の src が http(s) のときだけ扱える。blob: や
+// MediaSource で流す動画 (YouTube など) はページの中でしか読めない
+async function clipWebVideo(info, tab, baseUrl, mode) {
+  const videoUrl = info.srcUrl
+  if (!fetchableMediaUrl(videoUrl)) {
+    notify(tab, 'この動画は投稿できません', 'ページの中だけで再生される動画 (blob:) は取れません')
+    return
+  }
+  const form = newForm(tab, pageSource(info, tab))
+  if (mode === 'link') {
+    form.append('videoUrl', videoUrl)
+    await send(tab, baseUrl, form)
+    return
+  }
+  await whileWaiting(tab, '動画を取ってくるので少し待ちます', async () => {
+    const video = await fetchMedia(videoUrl, MAX_VIDEO_BYTES)
+    if (video.kind !== 'ok') {
+      notifyFetchFailure(tab, video, '動画', videoUrl)
+      return
+    }
+    form.append('file', video.blob, 'clip')
+    await send(tab, baseUrl, form)
+  })
+}
+
+// 「動画を保存しています…」を出して work を待つ。結果の知らせはページでは置き換わるが、
+// OS の通知に回ったときは残るので消す
+async function whileWaiting(tab, message, work) {
+  const waiting = await notify(tab, '動画を保存しています…', message, WAIT)
+  try {
+    await work()
   } finally {
-    // 結果が出たら、待っている旨の OS の通知は要らない (ページの知らせは結果で置き換わる)
     if (waiting !== null) {
       chrome.notifications.clear(waiting)
     }
   }
 }
 
-// 画像は利用者の Cookie を付けずに取る。ページが指した URL へ、拡張が本人として
-// 取りに行かないようにする (docs/137 §4-3)
-async function fetchImage(imageUrl) {
+// 画像・動画は利用者の Cookie を付けずに取る。ページが指した URL へ、拡張が本人として
+// 取りに行かないようにする (docs/137 §4-3)。上限を超えたら読むのをやめる
+async function fetchMedia(url, maxBytes) {
   try {
-    const response = await fetch(imageUrl, { credentials: 'omit' })
-    return response.ok ? await response.blob() : null
+    const response = await fetch(url, { credentials: 'omit' })
+    if (!response.ok || response.body === null) {
+      return { kind: 'failed' }
+    }
+    if (Number(response.headers.get('content-length') ?? 0) > maxBytes) {
+      await response.body.cancel().catch(() => {})
+      return { kind: 'too-large' }
+    }
+    const blob = await readBounded(response, maxBytes)
+    return blob === null ? { kind: 'too-large' } : { kind: 'ok', blob }
   } catch (error) {
-    console.warn('画像の取得に失敗しました', imageUrl, error)
-    return null
+    console.warn('画像・動画の取得に失敗しました', url, error)
+    return { kind: 'failed' }
+  }
+}
+
+async function readBounded(response, maxBytes) {
+  const reader = response.body.getReader()
+  const chunks = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) {
+      return new Blob(chunks, { type: response.headers.get('content-type') ?? '' })
+    }
+    total += value.byteLength
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {})
+      return null
+    }
+    chunks.push(value)
   }
 }
 
@@ -195,7 +277,7 @@ async function send(tab, baseUrl, form) {
   }
   if (!response.ok || !body?.success) {
     // nginx が手前で断ると本文は HTML で、理由が載らない
-    const tooLarge = response.status === 413 ? '画像が大きすぎます (最大 10MB)' : null
+    const tooLarge = response.status === 413 ? '大きすぎます (画像は 10MB・動画は 30MB まで)' : null
     notify(tab, '投稿できませんでした', body?.error ?? tooLarge ?? `HTTP ${response.status}`)
     return
   }

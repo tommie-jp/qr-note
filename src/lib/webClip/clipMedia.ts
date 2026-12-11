@@ -1,6 +1,7 @@
 // Web 画像の投稿で受け取った物を保存し、本文に貼る物を返す (docs/137 §4・§3-5)。
 //
-//   image   … 拡張が取った画像のバイト列。保存して /api/images/<name> を貼る
+//   file    … 拡張が取った画像か動画のバイト列。保存して /api/images/<name> を貼る
+//   link    … X 以外の Web の動画の URL。保存せずそのまま貼る (docs/137 §3-6)
 //   x-video … X の投稿の動画。save はサーバが mp4 を取って保存し、link は保存せず
 //             投稿の URL を貼る (閲覧が X の動画として描く。docs/133 §9)
 import 'server-only'
@@ -12,7 +13,8 @@ import type { ClipMedia, ClipXVideo } from './clipMemo'
 import { fetchXVideo } from './xVideo'
 
 export type ClipPayload =
-  | { readonly kind: 'image'; readonly bytes: Uint8Array<ArrayBuffer> }
+  | { readonly kind: 'file'; readonly bytes: Uint8Array<ArrayBuffer>; readonly isVideo: boolean }
+  | { readonly kind: 'link'; readonly url: string }
   | { readonly kind: 'x-video'; readonly video: ClipXVideo; readonly mode: 'save' | 'link' }
 
 export type ClipMediaResult =
@@ -27,13 +29,18 @@ export async function storeClipMedia(
   payload: ClipPayload,
   photoMeta: PhotoMetaSource,
 ): Promise<ClipMediaResult> {
-  if (payload.kind === 'image') {
+  if (payload.kind === 'file') {
+    // 動画は storeAttachment が maxBytes より先に振り分け、動画の上限 (30MB) で見る
     const stored = await storeAttachment(payload.bytes, {
       fileName: null,
       maxBytes: maxAttachmentBytes(),
       photoMeta,
     })
-    return stored.ok ? { ok: true, media: { url: stored.url, alt: '' } } : fail(400, stored.reason)
+    const alt = payload.isVideo ? 'video' : ''
+    return stored.ok ? { ok: true, media: { url: stored.url, alt } } : fail(400, stored.reason)
+  }
+  if (payload.kind === 'link') {
+    return { ok: true, media: { url: payload.url, alt: '' } }
   }
   if (payload.mode === 'link') {
     return { ok: true, media: { url: payload.video.url, alt: '' } }

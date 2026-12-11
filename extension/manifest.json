@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "QR-Note へ投稿",
   "description": "Web ページの画像を右クリックで QR-Note のノートにする (docs/137)",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyGGSWWAzXGV3t5rtxLn/wzvWs71e4zLA/NHj+k4FIHmeuQBqKogk/t6mNLAaglJ/6NdhOMndbM6kSXdBx9646DybOFEqcgglBvBZasQIRH/9s0MBgmoe/7GuMK1UrjuvZiRg3+dw+ejZXlaYDZsBLVo5aKc8CyWnIqLI3OsczNKZLmvVSG0jkSKjc5enUNDnDB3AST92zyy6MrF/PtO3371TWV4I0aPy3WrdSgtMqheLrnVLzyDkr0qvzaESLvjAhszVbSREcCQLgEnQpKU/KVo3mBGnkqcC8OE8SjbNinsfUAV/XZ2lEvNreB94rwPQaIMNPTMMqKKYqgav+3NZ/QIDAQAB",
   "minimum_chrome_version": "120",
   "permissions": [

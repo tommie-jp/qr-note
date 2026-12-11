@@ -44,9 +44,9 @@ export function originalImageUrl(srcUrl) {
   return url.href
 }
 
-// 拡張が取りに行ってよい画像の URL か。data: や blob: は初版では扱わない
+// 拡張が取りに行ってよい画像・動画の URL か。data: や blob: は扱わない
 // (blob: はページの中でしか読めない)。file: や chrome: は取りに行かせない
-export function fetchableImageUrl(srcUrl) {
+export function fetchableMediaUrl(srcUrl) {
   const url = parseUrl(srcUrl)
   return url !== null && FETCHABLE_PROTOCOLS.has(url.protocol)
 }

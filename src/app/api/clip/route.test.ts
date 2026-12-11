@@ -81,6 +81,7 @@ interface ClipFields {
   source?: string
   xVideo?: string
   videoMode?: string
+  videoUrl?: string
 }
 
 function clipRequest(
@@ -93,6 +94,7 @@ function clipRequest(
   if (fields.source !== undefined) form.set('source', fields.source)
   if (fields.xVideo !== undefined) form.set('xVideo', fields.xVideo)
   if (fields.videoMode !== undefined) form.set('videoMode', fields.videoMode)
+  if (fields.videoUrl !== undefined) form.set('videoUrl', fields.videoUrl)
   return new Request('http://localhost/api/clip', {
     method: 'POST',
     body: form,
@@ -163,11 +165,11 @@ describe('断る順 (デモ → ログイン → 口の有効化 → Origin → 
     expect(mocks.storeAttachment).not.toHaveBeenCalled()
   })
 
-  test('Content-Length が画像の上限を超えれば本文を読まず 413', async () => {
+  test('Content-Length が動画の上限を超えれば本文を読まず 413', async () => {
     const request = clipRequest(undefined, {
       origin: EXTENSION,
       'sec-fetch-site': 'none',
-      'content-length': String(10 * 1024 * 1024 + MULTIPART_OVERHEAD_BYTES + 1),
+      'content-length': String(30 * 1024 * 1024 + MULTIPART_OVERHEAD_BYTES + 1),
     })
     const response = await POST(request)
     expect(response.status).toBe(413)
@@ -181,12 +183,20 @@ describe('中身の検査', () => {
     expect(response.status).toBe(400)
   })
 
-  test('画像でなければ 400 (保存しない)', async () => {
+  test('画像の上限 (10MB) を超える画像は 400 (動画の 30MB までは受けない)', async () => {
+    const big = Buffer.concat([PNG_BYTES, Buffer.alloc(10 * 1024 * 1024)])
+    const { status, body } = await envelope(await POST(clipRequest({ file: new Blob([big]) })))
+    expect(status).toBe(400)
+    expect(body.error).toContain('10MB')
+    expect(mocks.storeAttachment).not.toHaveBeenCalled()
+  })
+
+  test('画像でも動画でもなければ 400 (保存しない)', async () => {
     const { status, body } = await envelope(
       await POST(clipRequest({ file: new Blob([WAV_BYTES]) })),
     )
     expect(status).toBe(400)
-    expect(body.error).toBe('画像ではないので投稿できません')
+    expect(body.error).toBe('画像か動画ではないので投稿できません')
     expect(mocks.storeAttachment).not.toHaveBeenCalled()
     expect(mocks.saveNote).not.toHaveBeenCalled()
   })
@@ -319,6 +329,44 @@ describe('X の動画', () => {
     ]) {
       const response = await POST(clipRequest(fields))
       expect(response.status, JSON.stringify(fields)).toBe(400)
+    }
+    expect(mocks.saveNote).not.toHaveBeenCalled()
+  })
+})
+
+// X 以外の Web の動画 (docs/137 §3-6)。保存は拡張が取った mp4 などを file で送り、
+// URL だけは videoUrl で送る
+describe('Web の動画', () => {
+  const MP4 = mp4WithHandlers('isom', ['vide', 'soun'])
+  const VIDEO_URL = '/api/images/0193a0b0-0000-7000-8000-000000000003.mp4'
+
+  test('file が動画なら保存して ![video](…) を貼る', async () => {
+    mocks.storeAttachment.mockResolvedValue({ ok: true, url: VIDEO_URL, name: 'v.mp4', isImage: false })
+    const response = await POST(
+      clipRequest({ file: new Blob([new Uint8Array(MP4)]), source: 'https://example.com/page' }),
+    )
+    expect(response.status).toBe(201)
+    expect(mocks.storeAttachment).toHaveBeenCalledTimes(1)
+    expect(mocks.saveNote.mock.calls[0][1]).toBe(
+      `![video](${VIDEO_URL})\n\n出典: <https://example.com/page>\n\n#webclip\n`,
+    )
+  })
+
+  test('videoUrl は保存せず、記法から抜けない形にして貼る', async () => {
+    const response = await POST(
+      clipRequest({ videoUrl: 'https://example.com/v/a b(1).mp4?x=)![p](javascript:1)' }),
+    )
+    expect(response.status).toBe(201)
+    expect(mocks.storeAttachment).not.toHaveBeenCalled()
+    expect(mocks.saveNote.mock.calls[0][1]).toBe(
+      '![](https://example.com/v/a%20b%281%29.mp4?x=%29![p]%28javascript:1%29)\n\n#webclip\n',
+    )
+  })
+
+  test('http / https でない videoUrl は 400', async () => {
+    for (const videoUrl of ['javascript:alert(1)', 'blob:https://example.com/1', 'data:video/mp4,']) {
+      const response = await POST(clipRequest({ videoUrl }))
+      expect(response.status, videoUrl).toBe(400)
     }
     expect(mocks.saveNote).not.toHaveBeenCalled()
   })

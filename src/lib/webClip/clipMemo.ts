@@ -106,6 +106,13 @@ export function cleanClipSource(raw: unknown): string | null {
   return href.length > MAX_CLIP_SOURCE_LENGTH ? null : href
 }
 
+// X 以外の Web の動画を「URL だけ」で貼るときの URL (docs/137 §3-6)。検査は出典と
+// 同じで、加えて括弧を %xx にする。URL.href は ( ) をそのまま残すので、`![](…)` に
+// 入れると `)` で記法の外へ抜けられる
+export function cleanClipMediaUrl(raw: unknown): string | null {
+  return cleanClipSource(raw)?.replaceAll('(', '%28').replaceAll(')', '%29') ?? null
+}
+
 // 本文に貼る画像・動画 1 つ。url はサーバが発番した /api/images/<name> か、
 // parseClipXVideo が組み直した X の投稿の URL なので、打ち消さずに入れてよい
 export interface ClipMedia {

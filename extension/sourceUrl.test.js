@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { clipSourceUrl, fetchableImageUrl, originalImageUrl, xVideoTarget } from './sourceUrl.js'
+import { clipSourceUrl, fetchableMediaUrl, originalImageUrl, xVideoTarget } from './sourceUrl.js'
 
 const MEDIA = 'https://pbs.twimg.com/media/BhxWutnCEAAtEQ6'
 
@@ -38,10 +38,10 @@ describe('originalImageUrl (X の画像を原寸に直す)', () => {
   })
 })
 
-describe('fetchableImageUrl (取りに行ってよい画像の URL か)', () => {
+describe('fetchableMediaUrl (取りに行ってよい画像・動画の URL か)', () => {
   test('http / https だけ', () => {
-    expect(fetchableImageUrl('https://a.example/x.jpg')).toBe(true)
-    expect(fetchableImageUrl('http://a.example/x.jpg')).toBe(true)
+    expect(fetchableMediaUrl('https://a.example/x.jpg')).toBe(true)
+    expect(fetchableMediaUrl('http://a.example/x.jpg')).toBe(true)
   })
 
   test('data: blob: file: chrome: などは取らない', () => {
@@ -53,7 +53,7 @@ describe('fetchableImageUrl (取りに行ってよい画像の URL か)', () => 
       'not a url',
       undefined,
     ]) {
-      expect(fetchableImageUrl(url), String(url)).toBe(false)
+      expect(fetchableMediaUrl(url), String(url)).toBe(false)
     }
   })
 })

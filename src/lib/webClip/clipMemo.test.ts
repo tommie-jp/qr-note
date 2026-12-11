@@ -3,6 +3,7 @@ import { memoSummary } from '@/lib/markdown/memoSummary'
 import { extractTags } from '@/lib/markdown/tags/tags'
 import {
   buildClipMemo,
+  cleanClipMediaUrl,
   cleanClipSource,
   cleanClipTitle,
   parseClipXVideo,
@@ -77,6 +78,21 @@ describe('cleanClipTitle', () => {
   test('とても長い題も、先に切ってから処理する (全体を正規表現に掛けない)', () => {
     const title = cleanClipTitle('#'.repeat(5_000_000))
     expect(Array.from(title ?? '')).toHaveLength(MAX_CLIP_TITLE_LENGTH)
+  })
+})
+
+describe('cleanClipMediaUrl', () => {
+  test('括弧も %xx にして、![](…) の外へ抜けないようにする', () => {
+    expect(cleanClipMediaUrl('https://example.com/a(1).mp4')).toBe('https://example.com/a%281%29.mp4')
+    expect(cleanClipMediaUrl('https://example.com/a.mp4?q=)![x](y)')).toBe(
+      'https://example.com/a.mp4?q=%29![x]%28y%29',
+    )
+  })
+
+  test('出典と同じく http / https 以外・資格情報つきは null', () => {
+    expect(cleanClipMediaUrl('blob:https://example.com/1')).toBeNull()
+    expect(cleanClipMediaUrl('https://u:p@example.com/a.mp4')).toBeNull()
+    expect(cleanClipMediaUrl(undefined)).toBeNull()
   })
 })
 
