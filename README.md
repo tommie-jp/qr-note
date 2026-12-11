@@ -479,6 +479,13 @@ URL (`/item/1003`) は印刷済みの QR のために残してあり、`src/prox
 **ログアウトは完全ではない**。ブラウザはパスワードを記憶したままなので、
 同じ端末では入力なしで入り直せる。断ち切るにはブラウザを閉じる。
 
+## Web 画像の投稿 (Chrome 拡張)
+
+PC の Chrome / Edge で、Web ページの画像を右クリックしてノートにする拡張を
+`extension/` に置いている。入れ方は [extension/README.md](extension/README.md)、
+設計は [docs/137](docs/137-Web画像の投稿拡張計画.md)。受け口は `POST /api/clip` で、
+`.env` の `CLIP_EXTENSION_ORIGIN` が拡張 ID と一致するまで閉じている。
+
 ## PWA (ホーム画面へのインストール)
 
 manifest・アイコンに加えて Service Worker (`public/sw.js`) を持つ。圏外では

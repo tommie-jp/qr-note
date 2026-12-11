@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <title>QR-Note へ投稿 — 設定</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
+      label { display: block; font-weight: 600; margin-top: 1.5rem; }
+      input { width: 100%; box-sizing: border-box; padding: 0.4rem; font-size: 1rem; }
+      code { background: #f3f4f6; padding: 0.1rem 0.3rem; border-radius: 4px; word-break: break-all; }
+      #status { min-height: 1.6em; }
+      .error { color: #b91c1c; }
+      .ok { color: #15803d; }
+    </style>
+  </head>
+  <body>
+    <h1>QR-Note へ投稿 — 設定</h1>
+
+    <form id="form">
+      <label for="baseUrl">QR-Note の URL</label>
+      <input id="baseUrl" type="url" placeholder="https://qr.example.com" required />
+      <p>https の URL か、手元の確認用の <code>http://localhost:3000</code> を入れます。</p>
+      <button type="submit">保存</button>
+      <p id="status" role="status"></p>
+    </form>
+
+    <h2>サーバ側の設定</h2>
+    <p>
+      QR-Note の <code>.env</code> に次の 1 行を足してください。足すまで投稿は
+      「Web 画像の投稿は有効になっていません」で断られます。
+    </p>
+    <p><code id="envLine"></code></p>
+    <p>使う前に、同じブラウザで QR-Note にログインしておきます。</p>
+
+    <script src="options.js" type="module"></script>
+  </body>
+</html>

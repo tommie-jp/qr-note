@@ -103,7 +103,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.{ts,tsx}'],
+    // extension/ は Web 画像の投稿の拡張 (docs/137 §3)。ビルドしない素の JS なので .js
+    include: ['src/**/*.test.{ts,tsx}', 'extension/**/*.test.js'],
     onConsoleLog: (log, type, entity) =>
       isIntentionalLog(log, type, entity) ? false : undefined,
     coverage: {
