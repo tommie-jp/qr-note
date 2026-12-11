@@ -217,7 +217,7 @@ describe('投稿できたとき', () => {
     expect(body).toEqual({ success: true, data: { itemId }, error: null })
     expect(itemId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     expect(memo).toBe(
-      `♯ 題 ♯タグ\n\n![](${IMAGE_URL})\n\n出典: <https://x.com/u/status/1>\n`,
+      `♯ 題 ♯タグ\n\n![](${IMAGE_URL})\n\n出典: <https://x.com/u/status/1>\n\n#webclip\n`,
     )
     expect(base).toEqual({ kind: 'new' })
     expect(checkpoint).toBe(false)
@@ -236,7 +236,7 @@ describe('投稿できたとき', () => {
       clipRequest({ file: new Blob([PNG_BYTES]), source: 'javascript:alert(1)' }),
     )
     expect(response.status).toBe(201)
-    expect(mocks.saveNote.mock.calls[0][1]).toBe(`![](${IMAGE_URL})\n`)
+    expect(mocks.saveNote.mock.calls[0][1]).toBe(`![](${IMAGE_URL})\n\n#webclip\n`)
   })
 
   test('ノートの作成が例外で落ちたら 500 (中身は出さない)', async () => {
@@ -268,7 +268,7 @@ describe('X の動画', () => {
     expect(mocks.fetchXVideo).not.toHaveBeenCalled()
     expect(mocks.storeAttachment).not.toHaveBeenCalled()
     expect(mocks.saveNote.mock.calls[0][1]).toBe(
-      `Ayu on X\n\n![](${POST_URL})\n\n出典: <https://x.com/Ayu_Saeki/status/2131222580606464439>\n`,
+      `Ayu on X\n\n![](${POST_URL})\n\n出典: <https://x.com/Ayu_Saeki/status/2131222580606464439>\n\n#webclip\n`,
     )
   })
 
@@ -281,7 +281,7 @@ describe('X の動画', () => {
     expect(mocks.fetchXVideo).toHaveBeenCalledWith('2131222580606464439', 1)
     const [, options] = mocks.storeAttachment.mock.calls[0]
     expect(options.videoThumb).toBe(poster)
-    expect(mocks.saveNote.mock.calls[0][1]).toBe(`![video](${VIDEO_URL})\n`)
+    expect(mocks.saveNote.mock.calls[0][1]).toBe(`![video](${VIDEO_URL})\n\n#webclip\n`)
   })
 
   test('X から取れなければ理由つきの 502 で、ノートは作らない', async () => {

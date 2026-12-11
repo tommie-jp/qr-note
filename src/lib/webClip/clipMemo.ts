@@ -121,11 +121,15 @@ export interface ClipMemoInput {
   readonly media: ClipMedia
 }
 
+// Web から投稿したノートに必ず付けるタグ。先頭行は一覧の題になるので、本文の最後に置く
+export const CLIP_TAG = '#webclip'
+
 export function buildClipMemo({ title, source, media }: ClipMemoInput): string {
   const blocks = [
     ...(title === null ? [] : [title]),
     `![${media.alt}](${media.url})`,
     ...(source === null ? [] : [`出典: <${source}>`]),
+    CLIP_TAG,
   ]
   return `${blocks.join('\n\n')}\n`
 }

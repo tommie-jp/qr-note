@@ -116,21 +116,32 @@ describe('cleanClipSource', () => {
 })
 
 describe('buildClipMemo', () => {
-  test('題・画像・出典の順に、空行で区切って並べる', () => {
+  test('題・画像・出典・タグの順に、空行で区切って並べる', () => {
     expect(
       buildClipMemo({ title: '題', source: 'https://x.com/u/status/1', media: { url: IMAGE, alt: '' } }),
-    ).toBe(`題\n\n![](${IMAGE})\n\n出典: <https://x.com/u/status/1>\n`)
+    ).toBe(`題\n\n![](${IMAGE})\n\n出典: <https://x.com/u/status/1>\n\n#webclip\n`)
+  })
+
+  test('タグは #webclip だけが付く (題の中のハッシュタグはタグにならない)', () => {
+    const title = cleanClipTitle('ユーザー on X: "新作 #イラスト" / X')
+    const memo = buildClipMemo({ title, source: 'https://x.com/u/status/1', media: { url: IMAGE, alt: '' } })
+    expect(extractTags(memo)).toEqual(['webclip'])
+  })
+
+  test('一覧の要約 (先頭行) にタグは出ない', () => {
+    const memo = buildClipMemo({ title: '題', source: null, media: { url: IMAGE, alt: '' } })
+    expect(memoSummary(memo)).toBe('題')
   })
 
   test('題が無ければ画像から始める', () => {
     expect(buildClipMemo({ title: null, source: 'https://a.example/', media: { url: IMAGE, alt: '' } })).toBe(
-      `![](${IMAGE})\n\n出典: <https://a.example/>\n`,
+      `![](${IMAGE})\n\n出典: <https://a.example/>\n\n#webclip\n`,
     )
   })
 
   test('出典が無ければ出典の行を出さない', () => {
     expect(buildClipMemo({ title: '題', source: null, media: { url: IMAGE, alt: '' } })).toBe(
-      `題\n\n![](${IMAGE})\n`,
+      `題\n\n![](${IMAGE})\n\n#webclip\n`,
     )
   })
 
@@ -145,7 +156,7 @@ describe('buildClipMemo (動画)', () => {
   test('保存した動画は alt を video にする (編集画面で貼ったときと同じ)', () => {
     expect(
       buildClipMemo({ title: null, source: null, media: { url: '/api/images/a.mp4', alt: 'video' } }),
-    ).toBe('![video](/api/images/a.mp4)\n')
+    ).toBe('![video](/api/images/a.mp4)\n\n#webclip\n')
   })
 })
 
