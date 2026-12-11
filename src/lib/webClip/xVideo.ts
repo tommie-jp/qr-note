@@ -46,7 +46,9 @@ async function download(url: string, maxBytes: number, timeoutMs: number): Promi
   return withSourceTimeout(
     undefined,
     async (signal) => {
-      const response = await fetch(url, { signal })
+      // 3xx は追わない。先頭一致で確かめたのは最初の URL だけで、転送先のホストは
+      // 確かめていないため (追うと X 以外への踏み台になりうる)
+      const response = await fetch(url, { signal, redirect: 'error' })
       if (!response.ok) {
         await response.body?.cancel().catch(() => {})
         return { kind: 'failed', status: response.status }

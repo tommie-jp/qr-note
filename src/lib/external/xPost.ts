@@ -110,7 +110,7 @@ export function parseXVideoSources(json: unknown, index: number): XVideoSources 
 async function fetchSyndication(id: string, signal?: AbortSignal): Promise<unknown> {
   const url = `${SYNDICATION_URL}?id=${id}&lang=ja&token=${syndicationToken(id)}`
   const response = await withSourceTimeout(signal, (timeoutSignal) =>
-    fetch(url, { signal: timeoutSignal, headers: { accept: 'application/json' } }),
+    fetch(url, { signal: timeoutSignal, redirect: 'error', headers: { accept: 'application/json' } }),
   )
   if (response.status === 404) {
     return null

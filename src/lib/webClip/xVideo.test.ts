@@ -55,6 +55,19 @@ describe('fetchXVideo', () => {
     })
   })
 
+  test('転送 (3xx) は追わない (転送先のホストを確かめていないため)', async () => {
+    lookup.mockResolvedValue({ variants: [HIGH], poster: POSTER })
+    const fetchMock = stubFetch({
+      [HIGH]: () => bytesResponse(1000),
+      [`${POSTER}?name=small`]: () => bytesResponse(50),
+    })
+    await fetchXVideo('123', 1, lookup)
+    for (const call of fetchMock.mock.calls) {
+      expect((call as unknown[])[1]).toMatchObject({ redirect: 'error' })
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   test('申告が上限を超える画質は読まずに飛ばし、次の画質を取る', async () => {
     lookup.mockResolvedValue({ variants: [HIGH, LOW], poster: null })
     const fetchMock = stubFetch({

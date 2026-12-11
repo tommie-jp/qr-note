@@ -145,6 +145,8 @@ describe('lookupXPost', () => {
     expect(url.origin).toBe('https://cdn.syndication.twimg.com')
     expect(url.searchParams.get('id')).toBe('123')
     expect(url.searchParams.get('token')).toBe(syndicationToken('123'))
+    // 転送は追わない (転送先のホストを確かめていないため)
+    expect((fetchSpy.mock.calls[0] as unknown[])[1]).toMatchObject({ redirect: 'error' })
   })
 
   test('消えた投稿 (404)・画像も動画も無い投稿は null', async () => {
