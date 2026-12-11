@@ -194,7 +194,9 @@ async function send(tab, baseUrl, form) {
     return
   }
   if (!response.ok || !body?.success) {
-    notify(tab, '投稿できませんでした', body?.error ?? `HTTP ${response.status}`)
+    // nginx が手前で断ると本文は HTML で、理由が載らない
+    const tooLarge = response.status === 413 ? '画像が大きすぎます (最大 10MB)' : null
+    notify(tab, '投稿できませんでした', body?.error ?? tooLarge ?? `HTTP ${response.status}`)
     return
   }
   notify(tab, '投稿しました', '押すとノートを開きます', {

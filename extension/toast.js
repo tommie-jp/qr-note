@@ -7,9 +7,16 @@
 // - 同じページに出ている前の知らせは置き換える (「保存しています…」→結果)
 // - 見た目は element.style だけで付ける。<style> や style 属性は CSP で止まるサイトがある
 // - 文字は textContent で入れる (サーバの文言をそのまま HTML にしない)
+// - 右クリックした位置 (contextPoint.js の控え) の右下に出す。画面からはみ出すなら内側に
+//   寄せる。控えが無い・古いときは右上
 export function showToast({ title, message, tone, hideMs, action, url }) {
   const HOST_ID = 'qr-note-clip-toast'
   const COLORS = { ok: '#15803d', error: '#b91c1c', info: '#374151' }
+  // 右クリックの位置から少しずらす (ポインタで隠れないように)
+  const OFFSET_PX = 12
+  const MARGIN_PX = 16
+  // 動画の保存は 1 分ほどかかるので、控えはしばらく使う
+  const POINT_MAX_AGE_MS = 5 * 60_000
   document.getElementById(HOST_ID)?.remove()
 
   const host = document.createElement('div')
@@ -53,6 +60,7 @@ export function showToast({ title, message, tone, hideMs, action, url }) {
   box.append(heading, body, close)
   root.append(box)
   document.documentElement.append(host)
+  placeNearPoint(box)
 
   const dismiss = () => host.remove()
   close.addEventListener('click', (event) => {
@@ -68,5 +76,18 @@ export function showToast({ title, message, tone, hideMs, action, url }) {
   }
   if (hideMs > 0) {
     setTimeout(dismiss, hideMs)
+  }
+
+  function placeNearPoint(element) {
+    const point = globalThis.qrNoteContextPoint
+    if (!point || Date.now() - point.at > POINT_MAX_AGE_MS) {
+      return
+    }
+    const { width, height } = element.getBoundingClientRect()
+    const maxLeft = window.innerWidth - width - MARGIN_PX
+    const maxTop = window.innerHeight - height - MARGIN_PX
+    const left = Math.max(MARGIN_PX, Math.min(point.x + OFFSET_PX, maxLeft))
+    const top = Math.max(MARGIN_PX, Math.min(point.y + OFFSET_PX, maxTop))
+    Object.assign(element.style, { left: `${left}px`, top: `${top}px`, right: 'auto' })
   }
 }

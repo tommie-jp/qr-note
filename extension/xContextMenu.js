@@ -85,6 +85,9 @@
   window.addEventListener(
     'contextmenu',
     (event) => {
+      // 知らせを右クリックの近くに出すための控え (contextPoint.js と同じ。ここで伝播を
+      // 止めると、あちらの受け手まで届かないことがある)
+      globalThis.qrNoteContextPoint = { x: event.clientX, y: event.clientY, at: Date.now() }
       const player = playerOf(event.target)
       if (player !== null) {
         lastVideo = describeVideo(player)
