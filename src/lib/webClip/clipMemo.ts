@@ -107,10 +107,16 @@ export function cleanClipSource(raw: unknown): string | null {
 }
 
 // X 以外の Web の動画を「URL だけ」で貼るときの URL (docs/137 §3-6)。検査は出典と
-// 同じで、加えて括弧を %xx にする。URL.href は ( ) をそのまま残すので、`![](…)` に
-// 入れると `)` で記法の外へ抜けられる
+// 同じで、加えて括弧とバックスラッシュを %xx にする。URL.href は ( ) と (クエリの) \ を
+// そのまま残すので、`![](…)` に入れると `)` で記法の外へ抜けられ、末尾の `\` は
+// 閉じ括弧を打ち消す
 export function cleanClipMediaUrl(raw: unknown): string | null {
-  return cleanClipSource(raw)?.replaceAll('(', '%28').replaceAll(')', '%29') ?? null
+  return (
+    cleanClipSource(raw)
+      ?.replaceAll('\\', '%5C')
+      .replaceAll('(', '%28')
+      .replaceAll(')', '%29') ?? null
+  )
 }
 
 // 本文に貼る画像・動画 1 つ。url はサーバが発番した /api/images/<name> か、

@@ -89,6 +89,10 @@ describe('cleanClipMediaUrl', () => {
     )
   })
 
+  test('バックスラッシュも %xx にする (閉じ括弧を打ち消させない)', () => {
+    expect(cleanClipMediaUrl('https://example.com/a.mp4?q=\\')).toBe('https://example.com/a.mp4?q=%5C')
+  })
+
   test('出典と同じく http / https 以外・資格情報つきは null', () => {
     expect(cleanClipMediaUrl('blob:https://example.com/1')).toBeNull()
     expect(cleanClipMediaUrl('https://u:p@example.com/a.mp4')).toBeNull()
