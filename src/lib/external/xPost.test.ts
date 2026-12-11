@@ -4,6 +4,7 @@ import {
   clearXPostCache,
   lookupXPost,
   parseXPostMedia,
+  parseXVideoSources,
   syndicationToken,
 } from './xPost'
 
@@ -84,6 +85,53 @@ describe('parseXPostMedia', () => {
     ).toEqual([null, null, null, null])
     expect(parseXPostMedia(null)).toEqual([])
     expect(parseXPostMedia({ __typename: 'TweetTombstone' })).toEqual([])
+  })
+})
+
+// Web 画像の投稿で動画を保存する (docs/137 §3-5)。大きすぎる画質を飛ばせるよう、
+// mp4 の候補を高い順にすべて返す
+describe('parseXVideoSources', () => {
+  const PHOTO = { type: 'photo', media_url_https: 'https://pbs.twimg.com/media/p.jpg' }
+
+  test('n 番目 (1 から) の動画の mp4 を高い順に並べ、最初の 1 枚を添える', () => {
+    expect(parseXVideoSources({ mediaDetails: [PHOTO, VIDEO_DETAIL] }, 2)).toEqual({
+      variants: [
+        'https://video.twimg.com/ext_tw_video/1/pu/vid/720x960/c.mp4',
+        'https://video.twimg.com/ext_tw_video/1/pu/vid/480x640/b.mp4',
+        'https://video.twimg.com/ext_tw_video/1/pu/vid/320x426/a.mp4',
+      ],
+      poster: 'https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/a.jpg',
+    })
+  })
+
+  test('n 番目が動画でなければ、投稿の中の最初の動画を使う', () => {
+    const sources = parseXVideoSources({ mediaDetails: [PHOTO, VIDEO_DETAIL] }, 1)
+    expect(sources?.variants[0]).toBe('https://video.twimg.com/ext_tw_video/1/pu/vid/720x960/c.mp4')
+  })
+
+  test('動く GIF も動画として扱う', () => {
+    const sources = parseXVideoSources({ mediaDetails: [{ ...VIDEO_DETAIL, type: 'animated_gif' }] }, 1)
+    expect(sources?.variants).toHaveLength(3)
+  })
+
+  test('動画が無い・mp4 が無い・twimg 以外は null', () => {
+    expect(parseXVideoSources({ mediaDetails: [PHOTO] }, 1)).toBeNull()
+    expect(
+      parseXVideoSources(
+        { mediaDetails: [{ type: 'video', video_info: { variants: [{ content_type: 'video/mp4', url: 'https://evil.example/v.mp4' }] } }] },
+        1,
+      ),
+    ).toBeNull()
+    expect(parseXVideoSources(null, 1)).toBeNull()
+  })
+
+  test('ポスターが twimg でなければ null にする (動画は使う)', () => {
+    const sources = parseXVideoSources(
+      { mediaDetails: [{ ...VIDEO_DETAIL, media_url_https: 'https://evil.example/a.jpg' }] },
+      1,
+    )
+    expect(sources?.poster).toBeNull()
+    expect(sources?.variants).toHaveLength(3)
   })
 })
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { MULTIPART_OVERHEAD_BYTES } from '@/lib/uploads/limits'
+import { mp4WithHandlers } from '@/lib/uploads/sniff/__fixtures__/media'
 import { POST } from './route'
 
 // Web 画像の投稿の口 (docs/137 §4・§5)。
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   validToken: 'valid-session-token',
   storeAttachment: vi.fn(),
   saveNote: vi.fn(),
+  fetchXVideo: vi.fn(),
 }))
 
 vi.mock('next/headers', async () => {
@@ -44,6 +46,11 @@ vi.mock('@/lib/commands/noteCommands', () => ({
   saveNote: (...args: unknown[]) => mocks.saveNote(...args),
 }))
 
+// X の動画の取得 (docs/137 §3-5)。外へ出ないよう差し替え、何を頼んだかを見る
+vi.mock('@/lib/webClip/xVideo', () => ({
+  fetchXVideo: (id: string, index: number) => mocks.fetchXVideo(id, index),
+}))
+
 vi.mock('@/lib/prefs/photoMetaStore', () => ({
   loadPhotoMetaMode: async () => 'strip',
 }))
@@ -72,6 +79,8 @@ interface ClipFields {
   file?: Blob
   title?: string
   source?: string
+  xVideo?: string
+  videoMode?: string
 }
 
 function clipRequest(
@@ -82,6 +91,8 @@ function clipRequest(
   if (fields.file) form.set('file', fields.file, 'a.png')
   if (fields.title !== undefined) form.set('title', fields.title)
   if (fields.source !== undefined) form.set('source', fields.source)
+  if (fields.xVideo !== undefined) form.set('xVideo', fields.xVideo)
+  if (fields.videoMode !== undefined) form.set('videoMode', fields.videoMode)
   return new Request('http://localhost/api/clip', {
     method: 'POST',
     body: form,
@@ -234,5 +245,81 @@ describe('投稿できたとき', () => {
     const { status, body } = await envelope(await POST(clipRequest()))
     expect(status).toBe(500)
     expect(JSON.stringify(body)).not.toContain('secret detail')
+  })
+})
+
+// x.com の動画 (docs/137 §3-5)。拡張は投稿の URL と videoMode (save / link) を送る
+describe('X の動画', () => {
+  const POST_URL = 'https://x.com/Ayu_Saeki/status/2131222580606464439/video/1'
+  // 映像トラックを持つ最小の mp4 (sniffVideoFormat は hdlr の vide まで見る)
+  const MP4 = mp4WithHandlers('isom', ['vide', 'soun'])
+  const VIDEO_URL = '/api/images/0193a0b0-0000-7000-8000-000000000002.mp4'
+
+  test('link は保存せず、組み直した投稿の URL を貼る', async () => {
+    const response = await POST(
+      clipRequest({
+        xVideo: `${POST_URL}?x=)![p](javascript:alert(1))`,
+        videoMode: 'link',
+        title: 'Ayu on X',
+        source: 'https://x.com/Ayu_Saeki/status/2131222580606464439',
+      }),
+    )
+    expect(response.status).toBe(201)
+    expect(mocks.fetchXVideo).not.toHaveBeenCalled()
+    expect(mocks.storeAttachment).not.toHaveBeenCalled()
+    expect(mocks.saveNote.mock.calls[0][1]).toBe(
+      `Ayu on X\n\n![](${POST_URL})\n\n出典: <https://x.com/Ayu_Saeki/status/2131222580606464439>\n`,
+    )
+  })
+
+  test('save は X から mp4 とポスターを取り、保存して ![video](…) を貼る', async () => {
+    const poster = new Uint8Array([1, 2, 3])
+    mocks.fetchXVideo.mockResolvedValue({ ok: true, video: new Uint8Array(MP4), poster })
+    mocks.storeAttachment.mockResolvedValue({ ok: true, url: VIDEO_URL, name: 'v.mp4', isImage: false })
+    const response = await POST(clipRequest({ xVideo: POST_URL, videoMode: 'save' }))
+    expect(response.status).toBe(201)
+    expect(mocks.fetchXVideo).toHaveBeenCalledWith('2131222580606464439', 1)
+    const [, options] = mocks.storeAttachment.mock.calls[0]
+    expect(options.videoThumb).toBe(poster)
+    expect(mocks.saveNote.mock.calls[0][1]).toBe(`![video](${VIDEO_URL})\n`)
+  })
+
+  test('X から取れなければ理由つきの 502 で、ノートは作らない', async () => {
+    mocks.fetchXVideo.mockResolvedValue({ ok: false, reason: '動画が大きすぎます (最大 30MB)' })
+    const { status, body } = await envelope(
+      await POST(clipRequest({ xVideo: POST_URL, videoMode: 'save' })),
+    )
+    expect(status).toBe(502)
+    expect(body.error).toBe('動画が大きすぎます (最大 30MB)')
+    expect(mocks.saveNote).not.toHaveBeenCalled()
+  })
+
+  test('取得が例外 (時間切れ) でも中身を出さずに 502', async () => {
+    mocks.fetchXVideo.mockRejectedValue(new Error('aborted: secret detail'))
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { status, body } = await envelope(
+      await POST(clipRequest({ xVideo: POST_URL, videoMode: 'save' })),
+    )
+    expect(status).toBe(502)
+    expect(JSON.stringify(body)).not.toContain('secret detail')
+  })
+
+  test('届いた物が動画でなければ保存しない', async () => {
+    mocks.fetchXVideo.mockResolvedValue({ ok: true, video: new Uint8Array(PNG_BYTES), poster: null })
+    const response = await POST(clipRequest({ xVideo: POST_URL, videoMode: 'save' }))
+    expect(response.status).toBe(502)
+    expect(mocks.storeAttachment).not.toHaveBeenCalled()
+  })
+
+  test('X の投稿の URL でない・videoMode が無い / 違うと 400', async () => {
+    for (const fields of [
+      { xVideo: 'https://example.com/a/status/1', videoMode: 'link' },
+      { xVideo: POST_URL },
+      { xVideo: POST_URL, videoMode: 'other' },
+    ]) {
+      const response = await POST(clipRequest(fields))
+      expect(response.status, JSON.stringify(fields)).toBe(400)
+    }
+    expect(mocks.saveNote).not.toHaveBeenCalled()
   })
 })

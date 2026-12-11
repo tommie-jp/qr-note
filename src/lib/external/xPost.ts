@@ -32,35 +32,40 @@ function str(value: unknown): string | null {
   return typeof value === 'string' ? value : null
 }
 
-// 動画の候補から、mp4 でいちばんビットレートの高い物を選ぶ。
+// 動画の候補のうち mp4 を、ビットレートの高い順に並べる。
 // HLS (application/x-mpegURL) は iPhone 以外の <video> で再生できないので使わない
-function bestMp4(videoInfo: unknown): string | null {
+function mp4Variants(videoInfo: unknown): string[] {
   const variants = asRecord(videoInfo)?.variants
   if (!Array.isArray(variants)) {
-    return null
+    return []
   }
-  let best: { url: string; bitrate: number } | null = null
+  const mp4s: { url: string; bitrate: number }[] = []
   for (const variant of variants.map(asRecord)) {
     const url = str(variant?.url)
     if (variant?.content_type !== 'video/mp4' || url === null || !url.startsWith(VIDEO_URL_PREFIX)) {
       continue
     }
-    const bitrate = typeof variant.bitrate === 'number' ? variant.bitrate : 0
-    if (best === null || bitrate > best.bitrate) {
-      best = { url, bitrate }
-    }
+    mp4s.push({ url, bitrate: typeof variant.bitrate === 'number' ? variant.bitrate : 0 })
   }
-  return best?.url ?? null
+  return mp4s.sort((a, b) => b.bitrate - a.bitrate).map((mp4) => mp4.url)
+}
+
+function isVideoDetail(record: Record<string, unknown> | null): boolean {
+  return record?.type === 'video' || record?.type === 'animated_gif'
+}
+
+function posterOf(record: Record<string, unknown> | null): string | null {
+  const image = str(record?.media_url_https)
+  return image !== null && image.startsWith(IMAGE_URL_PREFIX) ? image : null
 }
 
 // 窓口の mediaDetails の 1 項目を、閲覧が描ける形にする。描けない物は null
 function toMedia(detail: unknown): XPostMedia | null {
   const record = asRecord(detail)
-  const image = str(record?.media_url_https)
-  const poster = image !== null && image.startsWith(IMAGE_URL_PREFIX) ? image : null
-  if (record?.type === 'video' || record?.type === 'animated_gif') {
-    const url = bestMp4(record.video_info)
-    return url === null ? null : { kind: 'video', url, poster }
+  const poster = posterOf(record)
+  if (isVideoDetail(record)) {
+    const url = mp4Variants(record?.video_info)[0]
+    return url === undefined ? null : { kind: 'video', url, poster }
   }
   if (record?.type === 'photo' && poster !== null) {
     return { kind: 'image', url: poster, poster: null }
@@ -79,12 +84,30 @@ export function parseXPostMedia(json: unknown): (XPostMedia | null)[] {
   return details.map(toMedia)
 }
 
-// 投稿の画像・動画を引く。投稿が無い・消えた・画像も動画も無いときは null
-// (エラーではない — 閲覧はリンクに戻る)。通信や応答の異常は投げる
-export async function lookupXPost(
-  id: string,
-  signal?: AbortSignal,
-): Promise<{ media: (XPostMedia | null)[] } | null> {
+// 保存する動画の材料 (docs/137 §3-5)。mp4 は高い順 — 上限を超える画質を飛ばして
+// 次を試せるようにする。閲覧 (toMedia) は最高の 1 本しか要らないので、別に持つ
+export interface XVideoSources {
+  readonly variants: readonly string[]
+  readonly poster: string | null
+}
+
+// n 番目 (1 から。URL の /video/n) の動画。n 番目が動画でない (拡張が数え違えた・
+// 写真を指している) ときは、投稿の中の最初の動画を使う
+export function parseXVideoSources(json: unknown, index: number): XVideoSources | null {
+  const details = asRecord(json)?.mediaDetails
+  if (!Array.isArray(details)) {
+    return null
+  }
+  const records = details.map(asRecord)
+  const toSources = (record: Record<string, unknown> | null): XVideoSources | null => {
+    const variants = isVideoDetail(record) ? mp4Variants(record?.video_info) : []
+    return variants.length === 0 ? null : { variants, poster: posterOf(record) }
+  }
+  return toSources(records[index - 1] ?? null) ?? records.map(toSources).find((s) => s !== null) ?? null
+}
+
+// 窓口の応答 (JSON) を引く。消えた投稿 (404) は null、通信や応答の異常は投げる
+async function fetchSyndication(id: string, signal?: AbortSignal): Promise<unknown> {
   const url = `${SYNDICATION_URL}?id=${id}&lang=ja&token=${syndicationToken(id)}`
   const response = await withSourceTimeout(signal, (timeoutSignal) =>
     fetch(url, { signal: timeoutSignal, headers: { accept: 'application/json' } }),
@@ -95,7 +118,30 @@ export async function lookupXPost(
   if (!response.ok) {
     throw new Error(`X の窓口が ${response.status} を返した`)
   }
-  const media = parseXPostMedia(await response.json())
+  return response.json()
+}
+
+// 保存する動画の材料を引く。控え (cachedLookupXPost) は通さない — 保存は 1 回きりで、
+// 閲覧の控えには最高の 1 本しか残っていない
+export async function lookupXVideoSources(
+  id: string,
+  index: number,
+  signal?: AbortSignal,
+): Promise<XVideoSources | null> {
+  return parseXVideoSources(await fetchSyndication(id, signal), index)
+}
+
+// 投稿の画像・動画を引く。投稿が無い・消えた・画像も動画も無いときは null
+// (エラーではない — 閲覧はリンクに戻る)。通信や応答の異常は投げる
+export async function lookupXPost(
+  id: string,
+  signal?: AbortSignal,
+): Promise<{ media: (XPostMedia | null)[] } | null> {
+  const json = await fetchSyndication(id, signal)
+  if (json === null) {
+    return null
+  }
+  const media = parseXPostMedia(json)
   return media.some((item) => item !== null) ? { media } : null
 }
 

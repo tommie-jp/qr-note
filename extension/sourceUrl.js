@@ -65,3 +65,21 @@ function xPostUrl(raw) {
 export function clipSourceUrl({ linkUrl, pageUrl }) {
   return xPostUrl(linkUrl) ?? xPostUrl(pageUrl) ?? pageUrl ?? null
 }
+
+// X の投稿 1 件の中で、動画を何本まで載せられるか (X の規則)
+const MAX_MEDIA_PER_POST = 4
+
+// 投稿する X の動画 (docs/137 §3-5)。lastVideo は content script (xContextMenu.js) が
+// 右クリックの時に控えた { postUrl, index }。控えが無い (content script の入る前に
+// 開いていたタブなど) ときは、ページが投稿の画面ならその 1 本目にする。
+// 動画の本体は blob: で流し込まれていて拡張からは読めないので、サーバが投稿の
+// 番号から取る。ここは投稿の URL と何本目かを決めるだけ
+export function xVideoTarget(lastVideo, pageUrl) {
+  const postUrl = xPostUrl(lastVideo?.postUrl) ?? xPostUrl(pageUrl)
+  if (postUrl === null) {
+    return null
+  }
+  const raw = lastVideo?.index
+  const index = Number.isInteger(raw) && raw >= 1 && raw <= MAX_MEDIA_PER_POST ? raw : 1
+  return { postUrl, videoUrl: `${postUrl}/video/${index}` }
+}

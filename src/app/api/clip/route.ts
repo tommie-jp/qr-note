@@ -1,7 +1,6 @@
 import type { NextResponse } from 'next/server'
 import { runCommand } from '@/lib/api/runCommand'
 import { clipExtensionOriginEnv } from '@/lib/appEnv'
-import { storeAttachment } from '@/lib/attachments/store'
 import { saveNote } from '@/lib/commands/noteCommands'
 import { newItemId } from '@/lib/items/itemId'
 import { loadPhotoMetaMode } from '@/lib/prefs/photoMetaStore'
@@ -16,10 +15,21 @@ import {
 } from '@/lib/uploads/limits'
 import { checkUploadRequest } from '@/lib/uploads/request'
 import { sniffImageFormat } from '@/lib/uploads/sniff/image'
-import { buildClipMemo, cleanClipSource, cleanClipTitle } from '@/lib/webClip/clipMemo'
+import {
+  buildClipMemo,
+  cleanClipSource,
+  cleanClipTitle,
+  parseClipXVideo,
+} from '@/lib/webClip/clipMemo'
+import { type ClipPayload, storeClipMedia } from '@/lib/webClip/clipMedia'
 
 // Web 画像の投稿 (docs/137)。ブラウザ拡張の右クリック「QR-Note へ投稿する」から
-// 画像 1 枚を受け取り、保存して、その画像を貼ったノートを 1 件作る。
+// 画像 1 枚か X の動画 1 本を受け取り、それを貼ったノートを 1 件作る。
+//
+//   画像    … file にバイト列。保存して貼る
+//   X の動画 … xVideo に投稿の URL、videoMode に save (mp4 を取って保存) か
+//              link (保存せず投稿の URL を貼る)。動画の本体はサーバが X から取る
+//              (§3-5。拡張は blob: の動画を読めない)
 //
 // 画像とノートを 1 回の要求で作る。2 回に分けると、画像だけ上がってノートが無い
 // 半端な状態が拡張の側に残る (§2)。
@@ -35,7 +45,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!guard.ok) {
     return guard.response
   }
-  // 受けるのは画像だけなので、本文の上限も画像の上限 (動画の 30MB ではない)
+  // 拡張から送られてくる最大の物は画像 (動画は投稿の URL しか送られない)。
+  // 本文の上限も画像の上限にする (動画の 30MB ではない)
   const maxBytes = maxAttachmentBytes()
   const rejection = checkClipRequest(request, maxBytes)
   if (rejection) {
@@ -45,18 +56,13 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!clip.ok) {
     return clip.response
   }
-
   // 撮影情報 (docs/113) は画面から上げるときと同じく利用者の設定に従う
-  const stored = await storeAttachment(clip.value.bytes, {
-    fileName: null,
-    maxBytes,
-    photoMeta: () => loadPhotoMetaMode(guard.user),
-  })
+  const stored = await storeClipMedia(clip.value.payload, () => loadPhotoMetaMode(guard.user))
   if (!stored.ok) {
-    return apiFail(stored.reason, 400)
+    return apiFail(stored.reason, stored.status)
   }
   return createClipNote(
-    buildClipMemo({ title: clip.value.title, source: clip.value.source, imageUrl: stored.url }),
+    buildClipMemo({ title: clip.value.title, source: clip.value.source, media: stored.media }),
   )
 }
 
@@ -73,10 +79,14 @@ function checkClipRequest(request: Request, maxBytes: number): NextResponse | nu
 }
 
 interface ClipBody {
-  readonly bytes: Uint8Array<ArrayBuffer>
+  readonly payload: ClipPayload
   // cleanClipTitle / cleanClipSource を通した値
   readonly title: string | null
   readonly source: string | null
+}
+
+function badRequest<T>(message: string): Parsed<T> {
+  return { ok: false, response: apiFail(message, 400) }
 }
 
 async function readClip(request: Request, maxBytes: number): Promise<Parsed<ClipBody>> {
@@ -89,27 +99,51 @@ async function readClip(request: Request, maxBytes: number): Promise<Parsed<Clip
   if (!form.ok) {
     return form
   }
-  const file = form.value.get('file')
+  const payload = form.value.has('xVideo')
+    ? readXVideo(form.value)
+    : await readImage(form.value, maxBytes)
+  if (!payload.ok) {
+    return payload
+  }
+  return {
+    ok: true,
+    value: {
+      payload: payload.value,
+      title: cleanClipTitle(form.value.get('title')),
+      source: cleanClipSource(form.value.get('source')),
+    },
+  }
+}
+
+const VIDEO_MODES = new Set(['save', 'link'])
+
+function readXVideo(form: FormData): Parsed<ClipPayload> {
+  const video = parseClipXVideo(form.get('xVideo'))
+  if (video === null) {
+    return badRequest('X の投稿の URL ではありません')
+  }
+  const mode = form.get('videoMode')
+  if (typeof mode !== 'string' || !VIDEO_MODES.has(mode)) {
+    return badRequest('videoMode は save か link です')
+  }
+  return { ok: true, value: { kind: 'x-video', video, mode: mode as 'save' | 'link' } }
+}
+
+async function readImage(form: FormData, maxBytes: number): Promise<Parsed<ClipPayload>> {
+  const file = form.get('file')
   if (!(file instanceof File)) {
-    return { ok: false, response: apiFail('file フィールドがありません', 400) }
+    return badRequest('file フィールドがありません')
   }
   if (file.size > maxBytes) {
-    return { ok: false, response: apiFail(tooLargeMessage(maxBytes), 400) }
+    return badRequest(tooLargeMessage(maxBytes))
   }
   const bytes = new Uint8Array(await file.arrayBuffer())
   // 画像以外 (動画・音声・PDF・テキスト) は storeAttachment が受けてしまうので、
   // 振り分けに入る前に中身で断る。拡張が送るのは <img> の画像だけのはず
   if (sniffImageFormat(bytes) === null) {
-    return { ok: false, response: apiFail('画像ではないので投稿できません', 400) }
+    return badRequest('画像ではないので投稿できません')
   }
-  return {
-    ok: true,
-    value: {
-      bytes,
-      title: cleanClipTitle(form.value.get('title')),
-      source: cleanClipSource(form.value.get('source')),
-    },
-  }
+  return { ok: true, value: { kind: 'image', bytes } }
 }
 
 // ノートの作成に失敗すると、保存した画像は本文から参照されずに残る。

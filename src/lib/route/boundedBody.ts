@@ -5,9 +5,10 @@
 // 1 人で Node のメモリを食い尽くせてしまう。ここは**読みながら数え、超えた時点で
 // 読むのをやめる**。vps2 はメモリが逼迫している。
 
-// 上限を超えたら null。本文が無ければ空の配列
+// 上限を超えたら null。本文が無ければ空の配列。
+// 外から取った応答 (Response) の本文にも使う (webClip/xVideo.ts)。見るのは body だけ
 export async function readBodyBounded(
-  request: Request,
+  request: Pick<Request, 'body'>,
   maxBytes: number,
 ): Promise<Uint8Array<ArrayBuffer> | null> {
   if (request.body === null) {

@@ -5,6 +5,7 @@ import {
   buildClipMemo,
   cleanClipSource,
   cleanClipTitle,
+  parseClipXVideo,
   MAX_CLIP_SOURCE_LENGTH,
   MAX_CLIP_TITLE_LENGTH,
 } from './clipMemo'
@@ -117,25 +118,69 @@ describe('cleanClipSource', () => {
 describe('buildClipMemo', () => {
   test('題・画像・出典の順に、空行で区切って並べる', () => {
     expect(
-      buildClipMemo({ title: '題', source: 'https://x.com/u/status/1', imageUrl: IMAGE }),
+      buildClipMemo({ title: '題', source: 'https://x.com/u/status/1', media: { url: IMAGE, alt: '' } }),
     ).toBe(`題\n\n![](${IMAGE})\n\n出典: <https://x.com/u/status/1>\n`)
   })
 
   test('題が無ければ画像から始める', () => {
-    expect(buildClipMemo({ title: null, source: 'https://a.example/', imageUrl: IMAGE })).toBe(
+    expect(buildClipMemo({ title: null, source: 'https://a.example/', media: { url: IMAGE, alt: '' } })).toBe(
       `![](${IMAGE})\n\n出典: <https://a.example/>\n`,
     )
   })
 
   test('出典が無ければ出典の行を出さない', () => {
-    expect(buildClipMemo({ title: '題', source: null, imageUrl: IMAGE })).toBe(
+    expect(buildClipMemo({ title: '題', source: null, media: { url: IMAGE, alt: '' } })).toBe(
       `題\n\n![](${IMAGE})\n`,
     )
   })
 
   test('一覧の要約には題がそのまま出る (記号が化けない・答え隠しで消えない)', () => {
     const title = cleanClipTitle('# 新作 ||答え|| {red:赤} [a](b) *x*')
-    const memo = buildClipMemo({ title, source: null, imageUrl: IMAGE })
+    const memo = buildClipMemo({ title, source: null, media: { url: IMAGE, alt: '' } })
     expect(memoSummary(memo)).toBe('♯ 新作 ｜｜答え｜｜ ｛red:赤｝ ［a］(b) ＊x＊')
+  })
+})
+
+describe('buildClipMemo (動画)', () => {
+  test('保存した動画は alt を video にする (編集画面で貼ったときと同じ)', () => {
+    expect(
+      buildClipMemo({ title: null, source: null, media: { url: '/api/images/a.mp4', alt: 'video' } }),
+    ).toBe('![video](/api/images/a.mp4)\n')
+  })
+})
+
+// 動画の URL だけを貼るとき (docs/137 §3-5)。拡張の送る文字列は本文に入れず、
+// 検査した番号とユーザー名から組み直す
+describe('parseClipXVideo', () => {
+  test('投稿の URL から番号・何本目・本文に貼る URL を取る', () => {
+    expect(parseClipXVideo('https://x.com/Ayu_Saeki/status/2131222580606464439/video/1')).toEqual({
+      id: '2131222580606464439',
+      index: 1,
+      url: 'https://x.com/Ayu_Saeki/status/2131222580606464439/video/1',
+    })
+  })
+
+  test('twitter.com・/photo/n・n の無い形も x.com の /video/n に揃える', () => {
+    expect(parseClipXVideo('https://twitter.com/a_b/status/9/photo/3')?.url).toBe(
+      'https://x.com/a_b/status/9/video/3',
+    )
+    expect(parseClipXVideo('https://mobile.twitter.com/a_b/status/9/video/2')?.url).toBe(
+      'https://x.com/a_b/status/9/video/2',
+    )
+    expect(parseClipXVideo('https://x.com/a_b/status/9?s=20')?.url).toBe(
+      'https://x.com/a_b/status/9/video/1',
+    )
+  })
+
+  test('後ろに何が付いていても、組み直した URL には残らない', () => {
+    expect(parseClipXVideo('https://x.com/a/status/9/video/1?x=)![p](javascript:alert(1))')?.url).toBe(
+      'https://x.com/a/status/9/video/1',
+    )
+  })
+
+  test('X の投稿でなければ null', () => {
+    for (const raw of ['https://example.com/a/status/1', 'javascript:alert(1)', '', undefined, 42]) {
+      expect(parseClipXVideo(raw), String(raw)).toBeNull()
+    }
   })
 })

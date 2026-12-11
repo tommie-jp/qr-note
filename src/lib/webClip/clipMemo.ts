@@ -6,6 +6,8 @@
 // 本文はタグ (#語) やプロパティ (key=value) の正本でもあるので、題がそれらに
 // 化けると検索の派生列が汚れる。DB にも Request にも触らない純関数として置く。
 
+import { xPostRef } from '@/lib/external/xPostUrl'
+
 // 題の長さ。X の題は「名前 on X: "本文…" / X」で、本文が長いと 300 字を超える
 export const MAX_CLIP_TITLE_LENGTH = 200
 // 出典の URL の長さ。追跡用のクエリで膨れた URL は捨てる (無くてもノートは成立する)
@@ -104,19 +106,56 @@ export function cleanClipSource(raw: unknown): string | null {
   return href.length > MAX_CLIP_SOURCE_LENGTH ? null : href
 }
 
+// 本文に貼る画像・動画 1 つ。url はサーバが発番した /api/images/<name> か、
+// parseClipXVideo が組み直した X の投稿の URL なので、打ち消さずに入れてよい
+export interface ClipMedia {
+  readonly url: string
+  // 画像は空、保存した動画は 'video' (編集画面で貼ったときと同じ。attachmentAlt)
+  readonly alt: '' | 'video'
+}
+
 export interface ClipMemoInput {
   // cleanClipTitle / cleanClipSource を通した値
   readonly title: string | null
   readonly source: string | null
-  // 保存した画像の URL (/api/images/<name>)。サーバが発番した名前なので打ち消さない
-  readonly imageUrl: string
+  readonly media: ClipMedia
 }
 
-export function buildClipMemo({ title, source, imageUrl }: ClipMemoInput): string {
+export function buildClipMemo({ title, source, media }: ClipMemoInput): string {
   const blocks = [
     ...(title === null ? [] : [title]),
-    `![](${imageUrl})`,
+    `![${media.alt}](${media.url})`,
     ...(source === null ? [] : [`出典: <${source}>`]),
   ]
   return `${blocks.join('\n\n')}\n`
+}
+
+export interface ClipXVideo {
+  readonly id: string
+  // 投稿の中の何本目か (1 から)
+  readonly index: number
+  // 本文に貼る URL。閲覧が X の動画として描く形 (docs/133 §9)
+  readonly url: string
+}
+
+// 拡張が送ってきた X の投稿の URL を読む (docs/137 §3-5)。
+//
+// **送られた文字列は本文に入れない。** xPostRef は投稿の形を頭から見るだけで、
+// 後ろの ?…# は問わない。そのまま `![](…)` に入れると、`)` を混ぜた URL で記法の
+// 外へ抜けられる。番号とユーザー名だけを取り、URL は組み直す
+export function parseClipXVideo(raw: unknown): ClipXVideo | null {
+  if (typeof raw !== 'string') {
+    return null
+  }
+  const ref = xPostRef(raw)
+  if (ref === null) {
+    return null
+  }
+  // xPostRef が通った = パスの 1 段目は 1〜15 字の英数字と _ (X のユーザー名)
+  const user = new URL(raw).pathname.split('/')[1]
+  return {
+    id: ref.id,
+    index: ref.index,
+    url: `https://x.com/${user}/status/${ref.id}/video/${ref.index}`,
+  }
 }

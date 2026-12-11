@@ -1,8 +1,14 @@
-// 画像の右クリックに「QR-Note へ投稿する」を足し、押されたら画像を取って
-// QR-Note の /api/clip に送る (docs/137 §2・§3)。
-import { clipSourceUrl, fetchableImageUrl, originalImageUrl } from './sourceUrl.js'
+// 画像・動画の右クリックに QR-Note への投稿を足し、押されたら QR-Note の
+// /api/clip に送る (docs/137 §2・§3・§3-5)。
+//
+//   画像       … 拡張が画像を取って送る
+//   X の動画   … 投稿の URL と何本目かだけを送り、保存ならサーバが X から mp4 を取る
+//                (X の動画は blob: で流し込まれていて拡張からは読めない)
+import { clipSourceUrl, fetchableImageUrl, originalImageUrl, xVideoTarget } from './sourceUrl.js'
 
-const MENU_ID = 'qr-note-clip'
+const MENU_IMAGE = 'qr-note-clip'
+const MENU_VIDEO_SAVE = 'qr-note-clip-video-save'
+const MENU_VIDEO_LINK = 'qr-note-clip-video-link'
 const CLIP_PATH = '/api/clip'
 const ICON = 'icon.png'
 
@@ -12,19 +18,37 @@ const ACTION_OPEN = 'open'
 const ACTION_OPTIONS = 'options'
 const ACTION_NONE = 'none'
 
+// 動画のメニューは 2 つ (保存する・URL だけ)。同じ拡張の項目が 2 つ以上出るときは、
+// Chrome が拡張の名前の下にまとめる
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
-    id: MENU_ID,
-    title: 'QR-Note へ投稿する',
-    contexts: ['image'],
+  // 更新 (再読み込み) でも呼ばれる。同じ id を作り直すとエラーになるので先に消す
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({ id: MENU_IMAGE, title: 'QR-Note へ投稿する', contexts: ['image'] })
+    chrome.contextMenus.create({
+      id: MENU_VIDEO_SAVE,
+      title: '動画を保存して QR-Note へ投稿する',
+      contexts: ['video'],
+    })
+    chrome.contextMenus.create({
+      id: MENU_VIDEO_LINK,
+      title: '動画の URL だけ QR-Note へ投稿する',
+      contexts: ['video'],
+    })
   })
 })
 
+const HANDLERS = {
+  [MENU_IMAGE]: clipImage,
+  [MENU_VIDEO_SAVE]: (info, tab) => clipXVideo(info, tab, 'save'),
+  [MENU_VIDEO_LINK]: (info, tab) => clipXVideo(info, tab, 'link'),
+}
+
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId !== MENU_ID) {
+  const handler = HANDLERS[info.menuItemId]
+  if (handler === undefined) {
     return
   }
-  clip(info, tab).catch((error) => {
+  handler(info, tab).catch((error) => {
     console.error('投稿の途中で止まりました', error)
     notify('投稿できませんでした', String(error?.message ?? error))
   })
@@ -40,12 +64,32 @@ chrome.notifications.onClicked.addListener((notificationId) => {
   chrome.notifications.clear(notificationId)
 })
 
-async function clip(info, tab) {
+// 送り先。未設定なら設定画面へ案内して null
+async function loadBaseUrl() {
   const { baseUrl } = await chrome.storage.local.get('baseUrl')
   if (!baseUrl) {
     notify('設定が必要です', '押すと設定画面を開きます。QR-Note の URL を入れてください', {
       action: ACTION_OPTIONS,
     })
+    return null
+  }
+  return baseUrl
+}
+
+function newForm(tab, source) {
+  const form = new FormData()
+  if (tab?.title) {
+    form.append('title', tab.title)
+  }
+  if (source) {
+    form.append('source', source)
+  }
+  return form
+}
+
+async function clipImage(info, tab) {
+  const baseUrl = await loadBaseUrl()
+  if (baseUrl === null) {
     return
   }
   const imageUrl = originalImageUrl(info.srcUrl)
@@ -58,15 +102,38 @@ async function clip(info, tab) {
     notify('画像を取得できませんでした', imageUrl)
     return
   }
-  const form = new FormData()
+  const form = newForm(tab, clipSourceUrl({ linkUrl: info.linkUrl, pageUrl: info.pageUrl ?? tab?.url }))
   form.append('file', image, 'clip')
-  if (tab?.title) {
-    form.append('title', tab.title)
+  await send(baseUrl, form)
+}
+
+// x.com の content script (xContextMenu.js) が右クリックの時に控えた投稿を聞く。
+// 入っていないタブ (拡張を入れる前から開いていた等) では答えが無いので null
+async function askLastVideo(tab, frameId) {
+  try {
+    return await chrome.tabs.sendMessage(tab.id, { type: 'qr-note:last-video' }, { frameId })
+  } catch {
+    return null
   }
-  const source = clipSourceUrl({ linkUrl: info.linkUrl, pageUrl: info.pageUrl ?? tab?.url })
-  if (source) {
-    form.append('source', source)
+}
+
+async function clipXVideo(info, tab, mode) {
+  const baseUrl = await loadBaseUrl()
+  if (baseUrl === null) {
+    return
   }
+  const lastVideo = tab?.id === undefined ? null : await askLastVideo(tab, info.frameId ?? 0)
+  const target = xVideoTarget(lastVideo, info.pageUrl ?? tab?.url)
+  if (target === null) {
+    notify('この動画は投稿できません', 'x.com の投稿の動画だけを扱います')
+    return
+  }
+  if (mode === 'save') {
+    notify('動画を保存しています…', 'X から取ってくるので少し待ちます')
+  }
+  const form = newForm(tab, target.postUrl)
+  form.append('xVideo', target.videoUrl)
+  form.append('videoMode', mode)
   await send(baseUrl, form)
 }
 

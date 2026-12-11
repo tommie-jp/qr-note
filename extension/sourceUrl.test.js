@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { clipSourceUrl, fetchableImageUrl, originalImageUrl } from './sourceUrl.js'
+import { clipSourceUrl, fetchableImageUrl, originalImageUrl, xVideoTarget } from './sourceUrl.js'
 
 const MEDIA = 'https://pbs.twimg.com/media/BhxWutnCEAAtEQ6'
 
@@ -97,5 +97,36 @@ describe('clipSourceUrl (出典の URL)', () => {
 
   test('ページの URL も無ければ null', () => {
     expect(clipSourceUrl({})).toBeNull()
+  })
+})
+
+describe('xVideoTarget (投稿する X の動画)', () => {
+  test('content script が控えた投稿と番号から、投稿の URL と /video/n を作る', () => {
+    expect(
+      xVideoTarget({ postUrl: 'https://x.com/Ayu_Saeki/status/2131222580606464439', index: 2 }, 'https://x.com/home'),
+    ).toEqual({
+      postUrl: 'https://x.com/Ayu_Saeki/status/2131222580606464439',
+      videoUrl: 'https://x.com/Ayu_Saeki/status/2131222580606464439/video/2',
+    })
+  })
+
+  test('控えが無ければページの URL (投稿の画面) から取り、1 本目にする', () => {
+    expect(xVideoTarget(null, 'https://x.com/a/status/9/video/1')).toEqual({
+      postUrl: 'https://x.com/a/status/9',
+      videoUrl: 'https://x.com/a/status/9/video/1',
+    })
+  })
+
+  test('番号が変 (0・小数・5 以上・文字) なら 1 本目', () => {
+    for (const index of [0, 1.5, 5, '2', undefined]) {
+      expect(xVideoTarget({ postUrl: 'https://x.com/a/status/9', index }, '')?.videoUrl, String(index)).toBe(
+        'https://x.com/a/status/9/video/1',
+      )
+    }
+  })
+
+  test('X の投稿でなければ null', () => {
+    expect(xVideoTarget(null, 'https://x.com/home')).toBeNull()
+    expect(xVideoTarget({ postUrl: 'https://example.com/a', index: 1 }, 'https://example.com/')).toBeNull()
   })
 })
