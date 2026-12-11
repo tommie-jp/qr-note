@@ -23,8 +23,9 @@ test.describe('メニューの行とスクロールバー', () => {
       (row) => row.height > 10 && row.height < MENU_ROW_HEIGHT_PX + 6,
     )
     expect(singles.length).toBeGreaterThan(4)
+    // 高さは小数の誤差 (35.99998px など) が出るので、0.1px 単位で比べる
     for (const row of singles) {
-      expect(row.height).toBe(MENU_ROW_HEIGHT_PX)
+      expect(row.height).toBeCloseTo(MENU_ROW_HEIGHT_PX, 1)
     }
     // 行と行の間は空けない (先頭のつまみの飾りの下は除く)
     for (let i = 2; i < rows.length; i++) {
