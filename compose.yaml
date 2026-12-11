@@ -102,6 +102,11 @@ services:
       # この行と下の /etc/os-release のマウントはリモートの compose.yaml に無いと
       # 効かない。初回は doDeploy.sh に --send-compose.yml を付ける
       ADMIN_USER: ${ADMIN_USER:-}
+      #
+      # Web 画像の投稿を受ける拡張の Origin (docs/137 §5)。chrome-extension://<ID>。
+      # **:? を付けない** — 欠けても /api/clip が 403 で閉じるだけ。ADMIN_USER と
+      # 同じく、初回は doDeploy.sh に --send-compose.yml を付けないと届かない
+      CLIP_EXTENSION_ORIGIN: ${CLIP_EXTENSION_ORIGIN:-}
     logging:
       driver: json-file
       options:

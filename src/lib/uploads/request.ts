@@ -17,14 +17,29 @@ export interface UploadRejection {
 //
 // 既定を定数ではなく maxUploadBytes() から都度求めるのは、DEMO_MODE を
 // 起動時 env で切り替えるため (docs/38 §5)。デモでは本文上限も 2MB に縮む。
+export interface UploadRequestOptions {
+  // 受ける Origin を名指しする (docs/137 §5)。渡すと**この Origin と完全一致の
+  // 要求だけ**を通し、同一オリジンも Origin 無し (curl) も断る。
+  //
+  // 使うのは拡張からだけ受ける口 (api/clip) だけ。拡張の要求は Origin が
+  // chrome-extension://<ID> なので、既定の「ホストと同じ」では通れない。
+  // 既定の判定を緩めずに済むよう、口の側から名指しさせる
+  readonly allowedOrigin?: string
+}
+
 export function checkUploadRequest(
   request: Request,
   maxBodyBytes: number = maxUploadBytes() + MULTIPART_OVERHEAD_BYTES,
+  { allowedOrigin }: UploadRequestOptions = {},
 ): UploadRejection | null {
   // CSRF 対策: ブラウザがクロスオリジン POST に付ける Origin がホストと
   // 食い違う場合は本文を読む前に拒否する (同一オリジンの fetch は許可)
   const origin = request.headers.get('origin')
-  if (origin && !isSameOrigin(origin, request)) {
+  if (allowedOrigin !== undefined) {
+    if (origin !== allowedOrigin) {
+      return { status: 403, error: 'この口は QR-Note の拡張からだけ呼べます' }
+    }
+  } else if (origin && !isSameOrigin(origin, request)) {
     return { status: 403, error: 'クロスオリジンのアップロードは許可されていません' }
   }
 

@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, describe, expect, test } from 'vitest'
 import { maxUploadBytes, MULTIPART_OVERHEAD_BYTES } from './limits'
 import { checkUploadRequest } from './request'
 
@@ -57,6 +57,51 @@ test('クロスオリジンの POST は 403 で弾く (CSRF)', () => {
 test('Origin が壊れていても例外にせず 403 で弾く', () => {
   const request = uploadRequest({ origin: 'not-a-url', host: 'localhost' })
   expect(checkUploadRequest(request)?.status).toBe(403)
+})
+
+// 拡張からだけ受ける口 (api/clip。docs/137 §5) は、許す Origin を名指しする
+describe('allowedOrigin を渡したとき', () => {
+  const EXTENSION = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop'
+  const options = { allowedOrigin: EXTENSION }
+
+  test('名指しした Origin と完全一致なら通す', () => {
+    const request = uploadRequest({ origin: EXTENSION, host: 'localhost' })
+    expect(checkUploadRequest(request, undefined, options)).toBeNull()
+  })
+
+  test('別の拡張は 403', () => {
+    const request = uploadRequest({
+      origin: 'chrome-extension://zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz',
+      host: 'localhost',
+    })
+    expect(checkUploadRequest(request, undefined, options)?.status).toBe(403)
+  })
+
+  test('前方一致・大小違いでは通さない', () => {
+    for (const origin of [`${EXTENSION}x`, EXTENSION.toUpperCase(), `${EXTENSION}/`]) {
+      const request = uploadRequest({ origin, host: 'localhost' })
+      expect(checkUploadRequest(request, undefined, options)?.status, origin).toBe(403)
+    }
+  })
+
+  test('同一オリジン (自分のページ) も 403', () => {
+    const request = uploadRequest({ origin: 'http://localhost', host: 'localhost' })
+    expect(checkUploadRequest(request, undefined, options)?.status).toBe(403)
+  })
+
+  test('Origin が無ければ 403 (curl でも通さない)', () => {
+    const request = uploadRequest({ host: 'localhost' })
+    expect(checkUploadRequest(request, undefined, options)?.status).toBe(403)
+  })
+
+  test('Origin が合っていても大きすぎれば 413', () => {
+    const request = uploadRequest({
+      origin: EXTENSION,
+      host: 'localhost',
+      'content-length': String(100 * 1024 * 1024),
+    })
+    expect(checkUploadRequest(request, undefined, options)?.status).toBe(413)
+  })
 })
 
 test('Content-Length が上限を超えていれば本文を読まず 413 で弾く', () => {

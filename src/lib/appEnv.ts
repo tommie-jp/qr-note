@@ -153,6 +153,12 @@ export function adminUserEnv(): string | undefined {
   return process.env.ADMIN_USER;
 }
 
+// Web 画像の投稿を受ける拡張の Origin (chrome-extension://<ID>。docs/137 §5)。
+// 未設定・空なら api/clip は口ごと閉じる — 欠落は安全側へ倒す (ADMIN_USER と同じ向き)
+export function clipExtensionOriginEnv(): string | undefined {
+  return process.env.CLIP_EXTENSION_ORIGIN || undefined;
+}
+
 // 非本番の目印に使う色。ヘッダは Tailwind のクラスで塗る一方、
 // meta[theme-color] と PWA manifest は hex の直値しか受け取らないため、
 // 対応する hex をここに控えて両者がずれないようにする。
