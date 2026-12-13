@@ -26,7 +26,7 @@ import {
 } from '@/lib/webClip/clipMemo'
 import { type ClipPayload, storeClipMedia } from '@/lib/webClip/clipMedia'
 
-// Web 画像の投稿 (docs/137)。ブラウザ拡張の右クリック「QR-Note へ投稿する」から
+// Web 画像の投稿 (docs/137)。ブラウザ拡張の右クリック「この画像を QR-Note へ投稿する」から
 // 画像 1 枚か動画 1 本を受け取り、それを貼ったノートを 1 件作る。
 //
 //   画像・Web の動画 … file にバイト列 (GIF・mp4・webm なども)。保存して貼る

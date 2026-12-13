@@ -46,7 +46,7 @@ const WAIT = { tone: 'info', hideMs: 0 }
 chrome.runtime.onInstalled.addListener(() => {
   // 更新 (再読み込み) でも呼ばれる。同じ id を作り直すとエラーになるので先に消す
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: MENU_IMAGE, title: 'QR-Note へ投稿する', contexts: ['image'] })
+    chrome.contextMenus.create({ id: MENU_IMAGE, title: 'この画像を QR-Note へ投稿する', contexts: ['image'] })
     chrome.contextMenus.create({
       id: MENU_VIDEO_SAVE,
       title: '動画を保存して QR-Note へ投稿する',
@@ -61,7 +61,7 @@ chrome.runtime.onInstalled.addListener(() => {
     // 静止画で残せるし、ライブ配信のように動画として投稿できない所でも使える (§3-8)
     chrome.contextMenus.create({
       id: MENU_SCREENSHOT,
-      title: 'この画面を撮って QR-Note へ投稿する',
+      title: 'スクリーンショットを QR-Note へ投稿する',
       contexts: ['page', 'frame', 'selection', 'link', 'video'],
     })
   })
