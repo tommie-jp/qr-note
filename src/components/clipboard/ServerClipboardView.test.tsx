@@ -39,6 +39,7 @@ function render(overrides: Partial<Parameters<typeof ServerClipboardView>[0]> = 
       onDropFiles={vi.fn()}
       onReceive={vi.fn()}
       onClear={vi.fn()}
+      onReload={vi.fn()}
       {...overrides}
     />,
   );
@@ -186,4 +187,28 @@ test("枠が無ければ保存のリンクも出さない", () => {
 // 確かめられないので、描画の入口だけを見る。流れは E2E (e2e/server-clipboard.spec.ts)
 test("ドロップで送れることを案内する", () => {
   expect(render()).toContain("ここへドロップして送れます");
+});
+
+// 別の端末が置いた中身は、メニューを開き直さないと見えなかった。ペーストの行の右に
+// 更新の釦を置き、開いたまま読み直せるようにする
+test("ペーストの行の右に更新の釦を出す (中身が無くても押せる)", () => {
+  const html = render({ slot: null });
+
+  expect(html).toMatch(/<button[^>]*aria-label="サーバの中身を更新"[^>]*>/);
+  expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*aria-label="サーバの中身を更新"/);
+  // ペーストの釦の中に入れない (釦の入れ子は不正で、押すとペーストも走る)
+  expect(html.indexOf("サーバの中身を更新")).toBeGreaterThan(html.indexOf("サーバからペースト"));
+  expect(html).not.toMatch(/サーバからペースト(?:(?!<\/button>)[^])*サーバの中身を更新/);
+});
+
+test("保存の行 (動画など) にも更新の釦を出す", () => {
+  const html = render({ slot: VIDEO });
+
+  expect(html).toMatch(/<button[^>]*aria-label="サーバの中身を更新"[^>]*>/);
+});
+
+test("何かの処理中は更新の釦を押せない", () => {
+  const html = render({ slot: TEXT, busy: "reload" });
+
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="サーバの中身を更新"/);
 });

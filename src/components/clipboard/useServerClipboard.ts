@@ -29,6 +29,7 @@ export interface ServerClipboardState {
   dropFiles: (files: File[]) => void;
   receive: () => void;
   clear: () => void;
+  reload: () => void;
 }
 
 // サーバ経由のクリップボードの状態と操作 (docs/114-サーバクリップボード計画.md §3)。
@@ -202,5 +203,28 @@ export function useServerClipboard(): ServerClipboardState {
       .finally(() => setBusy(null));
   };
 
-  return { slot, loadFailed, busy, notice, now, send, sendFile, dropFiles, receive, clear };
+  // 枠を読み直す。別の端末が置いた (または消した) 中身は、メニューを開いた時点の
+  // ものしか見えていない。開き直さずに今の中身へ合わせる。
+  // 読めなかったときは、前の中身を残さず「読めませんでした」に倒す — 古い予告を
+  // 出したままにすると、押して初めて無いと分かる
+  const reload = () => {
+    if (busy !== null) {
+      return;
+    }
+    setBusy("reload");
+    setNotice(null);
+    fetchServerSlot()
+      .then((meta) => {
+        setLoadFailed(false);
+        applySlot(meta);
+        showOk(meta ? `更新しました (${slotLabel(meta)})` : "更新しました (なし)");
+      })
+      .catch((cause: unknown) => {
+        console.error("サーバのクリップボードを読めませんでした:", cause);
+        setLoadFailed(true);
+      })
+      .finally(() => setBusy(null));
+  };
+
+  return { slot, loadFailed, busy, notice, now, send, sendFile, dropFiles, receive, clear, reload };
 }

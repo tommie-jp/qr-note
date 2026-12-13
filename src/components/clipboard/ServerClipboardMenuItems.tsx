@@ -27,6 +27,7 @@ export function ServerClipboardMenuItems() {
       onDropFiles={state.dropFiles}
       onReceive={state.receive}
       onClear={state.clear}
+      onReload={state.reload}
     />
   );
 }

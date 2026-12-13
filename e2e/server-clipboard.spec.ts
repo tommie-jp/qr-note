@@ -71,6 +71,24 @@ test.describe('サーバ経由のクリップボード', () => {
     await expect(page.getByText('なし', { exact: true })).toBeVisible()
   })
 
+  // 別の端末が置いた中身は、メニューを開いた時点のものしか見えていなかった
+  test('更新の釦で、メニューを開いた後に別の端末が置いた中身が見える', async () => {
+    // Arrange: 開いた時点では空
+    await openMenu(page)
+    await expect(page.getByText('なし', { exact: true })).toBeVisible()
+    // 別の端末が置く (API で代用)
+    const put = await page.request.put('/api/clipboard', { data: { text: TEXT } })
+    expect(put.ok()).toBe(true)
+
+    // Act
+    await page.getByRole('button', { name: 'サーバの中身を更新' }).click()
+
+    // Assert: 知らせが出て、ペーストが押せるようになり、メニューは開いたまま
+    await expect(statusNote(page)).toContainText('更新しました (文字 ')
+    await expect(page.getByRole('button', { name: /サーバからペースト/ })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'サーバへコピー' })).toBeVisible()
+  })
+
   test('文字: 送って、別の文字で上書きした OS のクリップボードへ受け取れる', async () => {
     // Arrange
     await page.evaluate((text) => navigator.clipboard.writeText(text), TEXT)

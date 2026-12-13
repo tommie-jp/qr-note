@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ClipboardDownIcon, ClipboardUpIcon, ImportIcon } from "@/components/icons";
+import { ClipboardDownIcon, ClipboardUpIcon, ImportIcon, ReloadIcon } from "@/components/icons";
 import { HEADER_MENU_ITEM_CLASS, HEADER_MENU_ROW_CLASS } from "@/components/ui";
 import { SaveSlotFile } from "./SaveSlotFile";
 import { SlotPreview } from "./SlotPreview";
@@ -20,7 +20,7 @@ import {
 // 状態ごとの描画をここで固定する。jsdom が無いので、押す流れの確認は
 // lib/clipboard/serverClipboard.test.ts と E2E に任せ、描き分けだけをここで見る。
 
-export type ServerClipboardBusy = "send" | "file" | "receive" | "clear" | null;
+export type ServerClipboardBusy = "send" | "file" | "receive" | "clear" | "reload" | null;
 
 export interface ServerClipboardNotice {
   readonly tone: "ok" | "error";
@@ -41,6 +41,8 @@ export interface ServerClipboardViewProps {
   readonly onDropFiles: (files: File[]) => void;
   readonly onReceive: () => void;
   readonly onClear: () => void;
+  // サーバの枠を読み直す。別の端末が置いた中身を、メニューを開いたまま見に行く
+  readonly onReload: () => void;
 }
 
 // 押せる行 (HEADER_MENU_ITEM_CLASS) の押せない見た目。hover の灰色を殺さないと、
@@ -66,6 +68,7 @@ export function ServerClipboardView({
   onDropFiles,
   onReceive,
   onClear,
+  onReload,
 }: ServerClipboardViewProps) {
   const hasSlot = slot !== undefined && slot !== null;
   const [dragging, setDragging] = useState(false);
@@ -113,34 +116,52 @@ export function ServerClipboardView({
         {busy === "send" ? "送っています…" : "サーバへコピー"}
       </button>
       <PickFileRow disabled={busy !== null} busy={busy === "file"} onPick={onSendFile} />
-      {slot && !isPasteable(slot.kind) ? (
-        // クリップボードに載せられない種類 (動画・音声・PDF・テキストのファイル)。
-        // PC は保存のリンク、iPhone は共有シート (リンクだと standalone の PWA で
-        // ファイルへ遷移して戻れなくなる。SaveSlotFile に理由がある)。
-        // key で枠が置き換わったら取得済みを捨てる
-        <SaveSlotFile
-          key={slot.updatedAt}
-          slot={slot}
-          now={now}
-          variant="row"
-          summary={slotSummary(slot, loadFailed, now)}
-        />
-      ) : (
+      {/* ペースト (または保存) の行と、その右の更新の釦。**釦を行の釦の中に入れない** —
+          釦の入れ子は不正で、押すとペーストまで走る。行を flex で 2 つに割る */}
+      <div className="flex items-center">
+        <div className="min-w-0 flex-1">
+          {slot && !isPasteable(slot.kind) ? (
+            // クリップボードに載せられない種類 (動画・音声・PDF・テキストのファイル)。
+            // PC は保存のリンク、iPhone は共有シート (リンクだと standalone の PWA で
+            // ファイルへ遷移して戻れなくなる。SaveSlotFile に理由がある)。
+            // key で枠が置き換わったら取得済みを捨てる
+            <SaveSlotFile
+              key={slot.updatedAt}
+              slot={slot}
+              now={now}
+              variant="row"
+              summary={slotSummary(slot, loadFailed, now)}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={onReceive}
+              disabled={busy !== null || !hasSlot}
+              className={`${HEADER_MENU_ITEM_CLASS} ${ROW_DISABLED_CLASS} justify-between`}
+            >
+              <span className="flex items-center gap-2 whitespace-nowrap">
+                <ClipboardDownIcon />
+                {busy === "receive" ? "コピーしています…" : "サーバからペースト"}
+              </span>
+              <span className="shrink-0 text-xs font-normal text-gray-500">
+                {slotSummary(slot, loadFailed, now)}
+              </span>
+            </button>
+          )}
+        </div>
         <button
           type="button"
-          onClick={onReceive}
-          disabled={busy !== null || !hasSlot}
-          className={`${HEADER_MENU_ITEM_CLASS} ${ROW_DISABLED_CLASS} justify-between`}
+          onClick={onReload}
+          disabled={busy !== null}
+          aria-label="サーバの中身を更新"
+          title="サーバの中身を更新"
+          className="flex min-h-9 shrink-0 items-center justify-center rounded px-3 text-sky-600 transition-colors hover:bg-gray-100 active:bg-sky-100 disabled:opacity-60 disabled:hover:bg-transparent"
         >
-          <span className="flex items-center gap-2 whitespace-nowrap">
-            <ClipboardDownIcon />
-            {busy === "receive" ? "コピーしています…" : "サーバからペースト"}
-          </span>
-          <span className="shrink-0 text-xs font-normal text-gray-500">
-            {slotSummary(slot, loadFailed, now)}
+          <span className={busy === "reload" ? "inline-flex motion-safe:animate-spin" : "inline-flex"}>
+            <ReloadIcon />
           </span>
         </button>
-      )}
+      </div>
       {/* 中身の見本 (docs/115)。key で置き直されたら作り直す (読めなかった絵の印を捨てる) */}
       {hasSlot && <SlotPreview key={slot.updatedAt} slot={slot} />}
       <div className={`${HEADER_MENU_ROW_CLASS} flex-wrap justify-between gap-y-0 py-0`}>
