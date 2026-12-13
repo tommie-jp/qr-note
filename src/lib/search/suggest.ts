@@ -111,10 +111,10 @@ export function suggestDropdown(
     // するたびに出てくる。matchTags 側で落とさないのは、`#ab` に対する
     // 候補が [ab, abc] のとき Tab が `#abc` まで走ってしまうため
     //
-    // 数えるのは**頭から合う候補だけ**。途中で一致しただけの物 (`#抵抗` に
-    // 「可変抵抗」) まで数えると、打ち終わったタグでも毎回開いてしまう
-    const heads = names.filter((name) => name.startsWith(tagCtx.prefix))
-    const settled = heads.length === 1 && heads[0] === tagCtx.prefix
+    // 途中で一致しただけの物 (`#料理` に「03料理」) も候補に数える。打ち終わった
+    // タグでも、それを含む別のタグがあれば選べるように出す (2026-12-13。
+    // 頭から合う候補だけを数えていた間は `#料` で出て `#料理` で消えた)
+    const settled = names.length === 1 && names[0] === tagCtx.prefix
     return names.length > 0 && !settled
       ? {
           token: { range: tagCtx, typed: `#${tagCtx.prefix}` },

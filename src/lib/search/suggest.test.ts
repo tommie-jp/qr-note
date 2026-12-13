@@ -122,7 +122,15 @@ describe('suggestDropdown', () => {
 
   test('打ち終わったタグ 1 つだけが残る形では出さない', () => {
     // Act / Assert
-    expect(suggestDropdown('#npn', 4, TAGS, LISTS)).toBeNull()
+    expect(suggestDropdown('#抵抗', 3, TAGS, LISTS)).toBeNull()
+  })
+
+  test('打ち終わったタグでも、途中に一致する別のタグがあれば出す', () => {
+    // Act: `#npn` はそのままタグ名だが、bjt-npn も npn を含む
+    const dd = suggestDropdown('#npn', 4, TAGS, LISTS)
+
+    // Assert
+    expect(dd?.items.map((s) => s.value)).toEqual(['npn', 'bjt-npn'])
   })
 
   test('前方一致が複数あれば打ち終わったタグでも出す (Tab で伸ばせるように)', () => {
