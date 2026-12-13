@@ -6,12 +6,15 @@
 //                  (X の動画は blob: で流し込まれていて拡張からは読めない。GIF も同じ)
 //   Web の動画   … <video> の src が http(s) なら、保存は拡張が取って送り、URL だけは
 //                  その URL を送る (§3-6)。X でも投稿を突き止められなければこちら
+//   画面         … 画像・動画以外の所の右クリック。見えている範囲を撮って画像として送る (§3-7)
+import { captureWithinLimit, clearToastForCapture } from './screenshot.js'
 import { clipSourceUrl, fetchableMediaUrl, originalImageUrl, xVideoTarget } from './sourceUrl.js'
 import { showToast } from './toast.js'
 
 const MENU_IMAGE = 'qr-note-clip'
 const MENU_VIDEO_SAVE = 'qr-note-clip-video-save'
 const MENU_VIDEO_LINK = 'qr-note-clip-video-link'
+const MENU_SCREENSHOT = 'qr-note-clip-screenshot'
 const CLIP_PATH = '/api/clip'
 const ICON = 'icon.png'
 
@@ -48,6 +51,13 @@ chrome.runtime.onInstalled.addListener(() => {
       title: '動画の URL だけ QR-Note へ投稿する',
       contexts: ['video'],
     })
+    // 画像・動画の上では出さない (そちらは本体を投稿する項目がある)。リンクに包まれた
+    // 画像の上では両方が出て、Chrome が拡張の名前の下にまとめる
+    chrome.contextMenus.create({
+      id: MENU_SCREENSHOT,
+      title: 'この画面を撮って QR-Note へ投稿する',
+      contexts: ['page', 'frame', 'selection', 'link'],
+    })
   })
 })
 
@@ -55,6 +65,7 @@ const HANDLERS = {
   [MENU_IMAGE]: clipImage,
   [MENU_VIDEO_SAVE]: (info, tab) => clipVideo(info, tab, 'save'),
   [MENU_VIDEO_LINK]: (info, tab) => clipVideo(info, tab, 'link'),
+  [MENU_SCREENSHOT]: clipScreenshot,
 }
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
@@ -130,6 +141,51 @@ async function clipImage(info, tab) {
   const form = newForm(tab, pageSource(info, tab))
   form.append('file', image.blob, 'clip')
   await send(tab, baseUrl, form)
+}
+
+// 見えている範囲を撮って投稿する (§3-7)。メニューを押したタブにだけ activeTab が効く。
+// 出典はページの URL (X の投稿の画面なら投稿の URL)。リンクの上で押しても、撮るのは
+// 画面なのでリンク先は出典にしない
+async function clipScreenshot(info, tab) {
+  const baseUrl = await loadBaseUrl(tab)
+  if (baseUrl === null) {
+    return
+  }
+  if (tab?.id === undefined) {
+    notify(tab, 'この画面は撮れません', 'タブを突き止められませんでした')
+    return
+  }
+  await clearToast(tab)
+  let shot
+  try {
+    shot = await captureWithinLimit(
+      (options) => chrome.tabs.captureVisibleTab(tab.windowId, options),
+      async (dataUrl) => (await fetch(dataUrl)).blob(),
+      MAX_IMAGE_BYTES,
+    )
+  } catch (error) {
+    console.warn('画面を撮れませんでした', error)
+    notify(tab, 'この画面は撮れません', String(error?.message ?? error))
+    return
+  }
+  if (shot.kind !== 'ok') {
+    const max = MAX_IMAGE_BYTES / 1024 / 1024
+    notify(tab, `画面の画像が大きすぎます (最大 ${max}MB)`, 'ウィンドウを小さくしてもう一度')
+    return
+  }
+  const form = newForm(tab, clipSourceUrl({ pageUrl: tab.url ?? info.pageUrl }))
+  form.append('file', shot.blob, 'clip')
+  await send(tab, baseUrl, form)
+}
+
+// 前の知らせが残っていると写り込むので消す。script を入れられないページは知らせも
+// 出ていないので、失敗は無視してよい
+async function clearToast(tab) {
+  try {
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: clearToastForCapture })
+  } catch {
+    // 知らせを出せないページ。消す物が無い
+  }
 }
 
 function pageSource(info, tab) {
