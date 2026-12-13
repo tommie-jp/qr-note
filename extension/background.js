@@ -8,7 +8,13 @@
 //                  その URL を送る (§3-6)。X でも投稿を突き止められなければこちら
 //   画面         … 画像・動画以外の所の右クリック。見えている範囲を撮って画像として送る (§3-7)
 import { captureWithinLimit, clearToastForCapture } from './screenshot.js'
-import { clipSourceUrl, fetchableMediaUrl, originalImageUrl, xVideoTarget } from './sourceUrl.js'
+import {
+  clipSourceUrl,
+  fetchableMediaUrl,
+  originalImageUrl,
+  videoPostable,
+  xVideoTarget,
+} from './sourceUrl.js'
 import { showToast } from './toast.js'
 
 const MENU_IMAGE = 'qr-note-clip'
@@ -51,12 +57,12 @@ chrome.runtime.onInstalled.addListener(() => {
       title: '動画の URL だけ QR-Note へ投稿する',
       contexts: ['video'],
     })
-    // 画像・動画の上では出さない (そちらは本体を投稿する項目がある)。リンクに包まれた
-    // 画像の上では両方が出て、Chrome が拡張の名前の下にまとめる
+    // 画像の上では出さない (本体を投稿する項目がある)。動画の上では出す: 動画の 1 コマを
+    // 静止画で残せるし、ライブ配信のように動画として投稿できない所でも使える (§3-8)
     chrome.contextMenus.create({
       id: MENU_SCREENSHOT,
       title: 'この画面を撮って QR-Note へ投稿する',
-      contexts: ['page', 'frame', 'selection', 'link'],
+      contexts: ['page', 'frame', 'selection', 'link', 'video'],
     })
   })
 })
@@ -87,12 +93,30 @@ function runAction(action, url) {
   }
 }
 
-// ページに出した知らせ (toast.js) が押されたとき。送り手は拡張自身の script だけ
+// 送り手は拡張自身の script だけ
 chrome.runtime.onMessage.addListener((message, sender) => {
-  if (sender.id === chrome.runtime.id && message?.type === 'qr-note:toast-action') {
+  if (sender.id !== chrome.runtime.id) {
+    return
+  }
+  if (message?.type === 'qr-note:toast-action') {
+    // ページに出した知らせ (toast.js) が押されたとき
     runAction(message.action, message.url)
+  } else if (message?.type === 'qr-note:video-menu') {
+    // 右クリックのボタンが押されたとき (videoMenu.js)。メニューが開く前に出し入れする
+    showVideoMenus(videoPostable(message.video, sender.tab?.url))
   }
 })
+
+// 投稿できない動画 (ライブ配信・blob:) の上では動画の項目を出さない (§3-8)
+function showVideoMenus(visible) {
+  for (const id of [MENU_VIDEO_SAVE, MENU_VIDEO_LINK]) {
+    chrome.contextMenus.update(id, { visible }, () => void chrome.runtime.lastError)
+  }
+}
+
+// 隠したまま別のタブへ移ると、content script の入っていないタブ (拡張を入れる前から
+// 開いていた等) で隠れたままになる。タブを替えたら出す側に戻す
+chrome.tabs.onActivated.addListener(() => showVideoMenus(true))
 
 chrome.notifications.onClicked.addListener((notificationId) => {
   const [, action, url] = notificationId.split('|')

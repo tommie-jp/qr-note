@@ -83,3 +83,21 @@ export function xVideoTarget(lastVideo, pageUrl) {
   const index = Number.isInteger(raw) && raw >= 1 && raw <= MAX_MEDIA_PER_POST ? raw : 1
   return { postUrl, videoUrl: `${postUrl}/video/${index}` }
 }
+
+// 右クリックした動画を投稿できるか (docs/137 §3-8)。video は content script (videoMenu.js) が
+// 送ってきた { src, live, postUrl }。動画の上でなければ null で、そのときは項目を出したまま
+// にする (フレームの中など、content script が見られなかった動画のため)。
+//
+//   ライブ配信 (終わりが無い)        … 保存も URL も意味を成さないので出さない
+//   src が http(s)                   … 拡張が取れる
+//   blob: でも X の投稿が突き止まる  … サーバが X から取る (§3-5)
+//   それ以外の blob: (YouTube など)  … 取れないので出さない
+export function videoPostable(video, pageUrl) {
+  if (video === null || video === undefined) {
+    return true
+  }
+  if (video.live === true) {
+    return false
+  }
+  return fetchableMediaUrl(video.src) || xVideoTarget({ postUrl: video.postUrl }, pageUrl) !== null
+}

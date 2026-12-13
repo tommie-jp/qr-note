@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest'
-import { clipSourceUrl, fetchableMediaUrl, originalImageUrl, xVideoTarget } from './sourceUrl.js'
+import {
+  clipSourceUrl,
+  fetchableMediaUrl,
+  originalImageUrl,
+  videoPostable,
+  xVideoTarget,
+} from './sourceUrl.js'
 
 const MEDIA = 'https://pbs.twimg.com/media/BhxWutnCEAAtEQ6'
 
@@ -128,5 +134,48 @@ describe('xVideoTarget (投稿する X の動画)', () => {
   test('X の投稿でなければ null', () => {
     expect(xVideoTarget(null, 'https://x.com/home')).toBeNull()
     expect(xVideoTarget({ postUrl: 'https://example.com/a', index: 1 }, 'https://example.com/')).toBeNull()
+  })
+})
+
+describe('videoPostable (右クリックした動画を投稿できるか)', () => {
+  const POST = 'https://x.com/someone/status/1234567890'
+
+  test('動画の上でなければ true (項目は出したままにする)', () => {
+    expect(videoPostable(null, 'https://example.com/')).toBe(true)
+    expect(videoPostable(undefined, 'https://example.com/')).toBe(true)
+  })
+
+  test('src が https の動画は投稿できる', () => {
+    const video = { src: 'https://example.com/a.mp4', live: false, postUrl: null }
+    expect(videoPostable(video, 'https://example.com/')).toBe(true)
+  })
+
+  test('blob: の動画は X の投稿でなければ投稿できない', () => {
+    const video = { src: 'blob:https://www.youtube.com/abc', live: false, postUrl: null }
+    expect(videoPostable(video, 'https://www.youtube.com/watch?v=abc')).toBe(false)
+  })
+
+  test('blob: でも X の投稿を突き止められれば投稿できる', () => {
+    const video = { src: 'blob:https://x.com/abc', live: false, postUrl: POST }
+    expect(videoPostable(video, 'https://x.com/home')).toBe(true)
+  })
+
+  test('blob: でもページが X の投稿の画面なら投稿できる', () => {
+    const video = { src: 'blob:https://x.com/abc', live: false, postUrl: null }
+    expect(videoPostable(video, `${POST}/video/1`)).toBe(true)
+  })
+
+  test('X のライブ配信の画面 (投稿の形でない URL) の動画は投稿できない', () => {
+    const video = { src: 'blob:https://x.com/abc', live: false, postUrl: null }
+    expect(videoPostable(video, 'https://x.com/i/broadcasts/1abcDEF')).toBe(false)
+  })
+
+  test('ライブ配信 (終わりが無い) は投稿の中でも src が https でも投稿できない', () => {
+    expect(videoPostable({ src: 'blob:https://x.com/abc', live: true, postUrl: POST }, POST)).toBe(
+      false,
+    )
+    expect(
+      videoPostable({ src: 'https://example.com/live.mp4', live: true, postUrl: null }, POST),
+    ).toBe(false)
   })
 })
