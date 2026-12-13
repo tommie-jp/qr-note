@@ -9,6 +9,8 @@ import { PerfToggleButton } from "./PerfToggleButton";
 import { requireAdminPage } from "@/lib/auth/pageGuard";
 import { ClearLogsButton } from "./ClearLogsButton";
 import { CopyTextButton } from "@/components/CopyTextButton";
+import pkg from "../../../package.json";
+import { CopyLogsWithEnvironmentButton, LogEnvironment } from "./LogEnvironment";
 import {
   formatLogsForCopy,
   formatPerfLinesForCopy,
@@ -85,10 +87,15 @@ export default async function LogsPage({ searchParams }: LogsPageProps = {}) {
           {/* 調査は「コピーして手元で読む」→「消してから再現し直す」の順に
               なるので、コピーを先に置く */}
           <span className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-            <CopyTextButton text={formatLogsForCopy(logs)} subject="ログ" />
+            {/* コピーにはこの端末の環境 (PWA か・OS・ブラウザ) を先頭に付ける */}
+            <CopyLogsWithEnvironmentButton
+              logsText={formatLogsForCopy(logs)}
+              appVersion={pkg.version}
+            />
             <ClearLogsButton />
           </span>
         </div>
+        <LogEnvironment appVersion={pkg.version} />
         {logs.length === 0 ? (
           // 「壊れて出ない」と見分けが付く文言にする (docs/21 §3)
           <p className="text-gray-500">

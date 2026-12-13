@@ -93,6 +93,15 @@ test("ログが無いときはコピーを押せない", async () => {
   expect(html).toContain('disabled=""');
 });
 
+// 環境 (PWA か・OS・ブラウザ) はブラウザでしか読めない。静的描画では枠と
+// アプリ版までを見る (読み分けは logging/clientEnvironment.test.ts)
+test("この端末の環境の枠を出し、読む前はアプリ版だけを載せる", async () => {
+  const html = renderToStaticMarkup(await LogsPage());
+  expect(html).toContain("この端末の環境");
+  expect(html).toContain("アプリ版");
+  expect(html).not.toContain("User-Agent");
+});
+
 test("クリアもアイコンで、名前を読み上げに残す", async () => {
   const html = renderToStaticMarkup(await LogsPage());
   expect(html).toContain('aria-label="ログをクリア"');
