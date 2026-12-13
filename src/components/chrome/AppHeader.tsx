@@ -2,6 +2,7 @@ import pkg from "../../../package.json";
 import { AppHeaderMenu } from "@/components/chrome/AppHeaderMenu";
 import { HistoryNav } from "@/components/chrome/HistoryNav";
 import { HomeLink } from "@/components/chrome/HomeLink";
+import { ReloadButton } from "@/components/chrome/ReloadButton";
 import { PaneModeButton } from "@/components/panes/PaneModeButton";
 import type { PaneMode } from "@/lib/prefs/paneMode";
 import type { PhotoMetaMode } from "@/lib/prefs/photoMeta";
@@ -125,6 +126,9 @@ export function AppHeader({
             戻した (docs/11 §5-2)。ヘッダーは全ページで同じ位置にあり、
             編集帯やスロットの並びと場所を取り合わない */}
         <HistoryNav />
+        {/* 再読み込み (↻)。ホーム画面から開いた PWA でだけ出す — 更新ボタンが
+            無いため。ブラウザでは CSS で隠す (ReloadButton の注) */}
+        <ReloadButton />
         {/* 色には数日で慣れて見えなくなるので、文字でも書く */}
         {!isProd && (
           <span

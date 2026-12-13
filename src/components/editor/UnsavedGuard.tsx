@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { MEMO_BASELINE_EVENT } from "@/lib/editor/editorEvents";
+import { registerUnsavedCheck } from "@/lib/editor/unsavedChanges";
 
 // フォームの内容を比較用の文字列にする。File は編集対象でないので捨てる
 // (MemoEditorInner の画像選択 input は name を持たず、そもそも入ってこない)
@@ -50,9 +51,14 @@ export function UnsavedGuard() {
       event.returnValue = true;
     };
 
+    // ヘッダーの再読み込み釦 (chrome/ReloadButton.tsx) が尋ねる口。
+    // iOS は beforeunload の確認を出さないので、釦の側で先に確かめる
+    const unregisterCheck = registerUnsavedCheck(() => snapshot(form) !== saved);
+
     window.addEventListener("beforeunload", handleBeforeUnload);
     form.addEventListener(MEMO_BASELINE_EVENT, handleBaseline);
     return () => {
+      unregisterCheck();
       window.removeEventListener("beforeunload", handleBeforeUnload);
       form.removeEventListener(MEMO_BASELINE_EVENT, handleBaseline);
     };

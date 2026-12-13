@@ -1,4 +1,4 @@
-// ヘッダーの帯に置くボタンのアイコン (☰ / ✕・戻る / 進む・ペイン構成)。
+// ヘッダーの帯に置くボタンのアイコン (☰ / ✕・戻る / 進む・再読み込み・ペイン構成)。
 // もとはそれぞれ HeaderMenu / HistoryNav / PaneModeButton の中の inline svg。
 // 色は使う側 (ボタンの文字色) に従う。PaneModeIcon だけは 3 つのペインを
 // 塗り分けるので自前で持つ
@@ -52,6 +52,27 @@ export function TriangleIcon({ direction }: { direction: "back" | "forward" }) {
       strokeLinejoin="round"
     >
       <path d={direction === "back" ? "M15 5 8 12l7 7z" : "M9 5l7 7-7 7z"} />
+    </svg>
+  );
+}
+
+// 再読み込みボタン (ReloadButton) の ↻。ブラウザの更新ボタンと同じ「開いた円 +
+// 矢じり」の形にする — PWA で初めて見ても、何の釦かを形で思い出せるように。
+// 太さ・大きさは隣の三角 (TriangleIcon) に揃える
+export function ReloadIcon() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className="size-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
+      <path d="M19.5 4v4h-4" />
     </svg>
   );
 }
