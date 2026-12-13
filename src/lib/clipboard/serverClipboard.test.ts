@@ -338,6 +338,17 @@ describe('fetchServerSlot / clearServerSlot', () => {
     expect(await fetchServerSlot(none)).toBeNull()
   })
 
+  // 2026-11-01〜12-13 に本番の nginx が /api/clipboard へ 301 を返していた。ブラウザは
+  // 301 を期限なしで覚えるので、サーバを直しても覚えた端末だけ「Failed to fetch」が続いた
+  test('メタは HTTP キャッシュを通さずに読む (覚えた転送を踏まない)', async () => {
+    const d = deps({ fetchFn: (async () => envelope({ slot: null })) as unknown as typeof fetch })
+    const spy = vi.spyOn(d, 'fetchFn')
+
+    await fetchServerSlot(d)
+
+    expect((spy.mock.calls[0]?.[1] as RequestInit).cache).toBe('no-store')
+  })
+
   test('取れなければ投げる', async () => {
     const d = deps({ fetchFn: (async () => failure('ログインが必要です', 401)) as unknown as typeof fetch })
 

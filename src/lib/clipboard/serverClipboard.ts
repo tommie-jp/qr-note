@@ -223,6 +223,11 @@ export async function fetchServerSlot(
   deps: ServerClipboardDeps = browserDeps(),
 ): Promise<ClipboardSlotMeta | null> {
   const response = await deps.fetchFn(CLIPBOARD_URL, {
+    // **HTTP キャッシュを通さない。** 置き直されるたびに中身が変わる口で、持たせる意味が
+    // 無い。加えて 2026-11-01〜12-13 は本番の nginx がこの URL に 301 を返しており、
+    // ブラウザは 301 を期限なしで覚える。サーバを直した後も、覚えた端末だけが手元で
+    // 転送を往復して「Failed to fetch」になり続けた。no-store は覚えた転送も踏まない
+    cache: 'no-store',
     signal: AbortSignal.timeout(TEXT_TIMEOUT_MS),
   })
   return slotOf(await readEnvelope(response))
