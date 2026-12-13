@@ -545,6 +545,48 @@ test.describe('検索結果のスライドショー (動画)', () => {
     expect(badgeBox?.width ?? 0).toBeLessThanOrEqual(33)
   })
 
+  test('サムネの無い動画は、開いたブラウザがコマを抜いて付け、動くサムネに替わる', async ({
+    browser,
+    page,
+  }) => {
+    // Arrange: 動画だけを保存する (poster もコマも付けない)。右クリック投稿
+    // (docs/137) でサーバが取ってきた動画や、古い動画と同じ形 (docs/72 §後から作る)。
+    // 配信も付け足しも本物のサーバを通す
+    const clip = readFileSync(path.join(__dirname, 'fixtures', 'slideshow-clip.webm'))
+    const uploaded = await page.request.post(IMAGES_PATH, {
+      multipart: { file: { name: 'clip.webm', mimeType: 'video/webm', buffer: clip } },
+    })
+    expect(uploaded.status()).toBe(200)
+    const videoUrl: string = (await uploaded.json()).data.url
+    const before = await page.request.get(`${videoUrl}?thumb=1&anim=1`)
+    expect(before.status()).toBe(404)
+    const setup = await newLoggedInPage(browser)
+    await putE2eNote(setup, VIDEO_NOTE, [VIDEO_NOTE.heading, `![録画](${videoUrl})`, ''].join('\n'))
+    await closePage(setup)
+    await page.context().addCookies([
+      { name: 'view', value: 'image', url: BASE_URL },
+      { name: 'panes', value: '3', url: BASE_URL },
+    ])
+
+    // Act: 開くだけ
+    await openSearch(page, VIDEO_NOTE.key)
+    const videoTile = searchResults(page).getByRole('button', { name: '動画を再生' })
+    await expect(videoTile).toBeVisible()
+
+    // Assert: 付いた後は動くサムネを引き直して出し、絵が出て、▶ も記号も無い
+    const poster = videoTile.locator('img')
+    await expect(poster).toHaveAttribute('src', /thumb=1&anim=1.*fresh=1/, { timeout: 30_000 })
+    await expect
+      .poll(() => poster.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0)
+    await expect(videoTile.locator('svg')).toHaveCount(0)
+    // サーバに残っている (次からは最初の URL で取れる)。中身はアニメーション WebP
+    const after = await page.request.get(`${videoUrl}?thumb=1&anim=1`)
+    expect(after.status()).toBe(200)
+    expect((await after.body()).includes(Buffer.from('ANIM'))).toBe(true)
+    expect((await page.request.get(`${videoUrl}?thumb=1`)).status()).toBe(200)
+  })
+
   // 行の表示 (リスト + タグ = 旧い 中・グリッド = 旧い 大) の顔を動画にしたノートで開く
   const ROW_PREFS = {
     medium: { view: 'list', fields: 'list:img.tags|grid:img.tags.body' },

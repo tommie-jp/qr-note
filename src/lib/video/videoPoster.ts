@@ -111,11 +111,18 @@ function drawFrame(
   })
 }
 
-// 最初に描けるフレームが来るまで待つ。来なければ false。
-function waitForFirstFrame(video: HTMLVideoElement): Promise<boolean> {
+// 先頭コマを待った結果。error は動画要素が読めないと言った (デコードできない等)、
+// timeout は待ち切れなかった (遅い回線でも起こる)
+type FirstFrame = 'ready' | 'error' | 'timeout'
+
+// 最初に描けるフレームが来るまで待つ。
+function waitForFirstFrame(
+  video: HTMLVideoElement,
+  timeoutMs: number = LOAD_TIMEOUT_MS,
+): Promise<FirstFrame> {
   return new Promise((resolve) => {
     let settled = false
-    const finish = (ok: boolean) => {
+    const finish = (ok: FirstFrame) => {
       if (settled) {
         return
       }
@@ -125,9 +132,9 @@ function waitForFirstFrame(video: HTMLVideoElement): Promise<boolean> {
       video.onerror = null
       resolve(ok)
     }
-    const timer = window.setTimeout(() => finish(false), LOAD_TIMEOUT_MS)
-    video.onloadeddata = () => finish(true)
-    video.onerror = () => finish(false)
+    const timer = window.setTimeout(() => finish('timeout'), timeoutMs)
+    video.onloadeddata = () => finish('ready')
+    video.onerror = () => finish('error')
     // iOS はフレームのデコードを再生で促さないと canvas に描けないことがある。
     // muted なので自動再生は許される。失敗は無視 (onloadeddata 側で描く)
     void video.play?.().catch(() => {})
@@ -135,7 +142,11 @@ function waitForFirstFrame(video: HTMLVideoElement): Promise<boolean> {
 }
 
 // 指定時刻へシークし、そのフレームが描けるようになるまで待つ。
-function seekTo(video: HTMLVideoElement, sec: number): Promise<boolean> {
+function seekTo(
+  video: HTMLVideoElement,
+  sec: number,
+  timeoutMs: number = SEEK_TIMEOUT_MS,
+): Promise<boolean> {
   if (Math.abs(video.currentTime - sec) <= SEEK_EPSILON_SEC) {
     return Promise.resolve(true)
   }
@@ -153,7 +164,7 @@ function seekTo(video: HTMLVideoElement, sec: number): Promise<boolean> {
     }
     const onSeeked = () => finish(true)
     const onError = () => finish(false)
-    const timer = window.setTimeout(() => finish(false), SEEK_TIMEOUT_MS)
+    const timer = window.setTimeout(() => finish(false), timeoutMs)
     video.addEventListener('seeked', onSeeked)
     video.addEventListener('error', onError)
     try {
@@ -209,11 +220,28 @@ function probeVideo(url: string): HTMLVideoElement {
   return video
 }
 
+// コマ集めの加減。挿入のとき (既定) と、後から作るとき (thumbBackfill.ts) で違う
+interface ThumbOptions {
+  // false なら静止サムネだけ (コマ集めの時間を使わない)
+  withFrames?: boolean
+  // コマ集めに使ってよい時間 (ms)
+  budgetMs?: number
+  // 先頭コマを待つ上限 (ms)
+  loadTimeoutMs?: number
+  // 1 回のシークを待つ上限 (ms)
+  seekTimeoutMs?: number
+}
+
+// planned … 集めるつもりだったコマ数。frames がこれより少なければ途中で打ち切った
+interface LoadedThumbs extends VideoThumbs {
+  planned: number
+}
+
 // 先頭のコマが描けた動画から、静止サムネと (頼まれていれば) 動くサムネのコマを取る
 async function thumbsFromLoaded(
   video: HTMLVideoElement,
-  withFrames: boolean,
-): Promise<VideoThumbs> {
+  { withFrames = true, budgetMs = ANIM_BUDGET_MS, seekTimeoutMs }: ThumbOptions,
+): Promise<LoadedThumbs> {
   // ここから先は自分でコマを送るので再生は止める。再生したままシークすると
   // 描いた時刻とシーク先がずれる
   video.pause()
@@ -226,19 +254,49 @@ async function thumbsFromLoaded(
   const canSeek =
     Number.isFinite(video.duration) && video.duration > FIRST_FRAME_SEC
   if (canSeek) {
-    await seekTo(video, FIRST_FRAME_SEC)
+    await seekTo(video, FIRST_FRAME_SEC, seekTimeoutMs)
   }
   const poster = await drawFrame(video, POSTER_MAX_PX, POSTER_QUALITY)
   if (!poster || !canSeek || times.length === 0) {
     // poster すら描けない動画からコマを集めても仕方がない
-    return { poster, frames: [] }
+    return { poster, frames: [], planned: 0 }
   }
-  const frames = await collectFrames(times, {
-    seek: (sec) => seekTo(video, sec),
-    draw: () => drawFrame(video, ANIM_FRAME_MAX_PX, ANIM_FRAME_QUALITY),
-    now: Date.now,
-  })
-  return { poster, frames }
+  const frames = await collectFrames(
+    times,
+    {
+      seek: (sec) => seekTo(video, sec, seekTimeoutMs),
+      draw: () => drawFrame(video, ANIM_FRAME_MAX_PX, ANIM_FRAME_QUALITY),
+      now: Date.now,
+    },
+    budgetMs,
+  )
+  return { poster, frames, planned: times.length }
+}
+
+// conclusive … 結果が**動画そのものの性質**か。false は時間切れ・打ち切りが
+// 混じった (遅い回線なら次は取れるかもしれない)
+export interface RemoteVideoThumbs extends VideoThumbs {
+  conclusive: boolean
+}
+
+// URL の動画を読み込み、サムネを取って、動画要素を片づける
+async function thumbsFromUrl(url: string, options: ThumbOptions): Promise<RemoteVideoThumbs> {
+  if (typeof document === 'undefined') {
+    return { ...NO_THUMBS, conclusive: false }
+  }
+  const video = probeVideo(url)
+  try {
+    const first = await waitForFirstFrame(video, options.loadTimeoutMs)
+    if (first !== 'ready') {
+      return { ...NO_THUMBS, conclusive: first === 'error' }
+    }
+    const { poster, frames, planned } = await thumbsFromLoaded(video, options)
+    return { poster, frames, conclusive: frames.length === planned }
+  } finally {
+    // src を外して load() し直す。こうしないと読み込みが裏で続く
+    video.removeAttribute('src')
+    video.load()
+  }
 }
 
 // 動画ファイルから静止サムネと動くサムネのコマを作る。
@@ -249,19 +307,32 @@ export async function makeVideoThumbs(
   file: File,
   { withFrames = true }: { withFrames?: boolean } = {},
 ): Promise<VideoThumbs> {
-  if (typeof document === 'undefined') {
-    return NO_THUMBS
-  }
   const url = URL.createObjectURL(file)
-  const video = probeVideo(url)
   try {
-    if (!(await waitForFirstFrame(video))) {
-      return NO_THUMBS
-    }
-    return await thumbsFromLoaded(video, withFrames)
+    const { poster, frames } = await thumbsFromUrl(url, { withFrames })
+    return { poster, frames }
   } finally {
     URL.revokeObjectURL(url)
-    video.removeAttribute('src')
-    video.load()
   }
+}
+
+// 後から作るとき (thumbBackfill.ts) の待ち時間。挿入のときより長い — 動画は手元の
+// ファイルではなく回線の向こうにあり、シークのたびに取りに行く。誰も待っていない
+// 裏の仕事なので、長くても困らない
+const REMOTE_ANIM_BUDGET_MS = 20000
+const REMOTE_LOAD_TIMEOUT_MS = 20000
+const REMOTE_SEEK_TIMEOUT_MS = 8000
+
+// **同じオリジンの**保存済みの動画 (/api/images/<名前>) からサムネを作る
+// (docs/72-動画アニメサムネ計画.md §8)。別オリジンの動画は canvas が
+// 汚染されて描けない (drawFrame が null を返し、サムネ無しになる)。
+//
+// 動画は Range で要る所から読まれる (配信が 206 を返す)。ただしブラウザは
+// 先読みもするので、読む量は「コマの分だけ」より多い
+export function makeVideoThumbsFromUrl(url: string): Promise<RemoteVideoThumbs> {
+  return thumbsFromUrl(url, {
+    budgetMs: REMOTE_ANIM_BUDGET_MS,
+    loadTimeoutMs: REMOTE_LOAD_TIMEOUT_MS,
+    seekTimeoutMs: REMOTE_SEEK_TIMEOUT_MS,
+  })
 }

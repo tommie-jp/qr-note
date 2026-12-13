@@ -1,9 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { PlayBadgeIcon, VideoThumbIcon } from "@/components/icons";
-import { thumbAnimUrl, thumbUrl } from "@/lib/images/memoImages";
-import { useAnimThumb } from "../video/useAnimThumb";
+import { useVideoThumb } from "../video/useVideoThumb";
 
 interface RowThumbProps {
   // 添付の保存名 (`<UUID>.<ext>`)。?thumb=1 で縮小版を配る
@@ -30,7 +28,7 @@ interface RowThumbProps {
 //
 // 動画にはさらに「動くサムネ」がある (docs/72-動画アニメサムネ計画.md)。
 // 常に動かす (docs/117 §8-8)。サーバ描画は静止 poster、ブラウザで動き出したら
-// 同じ <img> の src をアニメ WebP へ差し替える (components/video/useAnimThumb.ts)。
+// 同じ <img> の src をアニメ WebP へ差し替える (components/video/useVideoThumb.ts)。
 export function RowThumb({
   name,
   isVideo,
@@ -38,27 +36,13 @@ export function RowThumb({
   sizeClass,
   animate = true,
 }: RowThumbProps) {
-  // 動画で poster が 404 だったら true。アイコン表示に切り替える
-  const [posterFailed, setPosterFailed] = useState(false);
-  const showIcon = isVideo && posterFailed;
+  // 動画の絵の出し分け (poster・動くサムネ・後からの作り直し) は useVideoThumb が持つ。
   // 分割代入で受ける — まとめた object のまま参照すると、eslint の
   // react-hooks/refs が「描画中に ref を読んでいる」と誤検知する
-  const { playing, fail, failed: animFailed } = useAnimThumb(isVideo && animate && !posterFailed);
-
-  // 落ちたのが動くサムネ (未生成) なのか poster なのかを分ける。動くサムネなら
-  // 静止へ戻すだけで、poster を巻き添えにしてアイコンにしてはいけない。
-  //
-  // **判定は playing ではなく落ちた URL で行う。** 要求が飛んでいる最中に
-  // ポインタが外れる (= playing が false に戻る) ことがあり、その後に届いた
-  // 動くサムネの 404 を poster の失敗と取り違えると、生きている poster が
-  // 灰色のアイコンに化けたまま戻らない (posterFailed は解除しない)
-  const handleError = (event: React.SyntheticEvent<HTMLImageElement>) => {
-    if (event.currentTarget.src.endsWith(thumbAnimUrl(name))) {
-      fail();
-      return;
-    }
-    setPosterFailed(true);
-  };
+  const { src, showIcon, showBadge, handleError } = useVideoThumb(name, {
+    isVideo,
+    animate,
+  });
 
   return (
     <span
@@ -73,7 +57,7 @@ export function RowThumb({
               alt="" … 装飾。すぐ左のタイトルが中身を説明している */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={playing ? thumbAnimUrl(name) : thumbUrl(name)}
+            src={src}
             alt=""
             width={sizePx}
             height={sizePx}
@@ -84,7 +68,7 @@ export function RowThumb({
           />
           {/* ▶ は動くサムネが未生成で止まった絵のときだけ出す (動いていれば
               動画だと判る。2026-10-28 指示で消した。docs/117 §8-8) */}
-          {isVideo && animFailed && <PlayBadge />}
+          {showBadge && <PlayBadge />}
         </>
       )}
     </span>

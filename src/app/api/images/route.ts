@@ -9,14 +9,12 @@ import { parseFormBody } from '@/lib/route/parse'
 import { apiFail, apiOk } from '@/lib/route/respond'
 import {
   maxAttachmentBytes,
-  MAX_VIDEO_ANIM_FRAME_BYTES,
-  MAX_VIDEO_ANIM_FRAMES,
-  MAX_VIDEO_THUMB_BYTES,
   maxUploadBytes,
   megabytesLabel,
   tooLargeMessage,
 } from '@/lib/uploads/limits'
 import { checkUploadRequest } from '@/lib/uploads/request'
+import { readVideoThumbFields } from '@/lib/uploads/videoThumbFields'
 
 // memo エディタからの画像アップロード。UUID 名で images テーブルに保存し、
 // 参照用の URL (/api/images/<name>) を返す。
@@ -64,12 +62,6 @@ export async function POST(request: Request): Promise<NextResponse> {
     return form.response
   }
   const file = form.value.get('file')
-  // 動画のときだけ付く poster 用 WebP (クライアント生成)。中身の検証は
-  // attachments/storeVideo.ts が行うので、ここでは有無だけ拾う (41-QR-search/docs/14 §Phase3)
-  const thumbField = form.value.get('thumb')
-  // 動くサムネの材料になるコマ (docs/72-動画アニメサムネ計画.md)。
-  // 同じ名前で複数付くので getAll で受ける
-  const frameFields = form.value.getAll('thumbFrames')
 
   if (!(file instanceof File)) {
     return apiFail('file フィールドがありません', 400)
@@ -89,32 +81,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     return apiFail(quota.error, quota.status)
   }
 
-  // 動画の poster (WebP) が付いていれば読む。動画以外では無視される
-  // (attachments/storeVideo.ts が動画判定時のみ使い、WebP・200KB 以下だけを採用する)。
-  // **バッファする前に申告サイズで弾く** — 上限超過の thumb はメモリに読まず
-  // poster 無しとして扱う (本体の動画は通す)。中身の再検証は attachments/storeVideo.ts。
-  const videoThumb =
-    thumbField instanceof File &&
-    thumbField.size > 0 &&
-    thumbField.size <= MAX_VIDEO_THUMB_BYTES
-      ? new Uint8Array(await thumbField.arrayBuffer())
-      : null
-
-  // 動くサムネのコマ。poster と同じく**バッファする前に枚数と申告サイズで
-  // 切る** — ここを素通しさせると、コマを何百枚も付けた 1 回の POST で
-  // メモリを潰せる。上限を超えたぶんは黙って捨て、動画本体は通す
-  // (動くサムネは無くても静止サムネで一覧は成立する)
-  const videoFrames = await Promise.all(
-    frameFields
-      .filter(
-        (field): field is File =>
-          field instanceof File &&
-          field.size > 0 &&
-          field.size <= MAX_VIDEO_ANIM_FRAME_BYTES,
-      )
-      .slice(0, MAX_VIDEO_ANIM_FRAMES)
-      .map(async (field) => new Uint8Array(await field.arrayBuffer())),
-  )
+  // 動画のときだけ付くサムネの材料 (クライアントが動画から抜いた poster とコマ。
+  // 41-QR-search/docs/14 §Phase3・docs/72)。枚数と申告サイズで切ってから読む。
+  // 動画以外では無視され、中身の検証は attachments/storeVideo.ts が行う
+  const { videoThumb, videoFrames } = await readVideoThumbFields(form.value)
 
   // ファイル名を渡すのはテキスト (txt/csv/md) の拡張子を決めるためだけ。
   // 名前そのものは保存名にならない (サーバ発番の UUID + 既知の拡張子)。

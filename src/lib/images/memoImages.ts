@@ -226,3 +226,23 @@ const THUMB_ANIM_VERSION = 1
 export function thumbAnimUrl(name: string): string {
   return `${IMAGE_PATH_PREFIX}${name}?thumb=1&anim=1&v=${THUMB_ANIM_VERSION}`
 }
+
+// 後から作ったサムネ (lib/video/thumbBackfill.ts) を引き直すための URL。
+//
+// 未生成の 404 は 60 秒だけブラウザに残る (api/images/[name]/route.ts の
+// FALLBACK_CACHE)。作った直後に同じ URL を引くと、その 404 が返ってきてしまう。
+// 中身は thumbUrl / thumbAnimUrl と同じ物で、配信側は fresh を読まない
+const FRESH_SUFFIX = '&fresh=1'
+
+export function freshThumbUrl(name: string): string {
+  return `${thumbUrl(name)}${FRESH_SUFFIX}`
+}
+
+export function freshThumbAnimUrl(name: string): string {
+  return `${thumbAnimUrl(name)}${FRESH_SUFFIX}`
+}
+
+// <img> の src が動くサムネ (thumbAnimUrl / freshThumbAnimUrl) を指しているか
+export function isThumbAnimSrc(src: string): boolean {
+  return new URL(src, 'http://local.invalid').searchParams.get('anim') === '1'
+}

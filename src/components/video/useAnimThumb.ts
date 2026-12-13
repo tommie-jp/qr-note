@@ -32,6 +32,8 @@ export interface AnimThumb {
   // 動くサムネが未生成と判った (静止サムネに戻した)。▶ はこのときだけ出す —
   // 動いていれば動画だと判るので印は要らない (docs/117 §8-8)
   failed: boolean;
+  // 動くサムネが後から出来たときに呼ぶ (useVideoThumb.ts)。もう一度試す
+  retry: () => void;
 }
 
 // enabled が false のときは静止のまま (画像のサムネ・poster が無い動画)
@@ -44,5 +46,6 @@ export function useAnimThumb(enabled: boolean): AnimThumb {
     () => false,
   );
   const fail = useCallback(() => setFailed(true), []);
-  return { playing: enabled && hydrated && !failed, fail, failed };
+  const retry = useCallback(() => setFailed(false), []);
+  return { playing: enabled && hydrated && !failed, fail, failed, retry };
 }

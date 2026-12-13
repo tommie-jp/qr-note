@@ -6,6 +6,7 @@
 
 import { cappedPercent } from "@/lib/progress/progress";
 import { parseUploadResponse } from "@/lib/uploads/uploadResponse";
+import { VIDEO_FRAMES_FIELD, VIDEO_THUMB_FIELD } from "@/lib/uploads/videoThumbFields";
 import type { VideoThumbs } from "@/lib/video/videoPoster";
 
 // 送信バイトが 100% でもサーバ処理 (HEIC 変換・サムネイル・DB) が残るため、
@@ -53,12 +54,12 @@ export function uploadImageWithProgress(
     const formData = new FormData();
     formData.set("file", file);
     if (thumbs?.poster) {
-      formData.set("thumb", thumbs.poster, "poster.jpg");
+      formData.set(VIDEO_THUMB_FIELD, thumbs.poster, "poster.jpg");
     }
     // コマは同じ名前で複数付ける (サーバは getAll で受ける)。順番が
     // そのままコマ送りの順番になるので、append の順を崩さないこと
     for (const [index, frame] of (thumbs?.frames ?? []).entries()) {
-      formData.append("thumbFrames", frame, `frame${index}.jpg`);
+      formData.append(VIDEO_FRAMES_FIELD, frame, `frame${index}.jpg`);
     }
     xhr.send(formData);
   });
