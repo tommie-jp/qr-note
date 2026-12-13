@@ -91,6 +91,21 @@ describe('matchTags', () => {
   test('returns empty when nothing matches', () => {
     expect(matchTags('zzz', tags)).toEqual([])
   })
+
+  test('途中に一致するタグを、前方一致の後ろに続ける', () => {
+    expect(matchTags('an', ['transistor', 'antenna', 'trance'])).toEqual([
+      'antenna',
+      'transistor',
+      'trance',
+    ])
+  })
+
+  test('上限は前方一致と途中の一致を合わせた数にかかる', () => {
+    expect(matchTags('an', ['transistor', 'antenna', 'trance'], 2)).toEqual([
+      'antenna',
+      'transistor',
+    ])
+  })
 })
 
 describe('longestCommonPrefix', () => {

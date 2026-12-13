@@ -3,7 +3,7 @@
 // 候補の絞り込み・共通プレフィックス・置換を担う。UI (SearchForm) は薄く保つ。
 //
 // bash 流の操作を想定:
-//   - `#t` まで打つと `#tag1` `#tag2` … が候補に出る
+//   - `#t` まで打つと `#tag1` `#tag2` … が候補に出る (途中に t を含むタグも後ろに続く)
 //   - Tab で最長共通プレフィックスまで補完 (一意なら確定 + スペース)
 //   - 候補選択 (↓/↑ + Enter, クリック) で確定
 
@@ -15,6 +15,7 @@ import {
   type Completion,
 } from '@/lib/search/queryComplete'
 import { normalizeTag } from '@/lib/markdown/tags/tags'
+import { rankTagMatches } from '@/lib/search/tagMatch'
 
 export type { Completion }
 
@@ -57,13 +58,11 @@ export function tagContextAtCursor(query: string, cursor: number): TagContext | 
   return { start: markerPos, end, prefix }
 }
 
-// prefix に前方一致するタグを返す (tags の並び順を維持し、上限まで)。
+// prefix を含むタグを返す (前方一致を先に、途中の一致をその後ろに。上限まで)。
+// それぞれの中では tags の並び順を保つ (並べ方は tagMatch.ts)。
 // prefix が空なら全タグの先頭 limit 件 (`#` 単独で人気タグを一覧)。
 export function matchTags(prefix: string, tags: string[], limit = 8): string[] {
-  const matched = prefix
-    ? tags.filter((tag) => tag.startsWith(prefix))
-    : tags
-  return matched.slice(0, limit)
+  return rankTagMatches(prefix, tags, (tag) => tag).slice(0, limit)
 }
 
 // 候補群の最長共通プレフィックス (Tab 補完用)。

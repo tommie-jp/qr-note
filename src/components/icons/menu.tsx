@@ -110,6 +110,17 @@ export function InfoIcon() {
   );
 }
 
+// タグ一覧: 荷札 (docs/06-タグ計画.md §8)。穴は InfoIcon の点と同じく
+// 0 長パスで打つ。色はタグの札と紛れない落ち着いた緑 (teal)
+export function TagIcon() {
+  return (
+    <StrokeIcon className="text-teal-600">
+      <path {...TINT} d="M3 4h8l10 10-7 7L4 11z" />
+      <path d="M8 8v0" />
+    </StrokeIcon>
+  );
+}
+
 // テキストサイズ: 大小 2 つの "A" (docs/61-テキストサイズ計画.md §3)。
 // 拡大鏡や ± の記号にはしない — 隣に ＋ / − のボタンが並ぶので、行頭にも
 // 記号を置くと同じ話を二度する。文字そのものの大小で「文字の大きさ」を指す。

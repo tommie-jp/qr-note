@@ -28,6 +28,9 @@ interface FolderPaneProps {
   sort: Sort;
 }
 
+// タグ一覧の画面 (app/tags/page.tsx)
+const TAG_LIST_PATH = "/tags";
+
 // フォルダーの行き先。検索窓に同じ語を打ったのと同じ `q` 1 つだけの URL に
 // する (tagSearchHref と同じ形)。buildSearchUrl を使わないのは意図的 —
 // sort を載せず cookie に任せるのと、タグ押下の記録 (tagSearchQuery) が
@@ -174,7 +177,14 @@ export function FolderPane({
         </>
       )}
 
-      <h2 className="mt-3 px-2 text-xs font-medium text-gray-400">タグ</h2>
+      {/* 見出しの右にタグ一覧 (/tags) への入口。ここに並ぶのは件数で絞った
+          タグだけなので、全部を探す場所へ行けるようにする (docs/06 §8) */}
+      <h2 className="mt-3 flex items-baseline justify-between px-2 text-xs font-medium text-gray-400">
+        タグ
+        <Link href={TAG_LIST_PATH} prefetch={false} className="text-blue-600 hover:underline">
+          一覧
+        </Link>
+      </h2>
       <ul className="mt-0.5">
         {tags.map((t) => (
           <FolderRow
@@ -188,7 +198,11 @@ export function FolderPane({
       </ul>
       {hiddenTags > 0 && (
         <p className="mt-1 px-2 text-xs text-gray-400">
-          ほか {hiddenTags} 件のタグは検索窓の補完から
+          ほか {hiddenTags} 件は
+          <Link href={TAG_LIST_PATH} prefetch={false} className="text-blue-600 hover:underline">
+            タグ一覧
+          </Link>
+          から
         </p>
       )}
     </aside>

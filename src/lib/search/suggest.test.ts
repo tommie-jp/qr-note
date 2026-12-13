@@ -112,6 +112,14 @@ describe('suggestDropdown', () => {
     expect(dd?.items).toHaveLength(MAX_CANDIDATES)
   })
 
+  test('途中に一致するタグも、前方一致の後ろに候補として出す', () => {
+    // Act
+    const dd = suggestDropdown('#np', 3, TAGS, LISTS)
+
+    // Assert
+    expect(dd?.items.map((s) => s.value)).toEqual(['npn', 'bjt-npn'])
+  })
+
   test('打ち終わったタグ 1 つだけが残る形では出さない', () => {
     // Act / Assert
     expect(suggestDropdown('#npn', 4, TAGS, LISTS)).toBeNull()
@@ -220,6 +228,27 @@ describe('tabAction', () => {
 
     // Act / Assert
     expect(tabAction('#bjt', dd)).toEqual({ kind: 'stay' })
+  })
+
+  test('途中で一致しただけの候補は、伸ばす先の計算に入れない', () => {
+    // Arrange: `#b` に bjt・bjt-npn (前方一致) と abc (途中の一致) が出る
+    const dd = suggestDropdown('#b', 2, [...TAGS, 'abc'], LISTS) as Dropdown
+
+    // Act / Assert
+    expect(dd.items.map((s) => s.value)).toEqual(['bjt', 'bjt-npn', 'abc'])
+    expect(tabAction('#b', dd)).toEqual({
+      kind: 'extend',
+      completion: { query: '#bjt', cursor: 4 },
+    })
+  })
+
+  test('途中の一致しか無ければ、打った語を書き換えない', () => {
+    // Arrange: `#pn` は npn・bjt-npn の途中にだけ一致する
+    const dd = suggestDropdown('#pn', 3, TAGS, LISTS) as Dropdown
+
+    // Act / Assert
+    expect(dd.items.map((s) => s.value)).toEqual(['bjt-npn', 'npn'])
+    expect(tabAction('#pn', dd)).toEqual({ kind: 'stay' })
   })
 })
 

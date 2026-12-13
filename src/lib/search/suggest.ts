@@ -110,7 +110,11 @@ export function suggestDropdown(
     // 出さない。選んでも何も変わらないのに結果を覆うだけで、窓へフォーカス
     // するたびに出てくる。matchTags 側で落とさないのは、`#ab` に対する
     // 候補が [ab, abc] のとき Tab が `#abc` まで走ってしまうため
-    const settled = names.length === 1 && names[0] === tagCtx.prefix
+    //
+    // 数えるのは**頭から合う候補だけ**。途中で一致しただけの物 (`#抵抗` に
+    // 「可変抵抗」) まで数えると、打ち終わったタグでも毎回開いてしまう
+    const heads = names.filter((name) => name.startsWith(tagCtx.prefix))
+    const settled = heads.length === 1 && heads[0] === tagCtx.prefix
     return names.length > 0 && !settled
       ? {
           token: { range: tagCtx, typed: `#${tagCtx.prefix}` },
@@ -172,7 +176,12 @@ export function tabAction(query: string, dd: Dropdown): TabAction {
   if (items.length === 1) {
     return { kind: 'accept', suggestion: items[0] }
   }
-  const lcp = longestCommonPrefix(items.map(insertTextOf))
+  // 伸ばす先は**打った語から始まる候補だけ**で決める。タグの候補には途中で
+  // 一致しただけの物 (`#抵抗` に「可変抵抗」) も並ぶので、全部で共通部分を
+  // 取ると何も伸びなくなるか、打った語が別の語に書き換わってしまう
+  const lcp = longestCommonPrefix(
+    items.map(insertTextOf).filter((text) => text.startsWith(token.typed)),
+  )
   if (lcp.length > token.typed.length) {
     return { kind: 'extend', completion: replaceRange(query, token.range, lcp) }
   }

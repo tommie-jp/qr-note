@@ -16,6 +16,7 @@ import {
   LogIcon,
   ServerIcon,
   StopwatchIcon,
+  TagIcon,
 } from "@/components/icons";
 import { PasskeyLoginButton } from "@/components/auth/PasskeyLoginButton";
 import { ServerClipboardMenuItems } from "@/components/clipboard/ServerClipboardMenuItems";
@@ -96,6 +97,14 @@ export function AppHeaderMenu({
       <ListPlaceholdersMenuItem />
       {user ? (
         <>
+          {/* タグ一覧 (docs/06-タグ計画.md §8)。ヘッダーの帯にはもう置き場所が
+              無いので、どの幅でも届くここに入口を置く。設定ではなく
+              「探す」ための画面なので、ログイン中の項目の先頭に出す。
+              デモでも出す — 読むだけで、タグの窓口 (api/tags) もデモを通す */}
+          <Link href="/tags" className={HEADER_MENU_ITEM_CLASS}>
+            <TagIcon />
+            タグ一覧
+          </Link>
           {/* デモでは設定系の導線を出さない (docs/38-デモモード計画.md §4)。
               ログ・パスキー・インポートはいずれもページ/API 側でも
               塞いでいるが、押せない物を見せない */}
