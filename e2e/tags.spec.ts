@@ -14,11 +14,14 @@ import { e2eNote, putE2eNote, removeE2eNote, rowOf, searchResults } from './note
 // このノートだけが持つタグ。頭 (zze2etag) でも途中 (tagmid) でも探せる形にする
 const note = e2eNote(800, 'タグ一覧')
 const TAG = 'zze2etagmid800'
+// 絞り込みで外れる側のタグ。CI の DB はタグがこのノートの分しか無いことがあり、
+// TAG 1 つだけだと総数も 1 で、件数の行が「1 / N 件」でなく「1 件」になる
+const OTHER_TAG = 'zze2eother800'
 
 test.describe('タグ一覧', () => {
   test.beforeAll(async ({ browser }) => {
     const page = await newLoggedInPage(browser)
-    await putE2eNote(page, note, `${note.heading}\n\n#${TAG}\n`)
+    await putE2eNote(page, note, `${note.heading}\n\n#${TAG} #${OTHER_TAG}\n`)
     await closePage(page)
   })
 
@@ -35,7 +38,8 @@ test.describe('タグ一覧', () => {
 
     // Act
     await page.getByRole('button', { name: 'メニュー', exact: true }).click()
-    await page.getByRole('link', { name: 'タグ一覧' }).click()
+    // exact … このノートの見出し (zze2e800 タグ一覧) の行にも部分一致で当たる
+    await page.getByRole('link', { name: 'タグ一覧', exact: true }).click()
 
     // Assert
     await expect(page).toHaveURL(/\/tags$/)
@@ -56,6 +60,7 @@ test.describe('タグ一覧', () => {
     // Assert: 残るのはこの 1 件だけ
     await expect(page.getByText(/^1 \/ \d+ 件$/)).toBeVisible()
     await expect(chip).toBeVisible()
+    await expect(page.getByRole('link', { name: new RegExp(`#${OTHER_TAG}`) })).toBeHidden()
 
     // Act
     await chip.click()
