@@ -58,6 +58,27 @@ describe('decideWithoutSession', () => {
     expect(decideWithoutSession(request(pathname, { method }))).toEqual({ kind: 'pass' })
   })
 
+  // MCP と OAuth の口は Claude のサーバが Cookie 無しで叩く。中で Bearer・
+  // 認可コード・PKCE を確かめる (docs/138 §3)
+  test.each([
+    ['/api/mcp', 'POST'],
+    ['/api/oauth/token', 'POST'],
+    ['/api/oauth/register', 'POST'],
+    ['/.well-known/oauth-authorization-server', 'GET'],
+    ['/.well-known/oauth-protected-resource', 'GET'],
+    ['/.well-known/oauth-protected-resource/api/mcp', 'GET'],
+  ])('MCP・OAuth の口 %s の %s は通す', (pathname, method) => {
+    expect(decideWithoutSession(request(pathname, { method }))).toEqual({ kind: 'pass' })
+  })
+
+  test.each([
+    ['同意の画面', '/oauth/authorize', 'GET'],
+    ['同意の「許可 / 拒否」', '/api/oauth/authorize', 'POST'],
+    ['MCP の口の奥のパス', '/api/mcp/x', 'POST'],
+  ])('%s はログインが要る (セッションを見るまで決めない)', (_label, pathname, method) => {
+    expect(decideWithoutSession(request(pathname, { method }))).toBeNull()
+  })
+
   test.each([
     ['自前で判定する口への POST', '/item/4518', 'POST'],
     ['自前で判定する口の奥のパス', '/item/4518/edit', 'GET'],

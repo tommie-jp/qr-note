@@ -1,0 +1,55 @@
+// OAuth のメタデータ (docs/138-MCP対応計画.md §3-5)。純関数。
+//
+//   認可サーバ (RFC 8414)   … どこで同意し、どこでトークンを引き換えるか
+//   保護リソース (RFC 9728) … MCP の口はどの認可サーバを信じるか
+//
+// Claude は保護リソースの resource が MCP の URL と**完全一致**することを求める
+// (パスまで)。authorization_servers は先頭の 1 つしか見ない
+import {
+  MCP_PATH,
+  OAUTH_AUTHORIZE_PATH,
+  OAUTH_REGISTER_PATH,
+  OAUTH_TOKEN_PATH,
+  PROTECTED_RESOURCE_METADATA_MCP_PATH,
+} from './paths'
+
+// 予定の読み書きだけを表すスコープ。offline_access を並べると Claude は
+// リフレッシュトークンを求めて付け足す (無くても出すが、作法に合わせる)
+export const MCP_SCOPE = 'calendar'
+export const OFFLINE_SCOPE = 'offline_access'
+
+export function authorizationServerMetadata(issuer: string): Record<string, unknown> {
+  return {
+    issuer,
+    authorization_endpoint: `${issuer}${OAUTH_AUTHORIZE_PATH}`,
+    token_endpoint: `${issuer}${OAUTH_TOKEN_PATH}`,
+    registration_endpoint: `${issuer}${OAUTH_REGISTER_PATH}`,
+    response_types_supported: ['code'],
+    grant_types_supported: ['authorization_code', 'refresh_token'],
+    code_challenge_methods_supported: ['S256'],
+    // 動的登録したクライアントは秘密を持たない公開クライアント (PKCE で守る)。
+    // client_id_metadata_document_supported は出さない — Claude は動的登録へ倒れる
+    token_endpoint_auth_methods_supported: ['none'],
+    scopes_supported: [MCP_SCOPE, OFFLINE_SCOPE],
+  }
+}
+
+export function protectedResourceMetadata(issuer: string): Record<string, unknown> {
+  return {
+    resource: `${issuer}${MCP_PATH}`,
+    authorization_servers: [issuer],
+    scopes_supported: [MCP_SCOPE],
+    bearer_methods_supported: ['header'],
+    resource_name: 'QR Note の予定',
+  }
+}
+
+// 401 に付ける WWW-Authenticate。Claude はここの resource_metadata を辿って
+// 認可サーバを見つける
+export function bearerChallenge(issuer: string, error?: 'invalid_token'): string {
+  const parts = [`resource_metadata="${issuer}${PROTECTED_RESOURCE_METADATA_MCP_PATH}"`, `scope="${MCP_SCOPE}"`]
+  if (error !== undefined) {
+    parts.push(`error="${error}"`)
+  }
+  return `Bearer ${parts.join(', ')}`
+}

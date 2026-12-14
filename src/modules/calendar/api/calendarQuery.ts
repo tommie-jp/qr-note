@@ -29,12 +29,16 @@ function utcTimestamp(at: Date): string {
 // 月のマス目 (前後の月のはみ出しを含む) に掛かる予定。query は検索式
 export async function loadMonthEvents(query: string, month: string): Promise<CalendarPayload> {
   const { first, end } = monthGridRange(month)
-  const from = utcTimestamp(jstDate(first))
-  const to = utcTimestamp(jstDate(end))
+  return loadEventsBetween(query, jstDate(first), jstDate(end))
+}
+
+// [from, to) に掛かる予定 (MCP の list_events・find_free_time。docs/138 §4-3)。
+// query は検索式。CALENDAR_ROW_LIMIT を超えた分は omitted に数える
+export async function loadEventsBetween(query: string, from: Date, to: Date): Promise<CalendarPayload> {
   const where = Prisma.sql`${buildWhere(query)}
     AND event_start IS NOT NULL
-    AND event_start < ${to}::timestamp
-    AND event_end > ${from}::timestamp`
+    AND event_start < ${utcTimestamp(to)}::timestamp
+    AND event_end > ${utcTimestamp(from)}::timestamp`
   const { rows, omitted } = await searchItemRows<EventRow>(
     where,
     Prisma.sql`

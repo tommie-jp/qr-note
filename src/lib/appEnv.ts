@@ -167,3 +167,17 @@ export const LOCAL_THEME_COLOR = "#fce7f3"; // bg-pink-100 相当
 export const LOCAL_BACKGROUND_COLOR = "#fdf2f8"; // bg-pink-50 相当
 export const PROD_THEME_COLOR = "#ffffff"; // ヘッダ白
 export const PROD_BACKGROUND_COLOR = "#f9fafb"; // bg-gray-50 相当
+
+// Claude などの MCP クライアントに予定を読み書きさせる口 (docs/138-MCP対応計画.md)。
+// "1" の完全一致だけで開く (isDemoMode と同じ流儀)。**既定は閉じる** — 開けると
+// OAuth の登録口・トークンの口・MCP の口が外から叩ける形になるため、nginx の
+// 設定と揃えて明示的に開ける
+export function mcpEnabledEnv(): string | undefined {
+  return process.env.MCP_ENABLED;
+}
+
+// OAuth のリダイレクト先として、既定 (Claude のコールバックとループバック) の他に
+// 認める URL。空白区切り (lib/oauth/redirectUri.ts)
+export function oauthExtraRedirectUrisEnv(): string | undefined {
+  return process.env.OAUTH_EXTRA_REDIRECT_URIS;
+}

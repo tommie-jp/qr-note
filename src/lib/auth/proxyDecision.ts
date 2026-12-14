@@ -14,7 +14,7 @@
 import { LOGIN_REQUIRED_PATH } from './loginRedirect'
 import { loopbackRedirectUrl } from './loopbackRedirect'
 import { OFFLINE_PATH } from '../offline/params'
-import { isPublicPath, isSelfGuardedPath } from './publicPaths'
+import { isOAuthSelfGuardedPath, isPublicPath, isSelfGuardedPath } from './publicPaths'
 import { isPageRequest, isReadRequest } from './requestKind'
 import { shouldRenewSession } from './sessionToken'
 
@@ -78,6 +78,12 @@ export function decideWithoutSession(request: ProxyRequest): ProxyDecision | nul
 
   if (isPublicPath(pathname)) {
     return NOINDEX_PUBLIC_PATHS.has(pathname) ? { kind: 'pass-noindex' } : { kind: 'pass' }
+  }
+
+  // MCP と OAuth の口 (docs/138-MCP対応計画.md §2)。Claude のサーバが Cookie
+  // 無しで POST するので、読み書きを問わず通す。確かめるのは route (Bearer・PKCE)
+  if (isOAuthSelfGuardedPath(pathname)) {
+    return { kind: 'pass' }
   }
 
   // 公開かどうかがデータで決まる口 (docs/22-ノート公開計画.md §1)。

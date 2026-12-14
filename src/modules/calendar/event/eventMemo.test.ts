@@ -8,6 +8,7 @@ import {
   requiredTags,
   setEventDone,
   setEventOrder,
+  setEventPriority,
   setEventTime,
   setEventTitle,
 } from './eventMemo'
@@ -239,5 +240,28 @@ describe('copiedEventMemo (予定をペースト)', () => {
 
   test('予定の行が無ければそのまま', () => {
     expect(copiedEventMemo('# a\n', '2026-11-20')).toBe('# a\n')
+  })
+})
+
+describe('setEventPriority', () => {
+  const memo = '# 歯医者\n\n#予定\ndate=2026-11-05 start=10:00 done=2026-11-05\n本文\n'
+
+  test('無ければ予定の行の末尾に足す', () => {
+    expect(setEventPriority(memo, 'high')).toBe(
+      '# 歯医者\n\n#予定\ndate=2026-11-05 start=10:00 done=2026-11-05 priority=high\n本文\n',
+    )
+  })
+
+  test('あれば位置ごと差し替える', () => {
+    const withLow = '#予定\ndate=2026-11-05 priority=low start=10:00\n'
+    expect(setEventPriority(withLow, 'high')).toBe('#予定\ndate=2026-11-05 priority=high start=10:00\n')
+  })
+
+  test('標準にすると priority= を抜く', () => {
+    expect(setEventPriority('date=2026-11-05 priority=high\n', 'normal')).toBe('date=2026-11-05\n')
+  })
+
+  test('予定の行が無ければそのまま', () => {
+    expect(setEventPriority('# メモ\n', 'high')).toBe('# メモ\n')
   })
 })

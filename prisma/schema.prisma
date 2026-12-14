@@ -374,3 +374,43 @@ model ClipboardSlot {
 
   @@map("clipboard_slots")
 }
+
+// MCP の OAuth クライアント (docs/138-MCP対応計画.md §3-1)。Claude が動的登録
+// (RFC 7591) で作る。登録口は誰でも叩けるが、届け先 (redirect_uris) は
+// lib/oauth/redirectUri.ts の許可リストに限るので、知らない誰かが登録しても
+// コードは Claude にしか渡らない。
+//
+// 秘密を持たない公開クライアント (PKCE で守る)。行が増えすぎないよう、登録の
+// たびに古い行を掃く (lib/oauth/store.ts)
+model OAuthClient {
+  clientId     String   @id @map("client_id")
+  clientName   String   @map("client_name")
+  redirectUris String[] @map("redirect_uris")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("oauth_clients")
+}
+
+// MCP のアクセストークンとリフレッシュトークン (docs/138 §3-4)。
+//
+// セッション (Session) と同じく、生のトークンはクライアントにしか無く、ここには
+// sha256 だけを置く。pg_dump が漏れても MCP を乗っ取れない。
+//
+// kind は 'access' (1 時間) か 'refresh' (30 日・使うたびに入れ替える)。grantId は
+// 同意 1 回ぶんの束で、入れ替えても変わらない (束ごと失効させるため)。
+// 外部キーは張らない — クライアントの行を掃いても、トークンは期限で消える
+model OAuthToken {
+  tokenHash String   @id @map("token_hash")
+  kind      String
+  grantId   String   @map("grant_id")
+  clientId  String   @map("client_id")
+  userName  String   @map("user_name")
+  scope     String
+  createdAt DateTime @default(now()) @map("created_at")
+  expiresAt DateTime @map("expires_at")
+
+  // 期限切れの掃除で範囲削除するため (Session と同じ)
+  @@index([expiresAt])
+  @@index([grantId])
+  @@map("oauth_tokens")
+}

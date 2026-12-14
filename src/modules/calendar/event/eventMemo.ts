@@ -230,6 +230,30 @@ export function setEventDone(memo: string, doneDate: string | null): string {
   return lines.join(newline)
 }
 
+// 優先度だけを差し替える (MCP の update_event。docs/138 §4-3)。標準 (normal) なら
+// priority= を抜く。既にあれば位置ごと差し替え、無ければ予定の行の末尾に足す
+export function setEventPriority(memo: string, priority: EventPriority): string {
+  const newline = memo.includes('\r\n') ? '\r\n' : '\n'
+  const lines = memo.split(/\r?\n/)
+  const eventLine = findEventLine(lines)
+  if (eventLine < 0) {
+    return memo
+  }
+  const tokens = eventLineTokens(lines[eventLine]) ?? []
+  const at = tokens.findIndex((t) => parsePropToken(t)?.key === PRIORITY_KEY)
+  if (priority === 'normal') {
+    if (at >= 0) {
+      tokens.splice(at, 1)
+    }
+  } else if (at >= 0) {
+    tokens[at] = `${PRIORITY_KEY}=${priority}`
+  } else {
+    tokens.push(`${PRIORITY_KEY}=${priority}`)
+  }
+  lines[eventLine] = tokens.join(' ')
+  return lines.join(newline)
+}
+
 // 予定をペーストする本文 (日の一覧の ︙ の「予定をペースト」。docs/126 §1-40)。
 // コピー元の本文を丸写しし、日付を貼る日へ移し (until= も同じ日数ずらす)、
 // done= (未済で始める) と order= (その日の末尾に並ぶ) を外す

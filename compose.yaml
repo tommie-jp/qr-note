@@ -107,6 +107,14 @@ services:
       # **:? を付けない** — 欠けても /api/clip が 403 で閉じるだけ。ADMIN_USER と
       # 同じく、初回は doDeploy.sh に --send-compose.yml を付けないと届かない
       CLIP_EXTENSION_ORIGIN: ${CLIP_EXTENSION_ORIGIN:-}
+      #
+      # Claude から予定を読み書きする MCP の口 (docs/138-MCP対応計画.md)。1 のときだけ
+      # /api/mcp と OAuth の口を開く。**:? を付けない** — 欠けても口が 404 で閉じる
+      # だけ。デモでは 1 でも開かない。初回は doDeploy.sh に --send-compose.yml を付ける
+      MCP_ENABLED: ${MCP_ENABLED:-}
+      # 登録を許す届け先を足す (空白区切り)。Claude の claude.ai の届け先と
+      # Claude Code のループバックは既定で通る。普段は空
+      OAUTH_EXTRA_REDIRECT_URIS: ${OAUTH_EXTRA_REDIRECT_URIS:-}
     logging:
       driver: json-file
       options:

@@ -17,6 +17,7 @@ import { isLegacyItemNo, isValidItemId } from '../validation'
 import { SHORT_ITEM_PREFIX } from '../items/noteNumber'
 import { ABOUT_PATH, SECURITY_TXT_PATH, THIRD_PARTY_LICENSES_PATH } from '../projectLinks'
 import { CSP_REPORT_PATH } from '../security/csp'
+import { OAUTH_SELF_GUARDED_PATHS } from '../oauth/paths'
 
 // PWA: ブラウザは manifest とアイコンを Authorization ヘッダなしで取りに行く。
 // 閉じると 401 になり「インストール可能」と判定されない。
@@ -166,4 +167,19 @@ export function isSelfGuardedPath(pathname: string): boolean {
   }
 
   return false
+}
+
+// --- セッションを持たない相手が叩く口 (docs/138-MCP対応計画.md §2) ---
+//
+// MCP の口・OAuth のトークンと登録の口・メタデータ。叩くのは Claude のサーバで、
+// セッション Cookie を持たない。**どのメソッドも**素通しし (POST が本体)、route が
+// 自分で確かめる (MCP は Bearer、トークンの口は認可コードと PKCE、登録口は届け先の
+// 許可リスト)。MCP_ENABLED が無ければ route が 404 を返す。
+//
+// 同意の画面 (/oauth/authorize) と「許可」の口はここに入れない。あれはログインした
+// 本人のブラウザが開くもので、いつもの門番を通す
+const OAUTH_SELF_GUARDED = new Set(OAUTH_SELF_GUARDED_PATHS)
+
+export function isOAuthSelfGuardedPath(pathname: string): boolean {
+  return OAUTH_SELF_GUARDED.has(pathname)
 }
