@@ -6,6 +6,7 @@ import {
   narrowToChecks,
   queryHasTagTerm,
   queryTracksTaskProgress,
+  requireTagStrictly,
   requireTagUnlessMentioned,
   stripTaskTerms,
 } from './rewrite'
@@ -260,5 +261,29 @@ describe('requireTagUnlessMentioned', () => {
   test('式がそのタグに触れていれば書き換えない', () => {
     expect(requireTagUnlessMentioned('#予定 #仕事', '予定')).toBe('#予定 #仕事')
     expect(requireTagUnlessMentioned('!#予定', '予定')).toBe('!#予定')
+  })
+})
+
+describe('requireTagStrictly', () => {
+  test('空の式はタグだけになる', () => {
+    expect(requireTagStrictly('', '予定')).toBe('#予定')
+  })
+
+  test('式を括弧で包んでタグを AND する', () => {
+    expect(requireTagStrictly('#仕事', '予定')).toBe('#予定 (#仕事)')
+  })
+
+  test('式がそのタグに触れていても、必ず絞る (逃げ道を作らない)', () => {
+    expect(requireTagStrictly('!#予定', '予定')).toBe('#予定 (!#予定)')
+    expect(requireTagStrictly('#予定 OR 買い物', '予定')).toBe('#予定 (#予定 OR 買い物)')
+  })
+
+  test('括弧で絞りの外へ出ようとする式は null (絞りが最上位の AND に残らない)', () => {
+    expect(requireTagStrictly('a) OR (b', '予定')).toBeNull()
+    expect(requireTagStrictly('a) OR b OR (c', '予定')).toBeNull()
+  })
+
+  test('閉じ忘れの引用は閉じてから包む', () => {
+    expect(requireTagStrictly('"歯医者', '予定')).toBe('#予定 ("歯医者")')
   })
 })

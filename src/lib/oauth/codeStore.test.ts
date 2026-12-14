@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, test } from 'vitest'
-import { clearCodesForTest, CODE_TTL_MS, consumeCode, issueCode, type CodeGrant } from './codeStore'
+import {
+  clearCodesForTest,
+  CODE_TTL_MS,
+  consumeCode,
+  dropCodesOf,
+  issueCode,
+  type CodeGrant,
+} from './codeStore'
 
 const GRANT: CodeGrant = {
   clientId: 'client',
@@ -21,6 +28,18 @@ describe('codeStore', () => {
   test('期限を過ぎたコードは引き換えられない', () => {
     const code = issueCode(GRANT, 1000)
     expect(consumeCode(code, 1000 + CODE_TTL_MS)).toBeNull()
+  })
+
+  test('利用者のコードをまとめて捨てると、その人の物だけ引き換えられなくなる', () => {
+    const mine = issueCode(GRANT, 1000)
+    const mine2 = issueCode(GRANT, 1000)
+    const others = issueCode({ ...GRANT, userName: 'someone' }, 1000)
+
+    expect(dropCodesOf('tommie')).toBe(2)
+
+    expect(consumeCode(mine, 1001)).toBeNull()
+    expect(consumeCode(mine2, 1001)).toBeNull()
+    expect(consumeCode(others, 1001)).toEqual({ ...GRANT, userName: 'someone' })
   })
 
   test('知らないコードは null', () => {

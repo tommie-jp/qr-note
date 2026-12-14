@@ -4,10 +4,13 @@ import { checkAuthorizeRequest, redirectWith, type AuthorizeDeps } from './autho
 const REDIRECT = 'https://claude.ai/api/mcp/auth_callback'
 const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'
 const RESOURCE = 'https://qr.tommie.jp/api/mcp'
+const REGISTERED_AT = new Date('2026-12-14T02:55:00Z')
 
 const DEPS: AuthorizeDeps = {
   findClient: async (clientId) =>
-    clientId === 'client-1' ? { clientId, clientName: 'Claude', redirectUris: [REDIRECT] } : null,
+    clientId === 'client-1'
+      ? { clientId, clientName: 'Claude', redirectUris: [REDIRECT], createdAt: REGISTERED_AT }
+      : null,
   resourceUrl: RESOURCE,
   extraRedirectUris: [],
 }
@@ -35,6 +38,7 @@ describe('checkAuthorizeRequest', () => {
       request: {
         clientId: 'client-1',
         clientName: 'Claude',
+        registeredAt: REGISTERED_AT,
         redirectUri: REDIRECT,
         redirectHost: 'claude.ai',
         state: 'xyz',

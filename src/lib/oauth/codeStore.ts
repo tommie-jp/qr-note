@@ -61,6 +61,20 @@ export function consumeCode(code: string, now: number = Date.now()): CodeGrant |
   return grant
 }
 
+// その利用者の、まだ引き換えられていないコードを全部捨てる。捨てた数を返す。
+// 「すべての接続を切る」(api/oauth/connections) が呼ぶ — トークンだけ消しても、
+// 許可した直後のコードが残っていれば 5 分の間はそこから新しいトークンが出る
+export function dropCodesOf(userName: string): number {
+  let dropped = 0
+  for (const [key, entry] of codes) {
+    if (entry.userName === userName) {
+      codes.delete(key)
+      dropped += 1
+    }
+  }
+  return dropped
+}
+
 // テスト用
 export function clearCodesForTest(): void {
   codes.clear()

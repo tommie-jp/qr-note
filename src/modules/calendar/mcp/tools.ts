@@ -22,7 +22,7 @@ import {
   setEventTime,
   setEventTitle,
 } from '../event/eventMemo'
-import { calendarScopedQuery, EVENT_TAG } from '../event/eventScope'
+import { EVENT_TAG, eventOnlyQuery } from '../event/eventScope'
 import { addDays, jstDate, jstParts } from '../event/eventTime'
 import {
   eventPriority,
@@ -110,6 +110,16 @@ function checkRange(from: string, to: string, maxDays: number): void {
 }
 
 // 一覧の 1 件 (DB の派生列から)。終日なら endDate は最終日 (含む)
+// 一覧・空き時間探しが引く式。必ず #予定 で絞る (同意の画面の「予定でないノートには
+// 触れません」を守る。eventScope.ts の eventOnlyQuery)
+function scopedToEvents(query: string): string {
+  const scoped = eventOnlyQuery(query)
+  if (scoped === null) {
+    throw new ToolError('query の括弧が合っていません。括弧を閉じるか、括弧を使わない式にしてください')
+  }
+  return scoped
+}
+
 function listedEvent(event: EventDto, origin: string): Record<string, unknown> {
   const start = jstParts(new Date(event.start))
   const endAt = new Date(event.end)
@@ -223,7 +233,7 @@ const listEvents: McpTool<CalendarToolContext> = {
     const query = (optionalString(args, 'query', MAX_QUERY_LENGTH) ?? '').trim()
     const includeDone = optionalBoolean(args, 'include_done') ?? true
     const payload = await ctx.repo.listEvents(
-      calendarScopedQuery(query),
+      scopedToEvents(query),
       jstDate(from),
       jstDate(addDays(to, 1)),
     )
@@ -521,7 +531,7 @@ const findFreeTime: McpTool<CalendarToolContext> = {
     }
     const now = ctx.now()
     const payload = await ctx.repo.listEvents(
-      calendarScopedQuery(''),
+      scopedToEvents(''),
       jstDate(from),
       jstDate(addDays(to, 1)),
     )

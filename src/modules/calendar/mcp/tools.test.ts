@@ -157,6 +157,18 @@ describe('list_events', () => {
     expect(repo.queries[0]).toContain('#予定')
   })
 
+  test('式が #予定 に触れていても、必ず #予定 で絞る (予定でないノートを引かせない)', async () => {
+    await tool('list_events')({ from: '2026-12-15', query: '!#予定' })
+    await tool('list_events')({ from: '2026-12-15', query: '#予定 OR 買い物' })
+    expect(repo.queries).toEqual(['#予定 (!#予定)', '#予定 (#予定 OR 買い物)'])
+  })
+
+  test('括弧で絞りの外へ出ようとする式は断り、DB を引かない', async () => {
+    const args = { from: '2026-12-15', query: 'a) OR (b' }
+    await expect(tool('list_events')(args)).rejects.toBeInstanceOf(ToolError)
+    expect(repo.queries).toEqual([])
+  })
+
   test.each([
     ['日付の形が違う', { from: '12/15' }],
     ['実在しない日', { from: '2026-02-30' }],

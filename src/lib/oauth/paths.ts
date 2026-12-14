@@ -13,6 +13,11 @@ export const MCP_PATH = '/api/mcp'
 export const OAUTH_AUTHORIZE_PATH = '/oauth/authorize'
 // 同意の画面が「許可 / 拒否」を送る口 (ログイン必須・同じ出所から)
 export const OAUTH_DECISION_PATH = '/api/oauth/authorize'
+// 接続の受付を開く / 閉じる口と、接続を全部切る口 (ログイン必須・同じ出所から)
+export const OAUTH_WINDOW_PATH = '/api/oauth/window'
+export const OAUTH_CONNECTIONS_PATH = '/api/oauth/connections'
+// 受付を開く設定の画面
+export const MCP_SETTINGS_PATH = '/settings/mcp'
 // クライアント (Claude のサーバ) が直接叩く口
 export const OAUTH_TOKEN_PATH = '/api/oauth/token'
 export const OAUTH_REGISTER_PATH = '/api/oauth/register'

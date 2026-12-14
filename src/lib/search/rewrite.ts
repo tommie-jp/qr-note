@@ -116,6 +116,11 @@ function scopeByTag(query: string, tag: string, scopeTerm: string): string {
   if (queryMentionsTag(query, tag)) {
     return query
   }
+  return wrapWithScope(query, scopeTerm)
+}
+
+// 式を括弧で包み、絞りの語を先頭に AND する (式がタグに触れているかは見ない)
+function wrapWithScope(query: string, scopeTerm: string): string {
   const trimmed = query.trim()
   // 括弧だけのような「絞り込みにならない式」も空と同じ (包むと `!#予定 (())`)
   if (parseSearchExpr(trimmed) === null) {
@@ -134,6 +139,26 @@ export function excludeTagUnlessMentioned(query: string, tag: string): string {
 // そのタグのノートだけに絞った式 (カレンダー、一覧の「除外した分だけを見る」)
 export function requireTagUnlessMentioned(query: string, tag: string): string {
   return scopeByTag(query, tag, `#${tag}`)
+}
+
+// **必ず**そのタグのノートだけに絞った式 (MCP の予定の一覧。docs/138 §4)。
+//
+// requireTagUnlessMentioned との違いは逃げ道が無いこと。あちらは画面の検索窓の
+// ためのもので、`!#予定` と書けば予定でないノートも出せる。外の AI が式を書く
+// MCP でそれを通すと、「予定にしか触れない」という同意の約束が破れる。
+//
+// 包むだけでは足りない。`a) OR (b` を包むと `#予定 (a) OR (b)` になり、絞りが
+// OR の片側にしか掛からない。包んだ式を解析し直し、**絞りが最上位の AND に肯定で
+// 残っていること**を確かめる。残っていなければ null (呼ぶ側は式を断る)
+export function requireTagStrictly(query: string, tag: string): string | null {
+  const scoped = wrapWithScope(query, `#${tag}`)
+  const expr = parseSearchExpr(scoped)
+  if (expr === null) {
+    return null
+  }
+  const isScope = (e: SearchExpr): boolean =>
+    e.op === 'term' && e.term.kind === 'tag' && e.term.value === tag
+  return conjuncts(expr).some(isScope) ? scoped : null
 }
 
 // 最上位の AND に並んでいる項。AND でなければ式そのものが唯一の項。

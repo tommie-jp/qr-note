@@ -3,19 +3,32 @@ import { handleRegistration, type RegistrationDeps } from './registration'
 
 const NOW = new Date('2026-12-14T00:00:00Z')
 
-function deps(): RegistrationDeps {
+function deps(isWindowOpen = true): RegistrationDeps {
   return {
     registerClient: vi.fn(async (clientName: string, redirectUris: string[]) => ({
       clientId: 'new-client',
       clientName,
       redirectUris,
+      createdAt: NOW,
     })),
+    isConnectWindowOpen: vi.fn(async () => isWindowOpen),
     extraRedirectUris: [],
     now: () => NOW,
   }
 }
 
 describe('handleRegistration', () => {
+  test('接続の受付が閉じていれば、正しい申し込みでも 403 で断り、登録しない', async () => {
+    const d = deps(false)
+    const response = await handleRegistration(
+      { client_name: 'Claude', redirect_uris: ['https://claude.ai/api/mcp/auth_callback'] },
+      d,
+    )
+    expect(response.status).toBe(403)
+    expect((await response.json()).error).toBe('access_denied')
+    expect(d.registerClient).not.toHaveBeenCalled()
+  })
+
   test('Claude の届け先なら公開クライアントとして登録する', async () => {
     const d = deps()
     const response = await handleRegistration(

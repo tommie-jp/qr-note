@@ -26,7 +26,12 @@ const TOKENS: IssuedTokens = {
 function deps(overrides: Partial<TokenDeps> = {}): TokenDeps {
   return {
     consumeCode: vi.fn(() => GRANT),
-    findClient: vi.fn(async () => ({ clientId: 'client-1', clientName: 'Claude', redirectUris: [REDIRECT] })),
+    findClient: vi.fn(async () => ({
+      clientId: 'client-1',
+      clientName: 'Claude',
+      redirectUris: [REDIRECT],
+      createdAt: new Date(0),
+    })),
     issueTokens: vi.fn(async () => TOKENS),
     rotateRefreshToken: vi.fn(async () => TOKENS),
     resourceUrl: RESOURCE,

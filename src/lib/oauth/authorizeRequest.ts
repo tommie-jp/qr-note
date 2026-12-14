@@ -13,6 +13,8 @@ import type { OAuthClientRecord } from './store'
 export interface AuthorizeRequest {
   clientId: string
   clientName: string
+  // 登録された時刻。同意の画面に出す (自分で接続を足した直後かを確かめる手がかり)
+  registeredAt: Date
   redirectUri: string
   // 届け先のホスト名。同意の画面に出す (Claude の作法)
   redirectHost: string
@@ -93,6 +95,7 @@ export async function checkAuthorizeRequest(
     request: {
       clientId,
       clientName: client.clientName,
+      registeredAt: client.createdAt,
       redirectUri,
       redirectHost: new URL(redirectUri).hostname,
       state,

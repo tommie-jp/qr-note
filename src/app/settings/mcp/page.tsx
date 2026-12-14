@@ -1,0 +1,49 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { ConnectWindowPanel } from "@/components/oauth/ConnectWindowPanel";
+import { requireSettingsPage } from "@/lib/auth/pageGuard";
+import { formatJstDateTime } from "@/lib/datetime";
+import { connectWindowUntil } from "@/lib/oauth/connectWindowStore";
+import { isMcpEnabled, mcpResourceUrl } from "@/lib/oauth/config";
+import { countConnections } from "@/lib/oauth/store";
+
+export const metadata: Metadata = {
+  title: "Claude との接続",
+};
+
+// Claude (MCP) の接続の受付を開く画面 (docs/138-MCP対応計画.md §3-7)。
+//
+// 新しい接続は、ここで受付を開いた 10 分の間だけ通る (lib/oauth/connectWindow.ts)。
+// デモ・MCP_ENABLED でないときは 404 (同意の画面と同じ)
+export default async function McpSettingsPage() {
+  const user = await requireSettingsPage();
+  if (!isMcpEnabled()) {
+    notFound();
+  }
+  const [until, connections] = await Promise.all([connectWindowUntil(user), countConnections(user)]);
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-lg font-bold">Claude との接続</h1>
+        <p className="text-gray-600">
+          Claude (claude.ai・スマホの Claude アプリ) から、予定を見る・足す・変えることができます。
+          新しい接続は、下で受付を開いてから 10 分の間だけ通ります。
+        </p>
+      </div>
+      <ol className="list-decimal space-y-1 pl-5 text-gray-700">
+        <li>下の「受付を開く」を押す。</li>
+        <li>
+          Claude の設定のコネクタの画面でカスタムコネクタを足す。URL は{" "}
+          <span className="font-mono break-all">{mcpResourceUrl()}</span>
+        </li>
+        <li>Claude で「接続」を押し、開いた QR ノートの画面で「許可する」を押す。</li>
+      </ol>
+      {/* 日時はここで文字列にしてから降ろす (サーバとブラウザで書式がずれないように) */}
+      <ConnectWindowPanel
+        openUntil={until === null ? null : formatJstDateTime(until)}
+        connections={connections}
+      />
+    </div>
+  );
+}

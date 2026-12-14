@@ -28,6 +28,8 @@ import { ScrollbarMenuItem } from "@/components/bottombar/ScrollbarMenuItem";
 import { TextSizeMenuItem } from "@/components/bottombar/TextSizeMenuItem";
 import { HEADER_MENU_ITEM_CLASS } from "@/components/ui";
 import { isAdminUser } from "@/lib/auth/admin";
+import { isMcpEnabled } from "@/lib/oauth/config";
+import { MCP_SETTINGS_PATH } from "@/lib/oauth/paths";
 import { isPerfLogEnabled } from "@/lib/perf/perfSwitch";
 import { PASSKEY_SETTINGS_PATH } from "@/lib/auth/paths";
 import type { PhotoMetaMode } from "@/lib/prefs/photoMeta";
@@ -183,6 +185,15 @@ export function AppHeaderMenu({
                 <LockIcon size="regular" />
                 シークレット
               </Link>
+              {/* Claude (MCP) の接続の受付 (docs/138-MCP対応計画.md §3-7)。
+                  新しい接続はここで受付を開いた 10 分の間だけ通るので、
+                  ここが接続を足すときの入口になる。MCP を開けていなければ出さない */}
+              {isMcpEnabled() && (
+                <Link href={MCP_SETTINGS_PATH} className={HEADER_MENU_ITEM_CLASS}>
+                  <KeyIcon />
+                  Claude との接続
+                </Link>
+              )}
               {/* 写真の撮影情報 (docs/113-写真の撮影情報削除計画.md §4)。
                   シークレットの直後に置く — どちらも「他人に何が見えるか」の
                   設定で、探す場所は同じであってほしい。

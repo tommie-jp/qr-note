@@ -380,8 +380,9 @@ model ClipboardSlot {
 // lib/oauth/redirectUri.ts の許可リストに限るので、知らない誰かが登録しても
 // コードは Claude にしか渡らない。
 //
-// 秘密を持たない公開クライアント (PKCE で守る)。行が増えすぎないよう、登録の
-// たびに古い行を掃く (lib/oauth/store.ts)
+// 秘密を持たない公開クライアント (PKCE で守る)。登録できるのは利用者が接続の
+// 受付を開いている間だけ (lib/oauth/connectWindow.ts)。使われないまま 1 日経った
+// 行は、次の登録のときに掃く (lib/oauth/store.ts)
 model OAuthClient {
   clientId     String   @id @map("client_id")
   clientName   String   @map("client_name")
@@ -398,6 +399,8 @@ model OAuthClient {
 //
 // kind は 'access' (1 時間) か 'refresh' (30 日・使うたびに入れ替える)。grantId は
 // 同意 1 回ぶんの束で、入れ替えても変わらない (束ごと失効させるため)。
+// 使い終わったリフレッシュトークンは消さずに usedAt を入れて残す。もう一度
+// 出されたら盗用と見て束ごと消す (lib/oauth/refreshPolicy.ts)。
 // 外部キーは張らない — クライアントの行を掃いても、トークンは期限で消える
 model OAuthToken {
   tokenHash String   @id @map("token_hash")
@@ -408,6 +411,7 @@ model OAuthToken {
   scope     String
   createdAt DateTime @default(now()) @map("created_at")
   expiresAt DateTime @map("expires_at")
+  usedAt    DateTime? @map("used_at")
 
   // 期限切れの掃除で範囲削除するため (Session と同じ)
   @@index([expiresAt])

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import { PASSKEY_SETTINGS_PATH } from "@/lib/auth/paths";
+import { MCP_SETTINGS_PATH } from "@/lib/oauth/paths";
 import { SECRET_SETTINGS_PATH } from "@/lib/secret/secrets";
 import { AppHeaderMenu } from "./AppHeaderMenu";
 
@@ -122,4 +123,19 @@ test("デモは設定系と行の色を伏せ、デバッグとログアウト�
   expect(html).not.toContain("写真の撮影情報");
   expect(html).toContain("デバッグ");
   expect(html).toContain("ログアウト");
+});
+
+test("「Claude との接続」は MCP を開けているときだけ出す (デモでは出さない)", () => {
+  // Arrange
+  const link = `href="${MCP_SETTINGS_PATH}"`;
+  const closed = renderItems();
+  vi.stubEnv("MCP_ENABLED", "1");
+  const open = renderItems();
+  const demo = renderItems({ isDemo: true });
+  vi.unstubAllEnvs();
+
+  // Assert
+  expect(closed).not.toContain(link);
+  expect(open).toContain(link);
+  expect(demo).not.toContain(link);
 });
