@@ -145,7 +145,7 @@ function isExternalLink(href: string | undefined): boolean {
 // DOM 要素へ spread する前に取り除く。カスタムレンダラを持つ描画側
 // (MarkdownView / NotePreviewThumb) が共通に使う props 型
 export type MarkdownComponentProps<
-  T extends "pre" | "a" | "img" | "input" | "blockquote" | "span",
+  T extends "pre" | "a" | "img" | "input" | "blockquote" | "span" | "p",
 > = ComponentProps<T> & {
   node?: unknown;
 };

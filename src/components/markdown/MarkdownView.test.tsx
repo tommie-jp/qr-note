@@ -377,6 +377,20 @@ test("シークレットのラベルは施錠中でも本文に出る (中身は
   expect(html).not.toContain('src="/api/secrets/');
 });
 
+// 開いた断片は中身を MarkdownView (<div> と <p>) で描く。<p> の中には置けない
+// ので、断片を含む段落は <div> で出す (React の入れ子の警告を避ける)
+test("シークレットを含む段落は <p> ではなく <div> で出す", () => {
+  const html = render(`前置き ${SECRET_MD} 後置き`);
+  expect(html).not.toContain("<p>");
+  expect(html).toContain("前置き");
+  expect(html).toContain("後置き");
+});
+
+test("シークレットを含まない段落は <p> のまま (画像があっても)", () => {
+  expect(render("ふつうの段落")).toContain("<p>ふつうの段落</p>");
+  expect(render("![絵](/api/images/a.png)")).toContain("<p>");
+});
+
 // シークレット断片の中の音声・動画は復号した Blob URL になり、拡張子を
 // 持たない。種別の対応表で描き分ける (docs/53-シークレット挿入拡張計画.md §5)
 test("blobKinds で音声・動画のプレイヤーに振り分ける", () => {

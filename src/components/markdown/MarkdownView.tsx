@@ -380,6 +380,35 @@ function imgRenderer(holder: RenderDataHolder) {
   };
 }
 
+// prose-sm が <p> に付ける上下の余白 (16px / 14px。@tailwindcss/typography の sm)。
+// 段落を <div> で出すときに同じ見た目を保つために付ける
+const PARAGRAPH_MARGIN_CLASS = "my-[1.1428571em]";
+
+// 段落の直下にシークレット断片 (画像記法) があるか
+function hasSecretChild(node: unknown): boolean {
+  const children = (node as Element | undefined)?.children ?? [];
+  return children.some(
+    (child) =>
+      child.type === "element" &&
+      child.tagName === "img" &&
+      typeof child.properties?.src === "string" &&
+      classifyImgSrc(child.properties.src).kind === "secret",
+  );
+}
+
+// シークレット断片を含む段落だけ <div> で出す。断片の記法は画像記法なので
+// 段落の中に入るが、開いた中身は MarkdownView (<div> と <p>) で描かれ、
+// <p> の中には置けない (React が開発時に入れ子の警告を出す)
+function paragraphOrDiv({ node, ref: _ref, ...props }: MarkdownComponentProps<"p">) {
+  if (!hasSecretChild(node)) {
+    return <p {...props} />;
+  }
+  const className = [PARAGRAPH_MARGIN_CLASS, props.className]
+    .filter(Boolean)
+    .join(" ");
+  return <div {...props} className={className} />;
+}
+
 // rehypeTaskLines が刻んだ行番号を hast ノードから読む (docs/55 §2)。
 // 刻まれていない = タスクリストのチェックボックスではない
 function taskLineOf(node: unknown): number | null {
@@ -495,7 +524,7 @@ const EMPTY_MATRICES: MatrixMap = new Map();
 const EMPTY_HEALTH: HealthMap = new Map();
 const EMPTY_BLOB_KINDS: ReadonlyMap<string, "image" | "audio" | "video"> = new Map();
 
-// 部品の表を 1 度だけ組む (入れ物ごと)。a / blockquote / span は材料を読まない
+// 部品の表を 1 度だけ組む (入れ物ごと)。a / blockquote / span / p は材料を読まない
 // ので module の関数をそのまま置く
 function createComponents(holder: RenderDataHolder): Components {
   return {
@@ -505,6 +534,7 @@ function createComponents(holder: RenderDataHolder): Components {
     input: taskCheckboxRenderer(holder),
     blockquote: blockquoteWithAlert,
     span: spanWithAnswer,
+    p: paragraphOrDiv,
   } as Components;
 }
 
