@@ -137,6 +137,36 @@ test("コピーボタンが名乗りつきで出る", async () => {
   expect(html).toContain('aria-label="サーバー情報をコピー"');
 });
 
+test("リンクを持つ判定の行・節の行は、名前がその画面へのリンクになる", async () => {
+  // Arrange
+  mocks.collectServerInfo.mockResolvedValue({
+    ...INFO,
+    checks: [
+      ...INFO.checks,
+      { name: "直近のサーバログ", level: "ok", detail: "error なし", href: "/logs" },
+    ],
+    sections: [
+      {
+        id: "app",
+        title: "QR-Note",
+        result: {
+          kind: "ok",
+          rows: [{ label: "パスキー", value: "設定あり (2/2)", href: "/settings/passkeys" }],
+        },
+      },
+    ],
+  });
+
+  // Act
+  const html = renderToStaticMarkup(await ServerInfoPage());
+
+  // Assert
+  expect(html).toMatch(/<a [^>]*href="\/logs"[^>]*>直近のサーバログ<\/a>/);
+  expect(html).toMatch(/<a [^>]*href="\/settings\/passkeys"[^>]*>パスキー<\/a>/);
+  // href の無い行はリンクにしない
+  expect(html).not.toMatch(/<a [^>]*>DB 応答<\/a>/);
+});
+
 test("門番が 404 を投げたら集めない", async () => {
   // Arrange
   const notFound = new Error("NEXT_HTTP_ERROR_FALLBACK;404");

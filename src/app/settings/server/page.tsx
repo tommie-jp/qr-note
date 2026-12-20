@@ -35,6 +35,18 @@ const LEVEL_BADGE: Readonly<Record<HealthLevel, string>> = {
 const BADGE_CLASS =
   "inline-block shrink-0 rounded px-1.5 py-0.5 text-xs font-medium";
 
+// href があれば名前をリンクにする。行の中で目立ちすぎないよう、ボタン型
+// (ACTION_LINK_CLASS) ではなく下線の文字リンクにする
+function MaybeLink({ href, children }: { href?: string; children: string }) {
+  return href === undefined ? (
+    children
+  ) : (
+    <Link href={href} className="text-blue-700 underline">
+      {children}
+    </Link>
+  );
+}
+
 function SectionBlock({ section }: { section: InfoSection }) {
   return (
     <section className="space-y-2">
@@ -49,7 +61,9 @@ function SectionBlock({ section }: { section: InfoSection }) {
           {section.result.rows.map((row) => (
             // ラベルは固定幅で揃え、値は折り返す (PostgreSQL の版は 1 行に収まらない)
             <div key={row.label} className="flex gap-3 px-3 py-1.5">
-              <dt className="w-36 shrink-0 text-gray-500">{row.label}</dt>
+              <dt className="w-36 shrink-0 text-gray-500">
+                <MaybeLink href={row.href}>{row.label}</MaybeLink>
+              </dt>
               <dd className="min-w-0 break-words text-gray-800">{row.value}</dd>
             </div>
           ))}
@@ -119,7 +133,7 @@ export default async function ServerInfoPage() {
                   {LEVEL_LABEL[check.level]}
                 </span>
                 <span className="w-36 shrink-0 text-gray-800">
-                  {check.name}
+                  <MaybeLink href={check.href}>{check.name}</MaybeLink>
                 </span>
                 <span className="min-w-0 break-words text-gray-600">
                   {check.detail}

@@ -55,6 +55,13 @@ test('版・ランタイム・起動時刻・メモリ・外部連携のあり/�
   expect(rowValue(rows, 'パスキー')).toBe('設定あり (2/2)')
 })
 
+test('パスキーの行はパスキーの設定画面へのリンクを持つ', async () => {
+  const info = await collectAppInfo(probe())
+  const rows = info.section.result.kind === 'ok' ? info.section.result.rows : []
+  expect(rows.find((r) => r.label === 'パスキー')?.href).toBe('/settings/passkeys')
+  expect(rows.find((r) => r.label === '版')?.href).toBeUndefined()
+})
+
 test('env の値そのものは出さない (あり/なしだけ)', async () => {
   // Act
   const info = await collectAppInfo(probe({ hasYahoo: false, rakutenSet: 1, webauthnSet: 0 }))

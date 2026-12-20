@@ -6,6 +6,8 @@
 export interface InfoRow {
   label: string
   value: string
+  // あれば、ラベルをこの画面へのリンクにする (links.ts)。コピーの文面には出さない
+  href?: string
 }
 
 // 節ごとに成否を持つ。1 節が取れなくても他の節は出す (docs/109 §2) ので、
@@ -28,6 +30,8 @@ export interface HealthCheck {
   level: HealthLevel
   // 一言の根拠 (「12ms」「使用 60%」)。判定だけ出すと次に何を見るか分からない
   detail: string
+  // あれば、名前をこの画面へのリンクにする (links.ts)。コピーの文面には出さない
+  href?: string
 }
 
 export interface ServerInfo {

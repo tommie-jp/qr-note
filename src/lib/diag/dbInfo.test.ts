@@ -47,6 +47,13 @@ function rowValue(rows: { label: string; value: string }[], label: string) {
   return row.value
 }
 
+test('ノートの件数の行は検索画面へのリンクを持つ', async () => {
+  const info = await collectDbInfo(fakeClient(HEALTHY_ANSWER), new Date('2026-10-17T03:00:00Z'))
+  const rows = info.section.result.kind === 'ok' ? info.section.result.rows : []
+  expect(rows.find((r) => r.label === 'ノート')?.href).toBe('/')
+  expect(rows.find((r) => r.label === 'PostgreSQL')?.href).toBeUndefined()
+})
+
 test('版・PGroonga・大きさ・接続・表・件数・最新マイグレーションを並べる', async () => {
   // Act
   const info = await collectDbInfo(fakeClient(HEALTHY_ANSWER), new Date('2026-10-17T03:00:00Z'))

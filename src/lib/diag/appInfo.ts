@@ -17,6 +17,7 @@ import { notesRepoDir } from '../git/notesRepo'
 import { recentLogs } from '../logging/buffer'
 import { formatBytes, formatPercent } from '../formatBytes'
 import type { DiskInfo, GitRepoHealth } from './healthChecks'
+import { PASSKEY_SETTINGS_PATH } from './links'
 import { safeErrorText } from './safeErrorText'
 import type { InfoRow, InfoSection } from './types'
 
@@ -152,7 +153,7 @@ export async function collectAppInfo(probe: AppProbe = nodeAppProbe()): Promise<
     dataDirRow(probe.dataDir, disk, diskError),
     { label: 'Yahoo!ショッピング', value: probe.hasYahoo ? '設定あり' : '未設定' },
     { label: '楽天ブックス', value: presence(probe.rakutenSet, 3) },
-    { label: 'パスキー', value: presence(probe.webauthnSet, 2) },
+    { label: 'パスキー', value: presence(probe.webauthnSet, 2), href: PASSKEY_SETTINGS_PATH },
   ]
   return {
     section: { id: 'app', title: 'QR-Note', result: { kind: 'ok', rows } },

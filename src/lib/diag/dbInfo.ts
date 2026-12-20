@@ -17,6 +17,7 @@ import { formatJstDateTimeAgo } from '../datetime'
 import { safeErrorText } from './safeErrorText'
 import { formatBytes } from '../formatBytes'
 import type { DbHealth } from './healthChecks'
+import { SEARCH_PATH } from './links'
 import type { InfoRow, InfoSection } from './types'
 
 export type DbClient = Pick<PrismaClient, '$queryRaw'> & {
@@ -124,7 +125,7 @@ function rowsOf(s: Snapshot, now: Date): InfoRow[] {
       label: '表の大きさ',
       value: s.tables.map((t) => `${t.relname} ${formatBytes(t.bytes)}`).join(', '),
     },
-    { label: 'ノート', value: `${s.itemCount} 件` },
+    { label: 'ノート', value: `${s.itemCount} 件`, href: SEARCH_PATH },
     { label: '画像・動画', value: `${s.imageCount} 件` },
     { label: '最新マイグレーション', value: migrationLabel(s.latestMigration, now) },
   ]

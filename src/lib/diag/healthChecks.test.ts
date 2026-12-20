@@ -170,6 +170,14 @@ test('直近のサーバログに error があれば件数つきで注意', () =
   expect(check.detail).toContain('3')
 })
 
+// 判定の行から次に見る画面へ飛べるように (docs/109 §4-1)
+test('直近のサーバログとパスキーの設定は、見に行く画面へのリンクを持つ', () => {
+  expect(levelOf(HEALTHY, '直近のサーバログ').href).toBe('/logs')
+  expect(levelOf({ ...HEALTHY, errorLogCount: 3 }, '直近のサーバログ').href).toBe('/logs')
+  expect(levelOf(HEALTHY, 'パスキーの設定').href).toBe('/settings/passkeys')
+  expect(levelOf(HEALTHY, 'DB 応答').href).toBeUndefined()
+})
+
 test('楽天は 3 つ揃い・全部無しが OK、一部だけなら注意', () => {
   expect(levelOf({ ...HEALTHY, rakutenSet: 0 }, '楽天の設定').level).toBe('ok')
   expect(levelOf({ ...HEALTHY, rakutenSet: 2 }, '楽天の設定').level).toBe('warn')

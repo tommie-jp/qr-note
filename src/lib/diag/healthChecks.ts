@@ -8,6 +8,7 @@
 // 異常、メモリやディスクが読めなければ注意にする。不明を緑で塗ると、
 // 一番見たいときに一番役に立たない画面になる
 import { formatBytes, formatPercent } from '../formatBytes'
+import { LOGS_PATH, PASSKEY_SETTINGS_PATH } from './links'
 import type { MemInfo } from './procMeminfo'
 import type { HealthCheck, HealthLevel } from './types'
 
@@ -79,7 +80,7 @@ export function evaluateHealth(inputs: HealthInputs): HealthCheck[] {
     diskCheck(inputs.disk),
     errorLogCheck(inputs.errorLogCount),
     partialConfigCheck('楽天の設定', inputs.rakutenSet, RAKUTEN_KEY_COUNT),
-    partialConfigCheck('パスキーの設定', inputs.webauthnSet, WEBAUTHN_KEY_COUNT),
+    { ...partialConfigCheck('パスキーの設定', inputs.webauthnSet, WEBAUTHN_KEY_COUNT), href: PASSKEY_SETTINGS_PATH },
   ]
 }
 
@@ -178,9 +179,10 @@ function diskCheck(disk: DiskInfo | null): HealthCheck {
 }
 
 function errorLogCheck(count: number): HealthCheck {
+  const base = { name: '直近のサーバログ', href: LOGS_PATH }
   return count > 0
-    ? { name: '直近のサーバログ', level: 'warn', detail: `error が ${count} 件 (/logs で確認)` }
-    : { name: '直近のサーバログ', level: 'ok', detail: 'error なし' }
+    ? { ...base, level: 'warn', detail: `error が ${count} 件 (/logs で確認)` }
+    : { ...base, level: 'ok', detail: 'error なし' }
 }
 
 // 「全部揃い」と「全部無し」は OK (使わない選択)。一部だけが設定ミス
