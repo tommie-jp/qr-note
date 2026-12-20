@@ -236,7 +236,8 @@ describe('X の投稿の口の拒否系', () => {
     const { GET } = await import('./x-media/[id]/route')
     vi.stubGlobal('fetch', async () =>
       Response.json({
-        mediaDetails: [{ type: 'photo', media_url_https: 'https://pbs.twimg.com/media/p.jpg' }],
+        code: 200,
+        tweet: { id: '77', media: { all: [{ type: 'photo', url: 'https://pbs.twimg.com/media/p.jpg' }] } },
       }),
     )
     const res = await GET(...xRequest('77', { 'sec-fetch-site': 'same-origin' }))
