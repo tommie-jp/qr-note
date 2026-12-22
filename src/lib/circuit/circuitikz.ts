@@ -142,21 +142,7 @@ export function renderCircuit(source: string): Promise<string> {
   return enqueue(() => renderOnce(`${PREAMBLE}${withCircuitEnvironment(source)}${POSTAMBLE}`))
 }
 
-// **プリアンブルを足さずに**、渡された TeX をそのまま 1 本の文書として描く。
-//
-// 回路 YAML フェンス (docs/91 §2) 用。compileCircuit が返す TeX は
-// `\usepackage{circuitikz}` から `\end{document}` まで揃った完全な入力なので、
-// 上の PREAMBLE を重ねると二重定義で落ちる。OPAMP_FONT_FIX も要らない —
-// circuit-fence は cmmib5 が無い問題を `plain amp` + 手書きの ± で
-// 回避済みで、こちらの細工と食い違わせないためにも触らない。
-//
-// 描画の待ち行列は共有する。node-tikzjax が同時実行を許さないのは
-// 言語に関係なく同じで、別の列にすると 2 本同時に走ってしまう
-export function renderCircuitDocument(tex: string): Promise<string> {
-  return enqueue(() => renderOnce(tex))
-}
-
-// source は**完全な TeX 文書**。プリアンブルの有無は呼び出し側が決める
+// source はプリアンブルまで揃った完全な TeX 文書
 function renderOnce(source: string): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const child = spawn(

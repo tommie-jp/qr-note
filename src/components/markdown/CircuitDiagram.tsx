@@ -81,7 +81,7 @@ function SettledCircuit({ result, code }: CircuitDiagramProps) {
     );
   }
 
-  // TeX が生成し sanitizeCircuitSvg を通した SVG を埋め込む
+  // サーバで描いて assertSafeCircuitSvg を通した SVG を埋め込む
   return (
     <>
       <div
