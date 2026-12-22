@@ -11,6 +11,7 @@
 import { parsePropToken } from '@/lib/markdown/props'
 import { parseSearchExpr } from '@/lib/search/parse'
 import { calendarScopedQuery, EVENT_TAG } from './eventScope'
+import { removeSecrets } from './eventSecret'
 import { addDays } from './eventTime'
 import type { EventPriority } from './parseEvent'
 import type { SearchExpr } from '@/lib/search/types'
@@ -256,9 +257,10 @@ export function setEventPriority(memo: string, priority: EventPriority): string 
 
 // 予定をペーストする本文 (日の一覧の ︙ の「予定をペースト」。docs/126 §1-40)。
 // コピー元の本文を丸写しし、日付を貼る日へ移し (until= も同じ日数ずらす)、
-// done= (未済で始める) と order= (その日の末尾に並ぶ) を外す
+// done= (未済で始める) と order= (その日の末尾に並ぶ) を外す。暗号化した内容の参照も
+// 外す (同じ断片を共有すると、片方の直しがもう片方にも出る。docs/140 §4-4)
 export function copiedEventMemo(memo: string, date: string): string {
-  const moved = moveEventDate(memo, date)
+  const moved = moveEventDate(removeSecrets(memo), date)
   const newline = moved.includes('\r\n') ? '\r\n' : '\n'
   const lines = moved.split(/\r?\n/)
   const eventLine = findEventLine(lines)

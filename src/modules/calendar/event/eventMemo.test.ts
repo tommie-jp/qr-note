@@ -241,6 +241,19 @@ describe('copiedEventMemo (予定をペースト)', () => {
   test('予定の行が無ければそのまま', () => {
     expect(copiedEventMemo('# a\n', '2026-11-20')).toBe('# a\n')
   })
+
+  // 同じ断片を 2 つの予定で共有すると、片方の直しがもう片方にも出る (docs/140 §4-4)
+  test('暗号化した内容の参照は写さない', () => {
+    const notation = '![予定の内容](/api/secrets/0193f2c4-1111-7222-8333-944445555666)'
+
+    expect(copiedEventMemo(`# a\ndate=2026-11-05\n本文\n\n${notation}\n`, '2026-12-08')).toBe(
+      '# a\ndate=2026-12-08\n本文\n',
+    )
+    // 文の中に書いた参照は、参照だけを抜く。間の空行は重ねない
+    expect(copiedEventMemo(`# a\ndate=2026-11-05\n鍵は ${notation} 。\n\n${notation}\n\n後\n`, '2026-12-08')).toBe(
+      '# a\ndate=2026-12-08\n鍵は  。\n\n後\n',
+    )
+  })
 })
 
 describe('setEventPriority', () => {

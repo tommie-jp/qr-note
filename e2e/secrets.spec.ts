@@ -1,4 +1,4 @@
-import type { Page, Request } from '@playwright/test'
+import type { Locator, Page, Request } from '@playwright/test'
 import { BASE_URL, E2E_HEADING_PREFIX, secretsDbProblem } from './env'
 import {
   clearEditor,
@@ -34,6 +34,16 @@ const STAMP = Date.now()
 const NOTE = e2eNote(15, `secret ${STAMP}`)
 const ITEM_ID = NOTE.id
 const PASSKEY_LABEL = E2E_HEADING_PREFIX
+
+// 予定の「暗号化した内容」の欄 (docs/140)。タブから書く予定と、行から浮かせて書く予定
+const EVENT_NOTE = e2eNote(18, `event ${STAMP}`)
+const POPOVER_NOTE = e2eNote(19, `popover ${STAMP}`)
+const EVENT_SECRET = `${E2E_HEADING_PREFIX} event ${STAMP} ないしょ`
+const EVENT_LABEL = '予定の内容'
+const EVENT_MONTH = '2026-11'
+const EVENT_DAY = '2026-11-04'
+const EVENT_DAY_PANE = '11月4日 (水) の予定'
+const WRITE_BUTTON = '内容を暗号化'
 
 // 断片に書く平文。**ブラウザの console に出さない** — dev はブラウザのログを
 // /logs へ転送する (docs/30)。Playwright 側の失敗表示に出るぶんは手元に閉じる
@@ -97,6 +107,42 @@ function lockedBlock(page: Page) {
   return page.getByRole('button', { name: new RegExp(`🔒\\s*${DEFAULT_LABEL}`) })
 }
 
+// 予定のノートを口から作る (前の回の残りは先に消す)
+async function createEvent(page: Page, note: typeof EVENT_NOTE): Promise<void> {
+  await removeE2eNote(page, note)
+  const response = await page.request.put(`/api/items/${note.id}`, {
+    data: { memo: `# ${note.heading}\n\n#予定\ndate=${EVENT_DAY}\n`, base: 'new', checkpoint: false },
+    headers: { Origin: BASE_URL },
+  })
+  expect(response.status(), '予定のノートを作る').toBe(200)
+}
+
+async function readMemo(page: Page, itemId: string): Promise<string> {
+  const response = await page.request.get(`/api/items/${itemId}`)
+  return ((await response.json()) as { data: { item: { memo: string } } }).data.item.memo
+}
+
+// よそ (別の端末) で題名を直す。開いている画面の版は古くなる
+async function renameElsewhere(page: Page, itemId: string, title: string): Promise<void> {
+  const response = await page.request.get(`/api/items/${itemId}`)
+  const { item } = ((await response.json()) as { data: { item: { memo: string; updatedAt: string } } }).data
+  const saved = await page.request.put(`/api/items/${itemId}`, {
+    data: {
+      memo: item.memo.replace(/^# .*$/m, `# ${title}`),
+      base: String(Date.parse(item.updatedAt)),
+      checkpoint: false,
+    },
+    headers: { Origin: BASE_URL },
+  })
+  expect(saved.status(), '別の端末の直し').toBe(200)
+}
+
+function eventBlock(scope: Locator) {
+  return scope.getByRole('button', { name: new RegExp(`🔒\\s*${EVENT_LABEL}`) })
+}
+
+const EVENT_MEMO_TAIL = new RegExp(`!\\[${EVENT_LABEL}\\]\\(${SECRET_API}${SECRET_NAME}\\)\\n$`)
+
 test.describe.configure({ mode: 'serial' })
 
 test.describe('シークレット (専用 DB + 仮想認証器)', () => {
@@ -145,6 +191,8 @@ test.describe('シークレット (専用 DB + 仮想認証器)', () => {
       return
     }
     await removeE2eNote(sharedPage, NOTE)
+    await removeE2eNote(sharedPage, EVENT_NOTE)
+    await removeE2eNote(sharedPage, POPOVER_NOTE)
     await closeFreshLoginPage(sharedPage)
   })
 
@@ -514,6 +562,100 @@ test.describe('シークレット (専用 DB + 仮想認証器)', () => {
       expect(body.includes(plaintext)).toBe(false)
       expect(body.includes(recoveryKey)).toBe(false)
       expect(body.includes(bareKey)).toBe(false)
+    }
+  })
+
+  test('予定の「予定」タブから内容を書くと、本文には記法だけが入り、開くと読める', async () => {
+    // Arrange
+    const page = shared()
+    await createEvent(page, EVENT_NOTE)
+    await page.goto(`/item/${EVENT_NOTE.id}?tab=event`)
+    const section = page.getByRole('region', { name: '暗号化した内容' })
+    const write = page
+      .getByRole('form', { name: '予定' })
+      .getByRole('button', { name: WRITE_BUTTON, exact: true })
+    await expectHydrated(write)
+    const form = page.getByRole('form', { name: '予定' })
+    const renamed = `${EVENT_NOTE.key} 直した`
+    await renameElsewhere(page, EVENT_NOTE.id, renamed)
+
+    // Act
+    await write.click()
+    await expect(page.getByText('シークレットを挿入')).toBeVisible()
+    await secretBody(page).fill(EVENT_SECRET)
+    await sealButton(page).click()
+
+    // Assert: 欄が現れて 🔒 が出て、本文の末尾は記法だけ
+    await expect(eventBlock(section)).toBeVisible()
+    const memo = await readMemo(page, EVENT_NOTE.id)
+    expect(memo).toMatch(EVENT_MEMO_TAIL)
+    expect(memo).not.toContain(EVENT_SECRET)
+
+    // Act / Assert: 開くと読める
+    await eventBlock(section).click()
+    await expect(section.getByText(EVENT_SECRET)).toBeVisible()
+
+    // Act / Assert: よそで直した題名は欄に入り、次の「保存」で戻らない
+    await expect(form.getByLabel('題名')).toHaveValue(renamed)
+    await form.getByRole('button', { name: '保存', exact: true }).click()
+    await expect(page.getByText('保存しました')).toBeVisible()
+    const saved = await readMemo(page, EVENT_NOTE.id)
+    expect(saved).toContain(`# ${renamed}\n`)
+    expect(saved).toContain(`](${SECRET_API}`)
+  })
+
+  test('行から浮かせたフォームでも書ける (入力欄を押しても Esc でもフォームは閉じない)', async () => {
+    // Arrange: 2 ペインで日を選び、予定の行からフォームを浮かせる
+    const page = shared()
+    await createEvent(page, POPOVER_NOTE)
+    await page.context().addCookies([{ name: 'panes', value: '2', url: BASE_URL }])
+    await page.goto(`/?q=${encodeURIComponent('#予定')}&cal=${EVENT_MONTH}`)
+    const cell = page.locator(`[data-day="${EVENT_DAY}"]`)
+    await expectHydrated(cell)
+    await cell.click()
+    const row = page
+      .getByRole('region', { name: EVENT_DAY_PANE })
+      .locator('button[aria-haspopup="dialog"]', { hasText: POPOVER_NOTE.key })
+    // 題名の文字を押すとその場の名前の編集になるので、鍵盤で行を押す
+    await row.press('Enter')
+    const popover = page.getByRole('dialog', { name: '予定を直す' })
+    const write = popover.getByRole('button', { name: WRITE_BUTTON, exact: true })
+    await expect(write).toBeVisible()
+
+    // Act / Assert: Esc は入力欄だけを閉じる
+    await write.click()
+    await expect(page.getByText('シークレットを挿入')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(secretBody(page)).toHaveCount(0)
+    await expect(popover).toBeVisible()
+
+    // Act: 入力欄の中を実際に押して打つ (外を押した扱いになるとフォームごと消える)
+    await write.click()
+    await secretBody(page).click()
+    await page.keyboard.type(EVENT_SECRET)
+    await expect(popover).toBeVisible()
+    await sealButton(page).click()
+
+    // Assert
+    await expect(secretBody(page)).toHaveCount(0)
+    await expect(eventBlock(popover)).toBeVisible()
+    expect(await readMemo(page, POPOVER_NOTE.id)).toMatch(EVENT_MEMO_TAIL)
+    await eventBlock(popover).click()
+    await expect(popover.getByText(EVENT_SECRET)).toBeVisible()
+    // 編集中にフォームが置き直されても (送り・キーボードの開閉)、打った文は戻らない
+    await popover.getByRole('button', { name: '編集', exact: true }).click()
+    await expect(secretBody(page)).toHaveValue(EVENT_SECRET)
+    await secretBody(page).press('End')
+    await page.keyboard.type(' 打ち足し')
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')))
+    // 読み直しが走るなら、この間に打った文が消える
+    await page.waitForTimeout(500)
+    await expect(secretBody(page)).toHaveValue(`${EVENT_SECRET} 打ち足し`)
+    await page.keyboard.press('Escape')
+    // 予定の内容の平文は、どの要求の本文にも出ていない
+    const plaintext = Buffer.from(EVENT_SECRET, 'utf8')
+    for (const body of allBodies) {
+      expect(body.includes(plaintext)).toBe(false)
     }
   })
 })

@@ -14,7 +14,9 @@ import { applyEventTags, lockedTags } from "../event/eventTags";
 import { jstToday } from "../event/monthLayout";
 import { eventPriority, normalizeDate, normalizeTime, parseEvent } from "../event/parseEvent";
 import { invalidateCalendar } from "./calendarStore";
+import { EventContentButton, EventContentPanel, useEventContent } from "./EventContent";
 import { DateFields, FormStatus, TagFields, TimeFields, TitleField, type Draft, type Status } from "./EventFormFields";
+import { followDraft } from "./followDraft";
 import { useCalendarPrefs } from "./prefsStore";
 import { putMemo } from "./saveMemo";
 
@@ -72,10 +74,20 @@ function toInput(draft: Draft): EventInput | string {
 
 // 下書きと保存の状態。直したら「保存しました」を消す
 function useEventDraft(props: EventFormProps) {
-  const [draft, setDraft] = useState<Draft>(() => initialDraft(props));
+  const version = formatBase(props.item?.updatedAt ?? null);
+  const [form, setForm] = useState(() => {
+    const first = initialDraft(props);
+    return { version, base: first, draft: first };
+  });
+  // 開いている間に予定が変わったら、触っていない欄を合わせる (描画の途中で直すのは React の流儀)
+  if (form.version !== version) {
+    const next = initialDraft(props);
+    setForm({ version, base: next, draft: followDraft(form.draft, form.base, next) });
+  }
+  const { draft } = form;
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const update = (patch: Partial<Draft>) => {
-    setDraft((prev) => ({ ...prev, ...patch }));
+    setForm((prev) => ({ ...prev, draft: { ...prev.draft, ...patch } }));
     if (status.kind === "saved") {
       setStatus({ kind: "idle" });
     }
@@ -145,32 +157,39 @@ export default function EventForm(props: EventFormProps) {
   const id = useId();
   const isNew = item === null;
   const { save, reload, trash } = formActions(props, draft, setStatus);
+  const content = useEventContent(props.itemId, item);
 
   return (
-    <form onSubmit={save} className="space-y-3 rounded border border-gray-300 bg-white p-3" aria-label="予定">
-      <TitleField id={id} draft={draft} update={update} isNew={isNew} />
-      <DateFields id={id} draft={draft} update={update} />
-      {!draft.allDay && <TimeFields id={id} draft={draft} update={update} />}
-      <TagFields choices={prefs.tags} locked={item === null ? [] : lockedTags(item.memo)} draft={draft} update={update} />
+    <div className="space-y-2">
+      <form onSubmit={save} className="space-y-3 rounded border border-gray-300 bg-white p-3" aria-label="予定">
+        <TitleField id={id} draft={draft} update={update} isNew={isNew} />
+        <DateFields id={id} draft={draft} update={update} />
+        {!draft.allDay && <TimeFields id={id} draft={draft} update={update} />}
+        <TagFields choices={prefs.tags} locked={item === null ? [] : lockedTags(item.memo)} draft={draft} update={update} />
 
-      <FormStatus status={status} onReload={reload} />
+        <FormStatus status={status} onReload={reload} />
 
-      <div className="flex items-center gap-2">
-        <button
-          type="submit"
-          disabled={status.kind === "saving"}
-          className="min-h-10 rounded bg-blue-600 px-4 font-medium text-white active:bg-blue-700 disabled:opacity-50"
-        >
-          {isNew ? "追加" : "保存"}
-        </button>
-        <span className="flex-1" />
-        {!isNew && item.deletedAt === null && (
-          <button type="button" onClick={() => void trash()} className="min-h-10 rounded px-3 text-sm text-red-700 hover:bg-red-50">
-            ゴミ箱へ
+        <div className="flex items-center gap-2">
+          <button
+            type="submit"
+            // 内容を付けている間は、同じ本文を同時に保存しない
+            disabled={status.kind === "saving" || content.state.kind === "saving"}
+            className="min-h-10 rounded bg-blue-600 px-4 font-medium text-white active:bg-blue-700 disabled:opacity-50"
+          >
+            {isNew ? "追加" : "保存"}
           </button>
-        )}
-      </div>
-      {isNew && <p className="text-xs text-gray-500">「追加」を押すとノートが作られます。</p>}
-    </form>
+          <EventContentButton content={content} saving={status.kind === "saving"} />
+          <span className="flex-1" />
+          {!isNew && item.deletedAt === null && (
+            <button type="button" onClick={() => void trash()} className="min-h-10 rounded px-3 text-sm text-red-700 hover:bg-red-50">
+              ゴミ箱へ
+            </button>
+          )}
+        </div>
+        {isNew && <p className="text-xs text-gray-500">「追加」を押すとノートが作られます。暗号化した内容は、追加した後に書けます。</p>}
+      </form>
+      {/* 欄と入力欄はフォームの外に置く。中の操作で予定の保存が走らないようにする (docs/140 §3) */}
+      <EventContentPanel content={content} />
+    </div>
   );
 }

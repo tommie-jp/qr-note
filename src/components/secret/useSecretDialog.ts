@@ -1,12 +1,13 @@
 "use client";
 
 import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
   type Dispatch,
   type SetStateAction,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
 } from "react";
 import { insertBlockAtSelection } from "@/lib/editor/insertAtSelection";
 import {
@@ -107,6 +108,10 @@ export function useSecretDraft(
     [onClose],
   );
 
+  // onClose は呼び出し側が描くたびに作り直すことがある。読み込みの effect が依存すると、
+  // 描き直しのたびに読み直して、打ちかけの文が保存した内容に戻る
+  const closeAfterLoad = useEffectEvent(() => onClose());
+
   useEffect(() => {
     if (name === null) {
       return;
@@ -116,12 +121,12 @@ export function useSecretDraft(
       name,
       () => cancelled,
       { setText, setBlocked, setError, setLoading },
-      onClose,
+      () => closeAfterLoad(),
     );
     return () => {
       cancelled = true;
     };
-  }, [name, onClose]);
+  }, [name]);
 
   return { text, setText, error, setError, loading, blocked };
 }

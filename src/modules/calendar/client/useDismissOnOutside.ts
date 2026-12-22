@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type RefObject } from "react";
+import { isModalOverlayOpen } from "@/components/modal/ModalOverlay";
 
 // 浮かせたパネル (設定・1 ペインの日の一覧) を、外を押す・Esc で閉じる。
 // CalendarMenu と DayPopover で同じ形だったのをまとめた (docs/128 §3-3)。
@@ -41,6 +42,8 @@ export function useDismissOnOutside(
 // 下のペインの中に浮かせる物 (予定のフォーム・時刻のパネル) を、外を押す・Esc で閉じる。
 // Esc は捕捉段で受けて止める (ペインの「閉じる」まで届かせない)。
 // 開いた要素 (anchor) を押したときは閉じない (押し直すと閉じて開き直し、ちらつく)。
+// 画面を覆う器 (暗号化の入力欄など) が開いている間は閉じない — 閉じると中の
+// 書きかけが消える (docs/140 §4-3)。
 // refocus … 閉じたら開いた要素へ焦点を戻すか
 export function useDismissInPane(
   ref: RefObject<HTMLElement | null>,
@@ -51,12 +54,15 @@ export function useDismissInPane(
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target;
+      if (isModalOverlayOpen()) {
+        return;
+      }
       if (target instanceof Node && !ref.current?.contains(target) && !anchor.contains(target)) {
         onClose();
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !isModalOverlayOpen()) {
         event.stopPropagation();
         onClose();
         if (refocus) {
