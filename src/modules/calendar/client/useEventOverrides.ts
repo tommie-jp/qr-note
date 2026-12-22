@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { eventSpan, jstParts } from "../event/eventTime";
-import type { DaySort } from "../event/calendarPrefs";
-import { compareDayEventsBy } from "../event/daySort";
+import { compareDayEventsBy, type DayOrder } from "../event/daySort";
 import type { DayEvent } from "../event/monthLayout";
 import type { TimeRange } from "../event/timeOptions";
 import { saveEventDate, saveEventDone, saveEventOrder, saveEventTime, saveEventTitle, trashEvent } from "./eventDone";
@@ -37,20 +36,20 @@ const caughtUp = (event: DayEvent | undefined, override: Override) => {
   );
 };
 
-// 上書きした値で並べ直す (済みは最後。マス目の並びと同じ。並びは設定の手動・優先度順)
-function applyOverrides(events: readonly DayEvent[], overrides: ReadonlyMap<string, Override>, sort: DaySort): DayEvent[] {
+// 上書きした値で並べ直す (済みは最後。マス目の並びと同じ。並びは設定の手動・優先度順・タグ順)
+function applyOverrides(events: readonly DayEvent[], overrides: ReadonlyMap<string, Override>, order: DayOrder): DayEvent[] {
   return events
     .filter((event) => !isHidden(overrides.get(event.itemId)))
     .map((event) => {
       const override = overrides.get(event.itemId);
       return override === undefined ? event : { ...event, ...override };
     })
-    .sort(compareDayEventsBy(sort));
+    .sort(compareDayEventsBy(order));
 }
 
 // 押した「済み」・直した題名を、サーバの応答 (月の予定の取り直し) が追いつくまで
 // 上書きして見せる
-export function useEventOverrides(events: readonly DayEvent[], sort: DaySort) {
+export function useEventOverrides(events: readonly DayEvent[], order: DayOrder) {
   const [overrides, setOverrides] = useState<ReadonlyMap<string, Override>>(new Map());
   const [error, setError] = useState<string | null>(null);
 
@@ -101,6 +100,6 @@ export function useEventOverrides(events: readonly DayEvent[], sort: DaySort) {
     apply(event.itemId, withRange(event, range), saveEventTime(event.itemId, range?.start ?? null, range?.end ?? null));
   const remove = (event: DayEvent) => apply(event.itemId, { removed: true }, trashEvent(event.itemId));
 
-  const shown = applyOverrides(events, overrides, sort);
+  const shown = applyOverrides(events, overrides, order);
   return { shown, toggle, rename, retime, reorder, move, remove, error };
 }

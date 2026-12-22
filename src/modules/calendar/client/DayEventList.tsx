@@ -2,7 +2,7 @@
 
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import type { CalendarPrefs, DaySort } from "../event/calendarPrefs";
-import { groupRange, priorityBreaks } from "../event/daySort";
+import { groupBreaks, groupRange, type DayOrder } from "../event/daySort";
 import { eventEndLabel, eventTimeLabel, type DayEvent } from "../event/monthLayout";
 import type { TimeRange } from "../event/timeOptions";
 import { DayHeader } from "./DayHeader";
@@ -28,8 +28,8 @@ export const EVENT_ROW_ATTR = "data-event-row";
 
 // 表の罫線 (docs/126 §1-27)。横の線だけ (一覧の上・行の下)。縦の線は引かない (§1-29)
 const GRID_LINE = "border-gray-300";
-// 優先度順で、優先度の変わる行の上に引く線 (§1-44)。罫線より太く濃く
-const PRIORITY_BREAK = "border-t-[3px] border-t-gray-600";
+// 優先度順・タグ順で、組の変わる行の上に引く線 (§1-44・§1-46)。罫線より太く濃く
+const GROUP_BREAK = "border-t-[3px] border-t-gray-600";
 
 // 予定のいまの時刻 (パネルの初期値)。終日は null
 function rangeOf(event: DayEvent): TimeRange | null {
@@ -62,7 +62,7 @@ interface EventRowActions {
 }
 
 function makeRowActions({
-  sort,
+  order,
   shown,
   setTiming,
   setRenaming,
@@ -73,7 +73,7 @@ function makeRowActions({
   reorder,
   toggle,
 }: {
-  sort: DaySort;
+  order: DayOrder;
   shown: readonly DayEvent[];
   setTiming: (timing: Anchored) => void;
   setRenaming: (itemId: string | null) => void;
@@ -105,7 +105,7 @@ function makeRowActions({
     step: (event, delta) => {
       const ids = shown.map((x) => x.itemId);
       const to = ids.indexOf(event.itemId) + delta;
-      const { first, last } = groupRange(sort, shown, event.itemId);
+      const { first, last } = groupRange(order, shown, event.itemId);
       if (to >= first && to <= last) {
         reorder(moveId(ids, event.itemId, to));
       }
@@ -149,8 +149,8 @@ interface EventRowProps {
   event: DayEvent;
   color: ReturnType<typeof eventColor>;
   dragging: boolean;
-  // 上に優先度の境目の線を引く (優先度順のとき。§1-44)
-  breakAbove: boolean;
+  // 上に組の境目の線を引く (§1-44)。文字はタグ順の組の名前 (§1-46)、undefined は線なし
+  breakAbove: string | null | undefined;
   inlineEdit: boolean;
   renaming: string | null;
   menuOpen: boolean;
@@ -163,11 +163,11 @@ function EventRow({ event, color, dragging, breakAbove, inlineEdit, renaming, me
   return (
     <li
       data-priority={event.priority ?? "normal"}
-      data-priority-break={breakAbove ? "" : undefined}
+      data-group-break={breakAbove === undefined ? undefined : (breakAbove ?? "")}
       style={color.style}
       // 行の下の罫線。地を白にした行どうしも見分けが付く
       data-dragging={dragging ? "" : undefined}
-      className={`flex items-stretch border-b ${GRID_LINE} ${breakAbove ? PRIORITY_BREAK : ""} ${color.className} ${
+      className={`border-b ${GRID_LINE} ${breakAbove === undefined ? "" : GROUP_BREAK} ${color.className} ${
         dragging ? "relative z-10 shadow-lg ring-2 ring-blue-500 ring-inset" : ""
       }`}
       // 題名の文字を押したら、行の動き (フォームを開く) より先に受けて編集にする
@@ -179,24 +179,32 @@ function EventRow({ event, color, dragging, breakAbove, inlineEdit, renaming, me
         }
       }}
     >
-      <DragHandle
-        event={event}
-        menuOpen={menuOpen}
-        onPointerDown={(e) => actions.startDrag(event, e)}
-        onClick={(e) => actions.toggleMenu(event, e)}
-        onStep={(delta) => actions.step(event, delta)}
-      />
-      <TimeLabel event={event} />
-      <DoneButton event={event} onToggle={() => actions.toggleDone(event)} />
-      {renaming === event.itemId ? (
-        <TitleEditor
-          event={event}
-          onCommit={(title) => actions.commitRename(event, title)}
-          onCancel={actions.cancelRename}
-        />
-      ) : (
-        renderRow(event)
+      {/* 組の名前は行 (li) の中に置く。別の li にするとドラッグの行の数え方がずれる */}
+      {typeof breakAbove === "string" && (
+        <div data-group-label="" className="bg-gray-100 px-2 text-xs leading-5 text-gray-700">
+          {breakAbove}
+        </div>
       )}
+      <div className="flex items-stretch">
+        <DragHandle
+          event={event}
+          menuOpen={menuOpen}
+          onPointerDown={(e) => actions.startDrag(event, e)}
+          onClick={(e) => actions.toggleMenu(event, e)}
+          onStep={(delta) => actions.step(event, delta)}
+        />
+        <TimeLabel event={event} />
+        <DoneButton event={event} onToggle={() => actions.toggleDone(event)} />
+        {renaming === event.itemId ? (
+          <TitleEditor
+            event={event}
+            onCommit={(title) => actions.commitRename(event, title)}
+            onCancel={actions.cancelRename}
+          />
+        ) : (
+          renderRow(event)
+        )}
+      </div>
     </li>
   );
 }
@@ -217,7 +225,7 @@ function EventRows({
   rowProps: Pick<EventRowProps, "inlineEdit" | "renaming" | "actions" | "renderRow">;
   menuItemId: string | undefined;
 }) {
-  const breaks = prefs.daySort === "priority" ? priorityBreaks(rows) : null;
+  const breaks = groupBreaks(prefs, rows);
   return (
     <ul ref={listRef} className={`border-t ${GRID_LINE}`}>
       {rows.map((event) => (
@@ -225,7 +233,7 @@ function EventRows({
           key={event.itemId}
           event={event}
           color={eventColor(event, prefs)}
-          breakAbove={breaks?.has(event.itemId) === true}
+          breakAbove={breaks.get(event.itemId)}
           // 掴んだ印は動き始めてから出す (押しただけならメニュー。§1-38)
           dragging={drag?.id === event.itemId && drag.moved}
           menuOpen={menuItemId === event.itemId}
@@ -352,20 +360,19 @@ export function DayEventList({
   inlineEdit = false,
 }: DayEventListProps) {
   const { prefs } = useCalendarPrefs();
-  const sort = prefs.daySort;
-  const { shown, toggle, rename, retime, reorder, move, remove, error } = useEventOverrides(events, sort);
+  const { shown, toggle, rename, retime, reorder, move, remove, error } = useEventOverrides(events, prefs);
   const rootRef = useRef<HTMLDivElement>(null);
   useTitleLinkClicks(rootRef);
   const listRef = useRef<HTMLUListElement>(null);
   const { menu, setMenu, timing, setTiming, renaming, setRenaming } = useOpenedParts();
   const closeMenu = () => setMenu(null);
   // rows … ドラッグ中は指の位置の並び
-  const { drag, rows, startDrag, isAfterDrag } = useEventDrag({ day, sort, shown, listRef, closeMenu, move, reorder });
+  const { drag, rows, startDrag, isAfterDrag } = useEventDrag({ day, order: prefs, shown, listRef, closeMenu, move, reorder });
   const { copy, paste, error: pasteError } = useCopyPaste(day);
-  const actions = makeRowActions({ sort, shown, setTiming, setRenaming, setMenu, isAfterDrag, startDrag, rename, reorder, toggle });
+  const actions = makeRowActions({ order: prefs, shown, setTiming, setRenaming, setMenu, isAfterDrag, startDrag, rename, reorder, toggle });
   return (
     <div ref={rootRef}>
-      <DayHeader day={day} today={today} sort={sort} onSort={setDaySort} onAdd={onAdd} onPaste={paste} trailing={trailing} />
+      <DayHeader day={day} today={today} sort={prefs.daySort} onSort={setDaySort} onAdd={onAdd} onPaste={paste} trailing={trailing} />
       {events.length === 0 ? (
         <p className="px-2 py-2 text-base text-gray-500">{loading ? "読み込み中…" : "予定はありません"}</p>
       ) : (

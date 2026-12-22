@@ -8,11 +8,14 @@ import { noteWritten } from "@/lib/client/invalidate";
 import { noteCache } from "@/lib/client/noteStore";
 import { formatBase } from "@/lib/editor/saveBase";
 import { parseStoredProps } from "@/lib/markdown/props";
-import { applyEvent, eventTitleOf, newEventMemo, type EventInput } from "../event/eventMemo";
+import { extractTags } from "@/lib/markdown/tags/tags";
+import { applyEvent, eventTitleOf, newEventMemo, newEventTags, type EventInput } from "../event/eventMemo";
+import { applyEventTags, lockedTags } from "../event/eventTags";
 import { jstToday } from "../event/monthLayout";
 import { eventPriority, normalizeDate, normalizeTime, parseEvent } from "../event/parseEvent";
 import { invalidateCalendar } from "./calendarStore";
-import { DateFields, FormStatus, TimeFields, TitleField, type Draft, type Status } from "./EventFormFields";
+import { DateFields, FormStatus, TagFields, TimeFields, TitleField, type Draft, type Status } from "./EventFormFields";
+import { useCalendarPrefs } from "./prefsStore";
 import { putMemo } from "./saveMemo";
 
 export interface EventFormProps {
@@ -29,7 +32,7 @@ export interface EventFormProps {
   onDone?: () => void;
 }
 
-function initialDraft(item: Item | null, initialDate: string | null): Draft {
+function initialDraft({ item, initialDate, query }: EventFormProps): Draft {
   const props = item === null ? null : parseStoredProps(item.props);
   const fields = props === null ? null : parseEvent(props);
   const date = fields?.date ?? (initialDate !== null ? normalizeDate(initialDate) : null) ?? jstToday();
@@ -40,6 +43,7 @@ function initialDraft(item: Item | null, initialDate: string | null): Draft {
     start: fields?.start ?? "10:00",
     end: fields?.end ?? "",
     priority: props === null ? "normal" : eventPriority(props),
+    tags: item === null ? newEventTags(query) : extractTags(item.memo),
   };
 }
 
@@ -67,8 +71,8 @@ function toInput(draft: Draft): EventInput | string {
 }
 
 // 下書きと保存の状態。直したら「保存しました」を消す
-function useEventDraft(item: Item | null, initialDate: string | null) {
-  const [draft, setDraft] = useState<Draft>(() => initialDraft(item, initialDate));
+function useEventDraft(props: EventFormProps) {
+  const [draft, setDraft] = useState<Draft>(() => initialDraft(props));
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const update = (patch: Partial<Draft>) => {
     setDraft((prev) => ({ ...prev, ...patch }));
@@ -94,7 +98,8 @@ function formActions(
       return;
     }
     setStatus({ kind: "saving" });
-    const memo = item === null ? newEventMemo(input, query) : applyEvent(item.memo, input);
+    const body = item === null ? newEventMemo(input, query) : applyEvent(item.memo, input);
+    const memo = applyEventTags(body, draft.tags);
     const result = await putMemo(itemId, memo, formatBase(item?.updatedAt ?? null));
     if (result.kind !== "saved") {
       // 入力は消さない (打ち直しにさせない)
@@ -131,11 +136,12 @@ function formActions(
 }
 
 // 「予定」タブの中身 (docs/126 §1-4・§1-5)。本文をテキストで直させず、
-// 題名と日時だけをフォームで直す。保存は本文の決まった所だけを書き換える
-// (applyEvent)。新しい予定 (未登録のノート) もここで作る
+// 題名・日時・優先度・タグだけをフォームで直す。保存は本文の決まった所だけを書き換える
+// (applyEvent・applyEventTags)。新しい予定 (未登録のノート) もここで作る
 export default function EventForm(props: EventFormProps) {
-  const { item, initialDate } = props;
-  const { draft, status, setStatus, update } = useEventDraft(item, initialDate);
+  const { item } = props;
+  const { draft, status, setStatus, update } = useEventDraft(props);
+  const { prefs } = useCalendarPrefs();
   const id = useId();
   const isNew = item === null;
   const { save, reload, trash } = formActions(props, draft, setStatus);
@@ -145,6 +151,7 @@ export default function EventForm(props: EventFormProps) {
       <TitleField id={id} draft={draft} update={update} isNew={isNew} />
       <DateFields id={id} draft={draft} update={update} />
       {!draft.allDay && <TimeFields id={id} draft={draft} update={update} />}
+      <TagFields choices={prefs.tags} locked={item === null ? [] : lockedTags(item.memo)} draft={draft} update={update} />
 
       <FormStatus status={status} onReload={reload} />
 

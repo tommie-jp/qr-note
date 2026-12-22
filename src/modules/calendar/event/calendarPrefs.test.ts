@@ -73,7 +73,7 @@ describe('validateCalendarPrefs (API の入口は畳まず断る)', () => {
   })
 
   test('知らない並び・最高の読めない色は断る', () => {
-    expect(validateCalendarPrefs({ colors: DEFAULT_CALENDAR_PREFS.colors, daySort: 'tag' })).toBeNull()
+    expect(validateCalendarPrefs({ colors: DEFAULT_CALENDAR_PREFS.colors, daySort: 'title' })).toBeNull()
     expect(validateCalendarPrefs({ colors: { ...DEFAULT_CALENDAR_PREFS.colors, highest: 'red' } })).toBeNull()
   })
 

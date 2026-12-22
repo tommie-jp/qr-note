@@ -7,6 +7,7 @@ import { CALENDAR_ROW_LIMIT } from '@/lib/items/limits'
 import { searchItemRows } from '@/lib/items/search'
 import { buildWhere } from '@/lib/items/where'
 import { parseStoredProps } from '@/lib/markdown/props'
+import { EVENT_TAG } from '../event/eventScope'
 import { jstDate } from '../event/eventTime'
 import { monthGridRange } from '../event/monthLayout'
 import { eventOrder, eventPriority, isEventDone, parseEvent } from '../event/parseEvent'
@@ -16,6 +17,7 @@ interface EventRow {
   itemId: string
   title: string
   props: unknown
+  tags: string[]
   eventStart: Date
   eventEnd: Date
 }
@@ -45,6 +47,7 @@ export async function loadEventsBetween(query: string, from: Date, to: Date): Pr
       id::text AS "itemId",
       title,
       props,
+      tags,
       event_start AS "eventStart",
       event_end AS "eventEnd"
     `,
@@ -63,6 +66,7 @@ export async function loadEventsBetween(query: string, from: Date, to: Date): Pr
       done: isEventDone(props),
       priority: eventPriority(props),
       order: eventOrder(props),
+      tags: row.tags.filter((tag) => tag !== EVENT_TAG),
     }
   })
   return { events, omitted }

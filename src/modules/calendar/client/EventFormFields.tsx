@@ -12,6 +12,8 @@ export interface Draft {
   start: string;
   end: string;
   priority: EventPriority;
+  // 本文のタグのすべて (正規化済み)。釦で足し外しするのは設定の一覧のタグだけ
+  tags: readonly string[];
 }
 
 export type Status = SaveResult | { kind: "idle" } | { kind: "saving" };
@@ -83,6 +85,42 @@ export function DateFields({ id, draft, update }: FieldsProps) {
         <input type="checkbox" checked={draft.allDay} onChange={(e) => update({ allDay: e.target.checked })} className="size-5" />
         終日
       </label>
+    </div>
+  );
+}
+
+// タグ (設定の「タグの釦」の一覧。docs/139 段 3)。押すと付け外し。一覧が空なら出さない。
+// locked … 本文の文の中にあるタグ。外すと文が壊れるので押せない
+export function TagFields({
+  choices,
+  locked,
+  draft,
+  update,
+}: Pick<FieldsProps, "draft" | "update"> & { choices: readonly string[]; locked: readonly string[] }) {
+  if (choices.length === 0) {
+    return null;
+  }
+  return (
+    <div role="group" aria-label="タグ" data-event-tags="" className="flex flex-wrap items-center gap-1">
+      <span className="mr-1 text-sm text-gray-600">タグ</span>
+      {choices.map((tag) => {
+        const on = draft.tags.includes(tag);
+        return (
+          <button
+            key={tag}
+            type="button"
+            aria-pressed={on}
+            disabled={locked.includes(tag)}
+            title={locked.includes(tag) ? "本文の文の中にあるタグなので、本文で直してください" : undefined}
+            onClick={() => update({ tags: on ? draft.tags.filter((t) => t !== tag) : [...draft.tags, tag] })}
+            className={`min-h-8 rounded-full border px-3 text-sm disabled:opacity-60 ${
+              on ? "border-blue-600 bg-blue-600 text-white" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+            }`}
+          >
+            {tag}
+          </button>
+        );
+      })}
     </div>
   );
 }

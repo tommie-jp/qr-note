@@ -290,12 +290,17 @@ export function requiredTags(query: string): string[] {
   return expr === null ? [] : [...new Set(walk(expr))]
 }
 
+// 新しい予定に付くタグ。式が何も求めなければ #予定
+export function newEventTags(query: string): string[] {
+  const tags = requiredTags(calendarScopedQuery(query))
+  return tags.length > 0 ? tags : [EVENT_TAG]
+}
+
 // 新しい予定の本文。タグはいま見ているカレンダーが引く式 (検索窓の式に #予定 を
 // AND したもの。docs/132) が求めるもの全部 — 足した予定が、見ているカレンダーに
 // 必ず出る。式が #予定 を否定している (`!#予定`) などで 1 つも無ければ #予定
 export function newEventMemo(input: EventInput, query: string): string {
-  const tags = requiredTags(calendarScopedQuery(query))
-  const tagLine = (tags.length > 0 ? tags : [EVENT_TAG]).map((t) => `#${t}`).join(' ')
+  const tagLine = newEventTags(query).map((t) => `#${t}`).join(' ')
   return `# ${cleanTitle(input.title)}\n\n${tagLine}\n${eventTokens(input).join(' ')}\n`
 }
 

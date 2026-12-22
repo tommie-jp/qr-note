@@ -13,12 +13,13 @@ export type DateSize = 'sm' | 'md' | 'lg'
 export type SidePadding = 'none' | 'sm' | 'md'
 
 // 日の一覧の並び (docs/126 §1-44)。manual … ︙ で並べた順 (今までの並び)、
-// priority … 優先度の高い順にまとめ、境目に線を引く
-export type DaySort = 'manual' | 'priority'
+// priority … 優先度の高い順にまとめ、境目に線を引く、tag … タグの釦の順にまとめる (§1-46)
+export type DaySort = 'manual' | 'priority' | 'tag'
 
 export const DAY_SORTS: readonly { value: DaySort; label: string }[] = [
   { value: 'manual', label: '手動' },
   { value: 'priority', label: '優先度順' },
+  { value: 'tag', label: 'タグ順' },
 ]
 
 // 文字色の「自動」(地の明るさから白か濃い灰を選ぶ)

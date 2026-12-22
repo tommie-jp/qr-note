@@ -671,13 +671,13 @@ test.describe('予定カレンダー', () => {
     const pane = dayPane(page)
     const titles = () => pane.locator('li [data-event-title]').allTextContents()
     await expect.poll(titles).toEqual([NOTE2.heading, NOTE.heading, NOTE6.heading])
-    await expect(pane.locator('[data-priority-break]')).toHaveCount(0)
+    await expect(pane.locator('[data-group-break]')).toHaveCount(0)
 
     await pane.locator('[data-day-sort]').selectOption('priority')
     await expect.poll(titles).toEqual([NOTE6.heading, NOTE2.heading, NOTE.heading])
     // 最高と標準の境目 (NOTE2 の行の上) にだけ線
-    await expect(pane.locator('li[data-priority-break]')).toHaveCount(1)
-    await expect(pane.locator('li[data-priority-break]')).toContainText(NOTE2.key)
+    await expect(pane.locator('li[data-group-break]')).toHaveCount(1)
+    await expect(pane.locator('li[data-group-break]')).toContainText(NOTE2.key)
     // マス目も同じ並び
     await expect(dayCell(page, DAY).locator('[data-priority]').first()).toContainText(NOTE6.key)
 
@@ -748,6 +748,46 @@ test.describe('予定カレンダー', () => {
     const navBox = (await calendar(page).locator('[data-calendar-nav]').boundingBox())!
     const chipBox = (await chips.boundingBox())!
     expect(chipBox.y).toBeGreaterThanOrEqual(navBox.y + navBox.height)
+    await removeE2eNote(page, NOTE7)
+    await page.request.put('/api/calendar/settings', { data: DEFAULT_PREFS })
+  })
+
+  test('フォームの釦でタグを付け外しでき、並びを「タグ順」にするとタグごとに名前付きで分かれる', async ({ page }) => {
+    const created = await page.request.put(`/api/items/${NOTE7.id}`, {
+      data: { memo: `# ${NOTE7.heading}\n\n#予定 #${TAG}\ndate=${DAY} order=9\n`, base: 'new', checkpoint: false },
+    })
+    expect(created.ok()).toBe(true)
+    await page.request.put('/api/calendar/settings', { data: { ...DEFAULT_PREFS, tags: [WORK_TAG, 'zze2ehome'] } })
+    const memoOf = async () =>
+      ((await (await page.request.get(`/api/items/${NOTE7.id}`)).json()) as { data: { item: { memo: string } } }).data.item.memo
+    await openCalendar(page)
+    await dayCell(page, DAY).click()
+    const pane = dayPane(page)
+    const titles = () => pane.locator('li [data-event-title]').allTextContents()
+    await expect.poll(titles).toEqual([NOTE2.heading, NOTE.heading, NOTE7.heading])
+
+    // フォームを開いてタグの釦を押し、保存する
+    const pressTag = async (before: 'true' | 'false') => {
+      await pane.getByRole('button', { name: `${NOTE7.heading} の操作` }).click()
+      await page.getByRole('menuitem', { name: '編集' }).click()
+      const form = page.getByRole('form', { name: '予定' })
+      const chip = form.getByRole('button', { name: WORK_TAG, exact: true })
+      await expect(chip).toHaveAttribute('aria-pressed', before)
+      await chip.click()
+      await form.getByRole('button', { name: '保存' }).click()
+      await expect(form).toHaveCount(0)
+    }
+    await pressTag('false')
+    await expect.poll(memoOf).toContain(`#予定 #${TAG} #${WORK_TAG}\n`)
+
+    await pane.locator('[data-day-sort]').selectOption('tag')
+    await expect.poll(titles).toEqual([NOTE7.heading, NOTE2.heading, NOTE.heading])
+    await expect(pane.locator('[data-group-label]')).toHaveText([WORK_TAG, 'その他'])
+
+    // 外すと組が 1 つになり、名前も線も消える
+    await pressTag('true')
+    await expect.poll(memoOf).toContain(`#予定 #${TAG}\n`)
+    await expect(pane.locator('[data-group-break]')).toHaveCount(0)
     await removeE2eNote(page, NOTE7)
     await page.request.put('/api/calendar/settings', { data: DEFAULT_PREFS })
   })

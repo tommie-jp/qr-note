@@ -68,6 +68,8 @@ export interface DayEvent {
   priority?: EventPriority
   // 日の中の並べ替えの番号 (本文の order=)。無い・古い応答は null / undefined
   order?: number | null
+  // 本文のタグ (#予定 は除く)。タグ順の並びに使う。古い応答には無い
+  tags?: readonly string[]
 }
 
 // 日の中の並び。済みは最後 (済ませた物より残っている物を先に見せる)。

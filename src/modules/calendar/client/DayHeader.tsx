@@ -5,6 +5,7 @@ import { PasteIcon } from "@/components/icons";
 import { DAY_SORTS, type DaySort } from "../event/calendarPrefs";
 import { holidayName } from "../event/holidays";
 import { relativeDayLabel } from "../event/relativeDay";
+import { useCalendarPrefs } from "./prefsStore";
 
 // 日の一覧の見出し (日付・今日からの隔たり・祝日・「+」・「ペースト」)。DayEventList から分けた
 
@@ -24,9 +25,11 @@ export function dayTitle(day: string): string {
 const HEADER_BUTTON_CLASS =
   "flex size-7 shrink-0 items-center justify-center rounded bg-white text-lg leading-none font-medium text-emerald-700 active:bg-gray-100";
 
-// 日の一覧の並び (手動・優先度順。docs/126 §1-44)。帯の幅は iPhone で狭いので、
-// 釦を並べず select にする (押すと OS の選択画面が出る)
+// 日の一覧の並び (手動・優先度順・タグ順。docs/126 §1-44・§1-46)。帯の幅は iPhone で
+// 狭いので、釦を並べず select にする (押すと OS の選択画面が出る)。タグ順は設定の
+// 「タグの釦」の順に並べるので、その一覧が空のうちは選べない
 function SortSelect({ sort, onSort }: { sort: DaySort; onSort: (sort: DaySort) => void }) {
+  const { tags } = useCalendarPrefs().prefs;
   return (
     <label className="flex h-7 shrink-0 items-center rounded bg-white pl-1 text-sm text-emerald-800">
       <span aria-hidden="true">⇅</span>
@@ -38,7 +41,7 @@ function SortSelect({ sort, onSort }: { sort: DaySort; onSort: (sort: DaySort) =
         className="h-7 cursor-pointer appearance-none bg-transparent pr-1 pl-0.5 text-sm text-emerald-800"
       >
         {DAY_SORTS.map((option) => (
-          <option key={option.value} value={option.value}>
+          <option key={option.value} value={option.value} disabled={option.value === "tag" && tags.length === 0}>
             {option.label}
           </option>
         ))}
