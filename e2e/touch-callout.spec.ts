@@ -119,6 +119,7 @@ test.describe('長押しで OS のメニューを出さない', () => {
     const text = await selectedText(selectModeButton(page))
 
     // Assert
-    expect(text).toBe('選択')
+    // ボタンを丸ごと選ぶと、ブラウザが末尾に改行を足すことがある。見たいのは選べるかだけ
+    expect(text.trim()).toBe('選択')
   })
 })
