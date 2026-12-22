@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { MonthGrid } from "./MonthGrid";
+import { MonthGrid, WeekdayHeader } from "./MonthGrid";
 
 const DAYS = ["2026-12-21", "2026-12-22", "2026-12-23"] as const;
 // 土日は並びの位置 (月曜始まり) で決まるので、休日を見るテストは 1 週間を渡す
@@ -75,5 +75,21 @@ describe("月のマス目のカーソルの日", () => {
 
     expect(cellOf(html, "2026-12-22")).toContain("data-today-frame");
     expect(cellOf(html, "2026-12-22")).toMatch(/class="[^"]*\bbg-yellow-100\b/);
+  });
+});
+
+describe("曜日の行の今日", () => {
+  function markedWeekdays(today: string): string[] {
+    const html = renderToStaticMarkup(<WeekdayHeader days={WEEK} today={today} />);
+    return [...html.matchAll(/<div data-today-weekday=""[^>]*>([^<]+)</g)].map((m) => m[1]);
+  }
+
+  test("今日の曜日だけに印を付ける", () => {
+    expect(markedWeekdays("2026-12-21")).toEqual(["月"]);
+    expect(markedWeekdays("2026-12-27")).toEqual(["日"]);
+  });
+
+  test("今日がマス目に無い月では、どの曜日にも付けない", () => {
+    expect(markedWeekdays("2027-02-01")).toEqual([]);
   });
 });

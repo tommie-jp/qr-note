@@ -160,7 +160,7 @@ export default function CalendarView({
 
   return (
     <div ref={rootRef} data-calendar="">
-      <CalendarHead query={query} tags={prefs.tags} month={month} onPrev={() => goMonth(-1)} onNext={() => goMonth(1)} onToday={goToday} onList={pushList} />
+      <CalendarHead query={query} tags={prefs.tags} month={month} days={days} today={today} onPrev={() => goMonth(-1)} onNext={() => goMonth(1)} onToday={goToday} onList={pushList} />
 
       <CalendarNotices
         error={entry?.error && loading ? entry.error : null}

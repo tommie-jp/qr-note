@@ -80,16 +80,24 @@ function useBleedStyle(): { marginLeft: string; marginRight: string } {
 }
 
 // 曜日の行。マス目と別の部品にして、見出し行と一緒に上端へ貼り付ける (docs/126 §1-28)。
-// 下の罫線はマス目の上端の線を兼ねる
-export function WeekdayHeader() {
+// 下の罫線はマス目の上端の線を兼ねる。今日がマス目にあれば、その曜日を黄で塗る (§1-48)
+export function WeekdayHeader({ days, today }: { days: readonly string[]; today: string }) {
+  const todayIndex = days.indexOf(today);
+  const todayColumn = todayIndex < 0 ? null : todayIndex % WEEKDAYS.length;
   return (
     <div
       className="grid grid-cols-7 border-t border-l border-gray-200 text-center text-sm leading-5 select-none"
       style={useBleedStyle()}
       aria-hidden="true"
     >
-      {WEEKDAYS.map((label) => (
-        <div key={label} className="border-r border-b border-gray-200 py-0.5 text-gray-700">
+      {WEEKDAYS.map((label, column) => (
+        <div
+          key={label}
+          data-today-weekday={column === todayColumn ? "" : undefined}
+          className={`border-r border-b border-gray-200 py-0.5 ${
+            column === todayColumn ? "bg-yellow-300 font-bold text-gray-900" : "text-gray-700"
+          }`}
+        >
           {label}
         </div>
       ))}

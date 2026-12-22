@@ -65,7 +65,7 @@ function PasteButton({ onPaste }: { onPaste: () => void }) {
   );
 }
 
-// 見出しの帯 (SaiSuke2 と同じ緑)。日付の後ろに「(今日)」「(3日前)」など (docs/126 §1-42)。
+// 見出しの帯 (SaiSuke2 と同じ緑。今日は黄に濃い文字。docs/126 §1-48)。日付の後ろに「(今日)」「(3日前)」など (docs/126 §1-42)。
 // onPaste があればペーストの釦を「+」の左に出す (予定をコピーしてあるときだけ。§1-40)。
 // 並び (§1-44) はペーストの左
 export function DayHeader({
@@ -86,8 +86,12 @@ export function DayHeader({
   trailing?: ReactNode;
 }) {
   const holiday = holidayName(day);
+  const isToday = day === today;
   return (
-    <div className="flex items-center gap-2 bg-[#82bd8a] px-2 py-0.5 text-white">
+    <div
+      data-day-header={isToday ? "today" : ""}
+      className={`flex items-center gap-2 px-2 py-0.5 ${isToday ? "bg-yellow-300 text-gray-900" : "bg-[#82bd8a] text-white"}`}
+    >
       <h3 className="min-w-0 flex-1 truncate text-lg leading-8">
         {dayTitle(day)}
         <span data-relative-day="" className="ml-1 text-base">

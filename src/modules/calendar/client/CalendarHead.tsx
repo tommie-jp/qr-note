@@ -55,7 +55,7 @@ function CalendarNav({ query, tags, month, onPrev, onNext, onToday, onList }: Ca
 }
 
 // 見出し行 (設定・月送り・今日・タグの釦・一覧) と曜日の行
-export function CalendarHead(props: CalendarNavProps) {
+export function CalendarHead({ days, today, ...props }: CalendarNavProps & { days: readonly string[]; today: string }) {
   return (
     // 見出し行と曜日の行は送る器の上端に貼り付ける (docs/126 §1-28)。
     // 器の左右の余白 (px-safe) ごと覆い、マス目が両脇から透けないようにする
@@ -73,7 +73,7 @@ export function CalendarHead(props: CalendarNavProps) {
         className="mt-1 flex overflow-x-auto overscroll-x-contain [scrollbar-width:none] sm:hidden"
       />
       <div className="mt-1">
-        <WeekdayHeader />
+        <WeekdayHeader days={days} today={today} />
       </div>
     </div>
   );

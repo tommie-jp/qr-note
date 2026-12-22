@@ -1054,7 +1054,18 @@ test.describe('予定カレンダー', () => {
     for (const [day, label] of cases) {
       await dayCell(page, day).click()
       await expect(relative).toHaveText(label)
+      // 今日だけ見出しの帯を黄にする (docs/126 §1-48)
+      await expect(page.locator('[data-day-pane] [data-day-header="today"]')).toHaveCount(label === '(今日)' ? 1 : 0)
     }
+    // 曜日の行も今日 (月曜) だけ。今日の無い月では付かない
+    const weekday = calendar(page).locator('[data-today-weekday]')
+    await expect(weekday).toHaveText('月')
+    await calendar(page).getByRole('button', { name: '次の月' }).click()
+    await calendar(page).getByRole('button', { name: '次の月' }).click()
+    await expect(weekday).toHaveCount(0)
+    await calendar(page).getByRole('button', { name: '前の月' }).click()
+    await calendar(page).getByRole('button', { name: '前の月' }).click()
+    await expect(weekday).toHaveText('月')
     // 祝日名はその後ろ
     await dayCell(page, '2026-11-03').click()
     await expect(page.locator('[data-day-pane]').getByRole('heading')).toHaveText('11/3 火曜日(明日)文化の日')
