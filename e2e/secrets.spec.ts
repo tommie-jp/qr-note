@@ -1,4 +1,4 @@
-import type { Locator, Page, Request } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
 import { BASE_URL, E2E_HEADING_PREFIX, secretsDbProblem } from './env'
 import {
   clearEditor,
@@ -44,6 +44,7 @@ const EVENT_MONTH = '2026-11'
 const EVENT_DAY = '2026-11-04'
 const EVENT_DAY_PANE = '11月4日 (水) の予定'
 const WRITE_BUTTON = '内容を暗号化'
+const DECRYPT_BUTTON = '復号化'
 
 // 断片に書く平文。**ブラウザの console に出さない** — dev はブラウザのログを
 // /logs へ転送する (docs/30)。Playwright 側の失敗表示に出るぶんは手元に閉じる
@@ -135,10 +136,6 @@ async function renameElsewhere(page: Page, itemId: string, title: string): Promi
     headers: { Origin: BASE_URL },
   })
   expect(saved.status(), '別の端末の直し').toBe(200)
-}
-
-function eventBlock(scope: Locator) {
-  return scope.getByRole('button', { name: new RegExp(`🔒\\s*${EVENT_LABEL}`) })
 }
 
 const EVENT_MEMO_TAIL = new RegExp(`!\\[${EVENT_LABEL}\\]\\(${SECRET_API}${SECRET_NAME}\\)\\n$`)
@@ -585,15 +582,26 @@ test.describe('シークレット (専用 DB + 仮想認証器)', () => {
     await secretBody(page).fill(EVENT_SECRET)
     await sealButton(page).click()
 
-    // Assert: 欄が現れて 🔒 が出て、本文の末尾は記法だけ
-    await expect(eventBlock(section)).toBeVisible()
+    // Assert: 釦が「復号化」に替わり、中身は出さず、本文の末尾は記法だけ
+    const decrypt = form.getByRole('button', { name: DECRYPT_BUTTON, exact: true })
+    await expect(decrypt).toBeVisible()
+    await expect(write).toHaveCount(0)
+    await expect(section).toHaveCount(0)
     const memo = await readMemo(page, EVENT_NOTE.id)
     expect(memo).toMatch(EVENT_MEMO_TAIL)
     expect(memo).not.toContain(EVENT_SECRET)
 
-    // Act / Assert: 開くと読める
-    await eventBlock(section).click()
+    // Act / Assert: 読み込み直して施錠した状態からも、「復号化」で読める。「隠す」で消える
+    await page.reload()
+    await expectHydrated(decrypt)
+    await decrypt.click()
     await expect(section.getByText(EVENT_SECRET)).toBeVisible()
+    await form.getByRole('button', { name: '隠す', exact: true }).click()
+    await expect(section).toHaveCount(0)
+    await decrypt.click()
+    await expect(section.getByText(EVENT_SECRET)).toBeVisible()
+    await section.getByRole('button', { name: '隠す', exact: true }).click()
+    await expect(section).toHaveCount(0)
 
     // Act / Assert: よそで直した題名は欄に入り、次の「保存」で戻らない
     await expect(form.getByLabel('題名')).toHaveValue(renamed)
@@ -638,9 +646,10 @@ test.describe('シークレット (専用 DB + 仮想認証器)', () => {
 
     // Assert
     await expect(secretBody(page)).toHaveCount(0)
-    await expect(eventBlock(popover)).toBeVisible()
+    const decrypt = popover.getByRole('button', { name: DECRYPT_BUTTON, exact: true })
+    await expect(decrypt).toBeVisible()
     expect(await readMemo(page, POPOVER_NOTE.id)).toMatch(EVENT_MEMO_TAIL)
-    await eventBlock(popover).click()
+    await decrypt.click()
     await expect(popover.getByText(EVENT_SECRET)).toBeVisible()
     // 編集中にフォームが置き直されても (送り・キーボードの開閉)、打った文は戻らない
     await popover.getByRole('button', { name: '編集', exact: true }).click()
@@ -652,6 +661,23 @@ test.describe('シークレット (専用 DB + 仮想認証器)', () => {
     await page.waitForTimeout(500)
     await expect(secretBody(page)).toHaveValue(`${EVENT_SECRET} 打ち足し`)
     await page.keyboard.press('Escape')
+
+    // 電話の背の低い画面でも、枠は画面に収まり、中を送って読める
+    await page.setViewportSize({ width: 390, height: 420 })
+    await expect
+      .poll(async () => popover.evaluate((el) => el.getBoundingClientRect().bottom <= window.innerHeight))
+      .toBe(true)
+    await popover.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+    await page.waitForTimeout(300)
+    expect(await popover.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    await expect(popover.getByText(EVENT_SECRET)).toBeInViewport()
+    // 低い画面で出し直すと、手で送らなくても中身が見える所まで送られる
+    await popover.evaluate((el) => el.scrollTo({ top: 0 }))
+    await popover.getByRole('button', { name: '隠す', exact: true }).first().click()
+    await expect(popover.getByText(EVENT_SECRET)).toHaveCount(0)
+    await decrypt.click()
+    await expect(popover.getByText(EVENT_SECRET)).toBeInViewport()
+    await page.setViewportSize({ width: 1280, height: 720 })
     // 予定の内容の平文は、どの要求の本文にも出ていない
     const plaintext = Buffer.from(EVENT_SECRET, 'utf8')
     for (const body of allBodies) {

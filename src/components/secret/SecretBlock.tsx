@@ -8,7 +8,7 @@ import {
   SecretRevealedHeader,
 } from "./SecretBlockParts";
 import { SecretMarkdown } from "./SecretMarkdown";
-import { useSecretCopy, useSecretReveal } from "./useSecretReveal";
+import { useOpenByCaller, useSecretCopy, useSecretReveal } from "./useSecretReveal";
 
 // 開いた中身は MarkdownView で描くが、ここからは import しない。MarkdownView 側が
 // img からこの部品へ振り分けるため循環になる。layout の SecretMarkdownProvider が
@@ -29,6 +29,11 @@ interface SecretBlockProps {
   // ノート閲覧 (ItemView) からのみ true。公開ビュー・印刷・docs ページには
   // 出さない (allowRotate と同じ作法。docs/49 §2)
   allowEdit?: boolean;
+  // 呼び出し側の釦で開くとき (予定の「復号化」)。置かれたらすぐ開いて、見える所へ送る。
+  // 解錠は呼び出し側が押した操作の中で済ませる
+  openOnMount?: boolean;
+  // 「隠す」を押したことを呼び出し側へ知らせる
+  onHide?: () => void;
 }
 
 // 本文に貼られたシークレット断片 (docs/51-部分暗号化計画.md §9)。
@@ -42,9 +47,11 @@ export function SecretBlock({
   name,
   label,
   allowEdit = false,
+  ...caller
 }: SecretBlockProps) {
-  const { content, markdown, media, blobKinds, busy, error, setError, hide, reveal } =
-    useSecretReveal(name);
+  const revealed = useSecretReveal(name);
+  const { content, markdown, media, blobKinds, busy, error, setError, reveal } = revealed;
+  const { rootRef, close } = useOpenByCaller(caller, revealed);
   const { copied, copy } = useSecretCopy(content, setError);
   const [editing, setEditing] = useState(false);
 
@@ -55,13 +62,13 @@ export function SecretBlock({
   }
 
   return (
-    <span className="not-prose block rounded border border-amber-300 bg-amber-50/60 p-2">
+    <span ref={rootRef} className="not-prose block rounded border border-amber-300 bg-amber-50/60 p-2">
       <SecretRevealedHeader
         label={label}
         isText={markdown !== null}
         allowEdit={allowEdit}
         copied={copied}
-        onHide={hide}
+        onHide={close}
         onCopy={copy}
         onEdit={() => setEditing(true)}
       />

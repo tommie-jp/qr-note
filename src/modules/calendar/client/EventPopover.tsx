@@ -30,7 +30,8 @@ function useRowPopoverPlacement(
     if (box === null) {
       return;
     }
-    box.style.maxHeight = "";
+    // 高さは scrollHeight で測る (上限が付いたままでも全体の高さ)。ここで上限を外すと、
+    // 中を送るたびに置き直して送り位置が先頭へ戻り、下の方が読めなくなる
     setPlacement(
       placeAroundInView(
         anchor.getBoundingClientRect(),

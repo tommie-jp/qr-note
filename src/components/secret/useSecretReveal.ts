@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type RefObject,
@@ -51,14 +52,17 @@ export const CLIPBOARD_CLEAR_MS = 60_000;
 // 復号済みの画素がメモリに残り続ける
 function useBlobUrls() {
   const blobUrls = useRef<string[]>([]);
+  // 隠す・施錠・部品が外れるたびに進める。進んだ後に届いた読み込みの結果は捨てる
+  const generation = useRef(0);
   const revokeBlobs = useCallback(() => {
+    generation.current += 1;
     for (const url of blobUrls.current) {
       URL.revokeObjectURL(url);
     }
     blobUrls.current = [];
   }, []);
   useEffect(() => revokeBlobs, [revokeBlobs]);
-  return { blobUrls, revokeBlobs };
+  return { blobUrls, generation, revokeBlobs };
 }
 
 interface RevealSetters {
@@ -68,6 +72,11 @@ interface RevealSetters {
   setMarkdown: (markdown: string) => void;
 }
 
+export interface BlobStore {
+  blobUrls: RefObject<string[]>;
+  generation: RefObject<number>;
+}
+
 // 解錠 → 復号 → 中身を出す。content を先に入れ、媒体でなければ断片内の
 // 画像参照を Blob URL に差し替えてから markdown を入れる (順は以前のまま)
 async function revealSecret(
@@ -75,11 +84,15 @@ async function revealSecret(
   unlocked: boolean,
   blobUrls: RefObject<string[]>,
   { setContent, setMedia, setBlobKinds, setMarkdown }: RevealSetters,
+  isStale: () => boolean,
 ): Promise<void> {
   if (!unlocked) {
     await unlockWithPasskey();
   }
   const loaded = await loadSecret(name);
+  if (isStale()) {
+    return;
+  }
   setContent(loaded);
 
   const kind = secretMimeKind(loaded.mime);
@@ -95,8 +108,33 @@ async function revealSecret(
     load: loadSecret,
     createObjectUrl,
   });
+  if (isStale()) {
+    return;
+  }
   setBlobKinds(resolved.kinds);
   setMarkdown(resolved.markdown);
+}
+
+// 1 回ぶんの「開く」。読み込みの間に世代が進んだら (隠す・施錠・部品が外れる)、中身を
+// 画面に入れず、作りかけの Blob URL もここで解放する
+export async function revealInto(
+  name: string,
+  unlocked: boolean,
+  { blobUrls, generation }: BlobStore,
+  setters: RevealSetters,
+): Promise<void> {
+  const started = generation.current;
+  const isStale = () => generation.current !== started;
+  const made = { current: [] as string[] };
+  try {
+    await revealSecret(name, unlocked, made, setters, isStale);
+  } finally {
+    if (isStale()) {
+      made.current.forEach((url) => URL.revokeObjectURL(url));
+    } else {
+      blobUrls.current.push(...made.current);
+    }
+  }
 }
 
 function revealErrorHandler(name: string): AsyncActionErrorHandler {
@@ -122,7 +160,7 @@ export function useSecretReveal(name: string) {
   // 断片の markdown に埋まった媒体の種別 (Blob URL → 種別)。
   // 拡張子を持たない Blob URL を MarkdownView が描き分けるために要る
   const [blobKinds, setBlobKinds] = useState<BlobKinds>(new Map());
-  const { blobUrls, revokeBlobs } = useBlobUrls();
+  const { blobUrls, generation, revokeBlobs } = useBlobUrls();
 
   const hide = useCallback(() => {
     revokeBlobs();
@@ -151,7 +189,7 @@ export function useSecretReveal(name: string) {
     () =>
       run(
         () =>
-          revealSecret(name, unlocked, blobUrls, {
+          revealInto(name, unlocked, { blobUrls, generation }, {
             setContent,
             setMedia,
             setBlobKinds,
@@ -159,10 +197,36 @@ export function useSecretReveal(name: string) {
           }),
         revealErrorHandler(name),
       ),
-    [name, unlocked, run, blobUrls],
+    [name, unlocked, run, blobUrls, generation],
   );
 
   return { content, markdown, media, blobKinds, busy, error, setError, hide, reveal };
+}
+
+// 呼び出し側の釦で開くための口 (予定の「復号化」)。openOnMount なら置かれてすぐ開き、
+// 中身が出たら見える所へ送る。「隠す」は呼び出し側にも知らせる
+export function useOpenByCaller(
+  { openOnMount, onHide }: { openOnMount?: boolean; onHide?: () => void },
+  { markdown, media, hide, reveal }: ReturnType<typeof useSecretReveal>,
+) {
+  const rootRef = useRef<HTMLSpanElement>(null);
+  const openNow = useEffectEvent(() => void reveal());
+  useEffect(() => {
+    if (openOnMount) {
+      openNow();
+    }
+  }, [openOnMount]);
+  const isDrawn = markdown !== null || media !== null;
+  useEffect(() => {
+    if (openOnMount && isDrawn) {
+      rootRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [openOnMount, isDrawn]);
+  const close = () => {
+    hide();
+    onHide?.();
+  };
+  return { rootRef, close };
 }
 
 // 中身をクリップボードへ写し、一定時間で消す

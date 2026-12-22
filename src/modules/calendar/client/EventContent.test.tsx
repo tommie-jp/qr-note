@@ -13,6 +13,7 @@ vi.mock("next/dynamic", () => import("@/test/dynamicStub"));
 const NAME = "0193f2c4-1111-7222-8333-944445555666";
 const WITH_SECRET = `# 通院\n\n![予定の内容](/api/secrets/${NAME})\n`;
 const WRITE = "内容を暗号化";
+const DECRYPT = "復号化";
 
 // フォームは釦を「保存」の行に、欄をフォームの下に置く
 function Harness({ item, saving }: { item: Item | null; saving?: boolean }) {
@@ -30,20 +31,20 @@ const render = (memo: string | null, deletedAt: Date | null = null, saving = fal
     <Harness saving={saving} item={memo === null ? null : ({ itemId: "item-1", memo, deletedAt, updatedAt: new Date() } as Item)} />,
   );
 
-test("予定に付いた断片を 🔒 とラベルで並べ、足す釦を出す", () => {
+// 中身は「復号化」を押すまで出さない。欄を出すと浮かせたフォームが高くなり、下に隠れる
+test("内容がある予定には「復号化」の釦を出し、「内容を暗号化」は出さない", () => {
   const html = render(WITH_SECRET);
 
-  expect(html).toContain("暗号化した内容");
-  expect(html).toContain("🔒");
-  expect(html).toContain("予定の内容");
-  expect(html).toContain(WRITE);
+  expect(html).toContain(DECRYPT);
+  expect(html).not.toContain(WRITE);
+  expect(html).not.toContain("<section");
 });
 
-// 欄を出すと浮かせたフォームが高くなり、行の上下に収まらなくなる (docs/140 §3)
-test("断片が無ければ釦だけで、欄は出さない", () => {
+test("内容が無い予定には「内容を暗号化」の釦だけを出す", () => {
   const html = render("# 通院\n");
 
   expect(html).toContain(WRITE);
+  expect(html).not.toContain(DECRYPT);
   expect(html).not.toContain("<section");
 });
 
@@ -51,11 +52,9 @@ test("平文の本文は出さない", () => {
   expect(render("# 通院\n\n平文のメモ\n")).not.toContain("平文のメモ");
 });
 
-test("ゴミ箱の予定には足せない", () => {
-  const html = render(WITH_SECRET, new Date());
-
-  expect(html).toContain("🔒");
-  expect(html).not.toContain(WRITE);
+test("ゴミ箱の予定は、復号化できるが足せない", () => {
+  expect(render(WITH_SECRET, new Date())).toContain(DECRYPT);
+  expect(render("# 通院\n", new Date())).toBe("");
 });
 
 // 保存が終わると浮かせたフォームは閉じる。その前に入力欄を開くと、打った文が消える

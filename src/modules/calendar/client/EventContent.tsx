@@ -1,10 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { Item } from "@/generated/prisma/client";
+import { useAsyncAction } from "@/components/hooks/useAsyncAction";
 import { SecretBlock } from "@/components/secret/SecretBlock";
+import { SecretCancelledError } from "@/lib/secret/prf";
 import { allSecretNotations } from "@/lib/secret/secrets";
+import { isUnlocked, subscribeSecretLock } from "@/lib/secret/session";
+import { unlockWithPasskey } from "@/lib/secret/unlock";
 import { attachSecret, attachStateOf, subscribeAttach, type AttachState, type PendingSecret } from "./attachSecret";
 
 // 入力ダイアログは開くまで読まない (SecretBlock と同じ流儀)
@@ -16,10 +20,46 @@ const SecretDialog = dynamic(
 // ラベルは本文に平文で残るので、中身の分からない言葉を初めから入れておく
 const DEFAULT_LABEL = "予定の内容";
 
+function unlockError(cause: unknown): string | null {
+  if (cause instanceof SecretCancelledError) {
+    return null; // 自分でやめた操作は失敗として出さない
+  }
+  console.error("予定の内容を復号化できませんでした", cause);
+  return cause instanceof Error && cause.message !== "" ? cause.message : "復号化できませんでした";
+}
+
+// 復号化した内容を出しているか。施錠されたら閉じる (解錠し直しても、押すまで出さない)。
+// names は本文の断片の名前の並び。開いたまま断片が増減したら閉じる (押していない物を出さない)
+function useDecrypted(names: string) {
+  const [openedFor, setOpenedFor] = useState<string | null>(null);
+  const { run, busy, error } = useAsyncAction();
+  const close = useCallback(() => setOpenedFor(null), []);
+  useEffect(
+    () =>
+      subscribeSecretLock(() => {
+        if (!isUnlocked()) {
+          close();
+        }
+      }),
+    [close],
+  );
+  // 解錠は押した操作の中で済ませる。欄の断片が、それぞれパスキーを呼ばないようにする
+  const decrypt = () =>
+    run(async () => {
+      if (!isUnlocked()) {
+        await unlockWithPasskey();
+      }
+      setOpenedFor(names);
+    }, unlockError);
+  return { isOpen: openedFor === names, decrypt, close, busy, error };
+}
+
 // 欄と釦が分かれて置かれる (釦はフォームの「保存」の行、欄はフォームの下) ので、
 // 状態をここに持ってフォームから配る
 export function useEventContent(itemId: string, item: Item | null) {
   const [writing, setWriting] = useState(false);
+  const secrets = item === null ? [] : allSecretNotations(item.memo);
+  const decrypted = useDecrypted(secrets.map((secret) => secret.name).join());
   const snapshot = () => attachStateOf(itemId);
   const state = useSyncExternalStore(subscribeAttach, snapshot, snapshot);
   const attach = (pending: PendingSecret) => {
@@ -27,15 +67,33 @@ export function useEventContent(itemId: string, item: Item | null) {
       void attachSecret(itemId, item, pending.label, pending.name);
     }
   };
-  return { item, writing, setWriting, state, attach };
+  return { item, secrets, writing, setWriting, state, attach, decrypted };
 }
 
 type EventContentState = ReturnType<typeof useEventContent>;
 
-// 「内容を暗号化」の釦。追加していない予定とゴミ箱の予定には出さない
+const BUTTON_CLASS = "min-h-10 rounded border border-gray-300 px-3 text-sm hover:bg-gray-100 disabled:opacity-50";
+
+// 内容があれば「復号化」(出している間は「隠す」)、無ければ「内容を暗号化」。追加して
+// いない予定には出さない。ゴミ箱の予定は、読めるが足せない
 export function EventContentButton({ content, saving = false }: { content: EventContentState; saving?: boolean }) {
-  const { item, state, setWriting } = content;
-  if (item === null || item.deletedAt !== null) {
+  const { item, secrets, state, setWriting, decrypted } = content;
+  if (item === null) {
+    return null;
+  }
+  if (secrets.length > 0) {
+    return (
+      <button
+        type="button"
+        disabled={decrypted.busy}
+        onClick={decrypted.isOpen ? decrypted.close : () => void decrypted.decrypt()}
+        className={BUTTON_CLASS}
+      >
+        {decrypted.isOpen ? "隠す" : "復号化"}
+      </button>
+    );
+  }
+  if (item.deletedAt !== null) {
     return null;
   }
   return (
@@ -45,7 +103,7 @@ export function EventContentButton({ content, saving = false }: { content: Event
       // 足せない (浮かせたフォームは保存できると閉じて、打ちかけの文が消える)
       disabled={saving || state.kind !== "idle"}
       onClick={() => setWriting(true)}
-      className="min-h-10 rounded border border-gray-300 px-3 text-sm hover:bg-gray-100 disabled:opacity-50"
+      className={BUTTON_CLASS}
     >
       内容を暗号化
     </button>
@@ -70,25 +128,36 @@ function AttachStatus({ state, onRetry }: { state: AttachState; onRetry: (pendin
 }
 
 // 予定のフォームの下の「暗号化した内容」の欄と、入力欄 (docs/140 §3)。本文の参照を
-// 並べて今の表示部品で開き、今の入力欄で書いた物を本文に付ける。平文はここを通らない。
+// 今の表示部品で開き、今の入力欄で書いた物を本文に付ける。平文はここを通らない。
 //
-// **内容が無いうちは欄を出さない** — 浮かせたフォームが高くなり、行の上下に
-// 収まらなくなる
+// **欄は「復号化」を押すまで出さない** — 浮かせたフォームが高くなり、欄が下に隠れる
 export function EventContentPanel({ content }: { content: EventContentState }) {
-  const { item, writing, setWriting, state, attach } = content;
+  const { item, secrets, writing, setWriting, state, attach, decrypted } = content;
   if (item === null) {
     return null;
   }
-  const secrets = allSecretNotations(item.memo);
+  const shown = decrypted.isOpen ? secrets : [];
 
   return (
     <>
-      {(secrets.length > 0 || state.kind !== "idle") && (
+      {(shown.length > 0 || decrypted.error !== null || state.kind !== "idle") && (
         <section aria-label="暗号化した内容" className="space-y-2 rounded border border-gray-300 bg-white p-3">
           <h3 className="text-sm text-gray-600">暗号化した内容</h3>
-          {secrets.map(({ name, label }) => (
-            <SecretBlock key={name} name={name} label={label} allowEdit={item.deletedAt === null} />
+          {shown.map(({ name, label }) => (
+            <SecretBlock
+              key={name}
+              name={name}
+              label={label}
+              allowEdit={item.deletedAt === null}
+              openOnMount
+              onHide={decrypted.close}
+            />
           ))}
+          {decrypted.error !== null && (
+            <p role="alert" className="text-sm text-red-700">
+              {decrypted.error}
+            </p>
+          )}
           <AttachStatus state={state} onRetry={attach} />
         </section>
       )}
