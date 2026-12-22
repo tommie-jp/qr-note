@@ -27,6 +27,9 @@ export interface McpHttpDeps<Ctx> {
   readonly enabled: boolean
   // 発行者 (https://qr.tommie.jp)。401 の WWW-Authenticate と Origin の照合に使う
   readonly issuer: string
+  // 叩かれた URL の鍵。401 で教えるメタデータの場所に使う (鍵が正しいかは呼び出し側が
+  // enabled で決める)
+  readonly urlKey: string
   readonly findAccessToken: (token: string) => Promise<AccessTokenOwner | null>
   // トークンの持ち主 (権限) に合わせて、見せるツールと使い方を組む
   readonly open: (owner: AccessTokenOwner) => McpSession<Ctx>
@@ -74,7 +77,7 @@ export async function handleMcpPost<Ctx>(request: Request, deps: McpHttpDeps<Ctx
   if (owner === null) {
     const hadToken = request.headers.get('authorization') !== null
     return json({ error: 'unauthorized' }, 401, {
-      'www-authenticate': bearerChallenge(deps.issuer, hadToken ? 'invalid_token' : undefined),
+      'www-authenticate': bearerChallenge(deps.issuer, deps.urlKey, hadToken ? 'invalid_token' : undefined),
     })
   }
   if (hasUnsupportedVersionHeader(request)) {

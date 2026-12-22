@@ -4,8 +4,9 @@ import { ConnectWindowPanel } from "@/components/oauth/ConnectWindowPanel";
 import { requireSettingsPage } from "@/lib/auth/pageGuard";
 import { formatJstDateTime } from "@/lib/datetime";
 import { connectWindowUntil } from "@/lib/oauth/connectWindowStore";
-import { isMcpEnabled, mcpResourceUrl } from "@/lib/oauth/config";
+import { isMcpEnabled } from "@/lib/oauth/config";
 import { countConnections } from "@/lib/oauth/store";
+import { mcpResourceUrlOf } from "@/lib/oauth/urlKeyStore";
 
 export const metadata: Metadata = {
   title: "Claude との接続",
@@ -20,7 +21,11 @@ export default async function McpSettingsPage() {
   if (!isMcpEnabled()) {
     notFound();
   }
-  const [until, connections] = await Promise.all([connectWindowUntil(user), countConnections(user)]);
+  const [until, connections, url] = await Promise.all([
+    connectWindowUntil(user),
+    countConnections(user),
+    mcpResourceUrlOf(user),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -34,16 +39,14 @@ export default async function McpSettingsPage() {
       </div>
       <ol className="list-decimal space-y-1 pl-5 text-gray-700">
         <li>下の「受付を開く」を押す。</li>
-        <li>
-          Claude の設定のコネクタの画面でカスタムコネクタを足す。URL は{" "}
-          <span className="font-mono break-all">{mcpResourceUrl()}</span>
-        </li>
+        <li>下の「接続の URL」をコピーし、Claude の設定のコネクタの画面でカスタムコネクタを足す。</li>
         <li>Claude で「接続」を押し、開いた QR ノートの画面で「許可する」を押す。</li>
       </ol>
       {/* 日時はここで文字列にしてから降ろす (サーバとブラウザで書式がずれないように) */}
       <ConnectWindowPanel
         openUntil={until === null ? null : formatJstDateTime(until)}
         connections={connections}
+        url={url}
       />
     </div>
   );

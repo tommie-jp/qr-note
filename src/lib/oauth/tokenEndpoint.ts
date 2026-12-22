@@ -18,7 +18,8 @@ export interface TokenDeps {
   findClient: (clientId: string) => Promise<OAuthClientRecord | null>
   issueTokens: (grant: TokenGrant) => Promise<IssuedTokens>
   rotateRefreshToken: (refreshToken: string, clientId: string) => Promise<IssuedTokens | null>
-  resourceUrl: string
+  // 認可した利用者の MCP の URL (鍵まで)
+  resourceUrlOf: (userName: string) => Promise<string>
 }
 
 function tokenResponse(tokens: IssuedTokens): NextResponse {
@@ -65,7 +66,7 @@ async function exchangeCode(form: URLSearchParams, clientId: string, deps: Token
     return oauthError('invalid_grant', 'code_verifier が一致しません')
   }
   const resource = form.get('resource')
-  if (resource !== null && resource.replace(/\/$/, '') !== deps.resourceUrl) {
+  if (resource !== null && resource.replace(/\/$/, '') !== (await deps.resourceUrlOf(grant.userName))) {
     return oauthError('invalid_grant', 'resource がこのサイトの MCP の口と違います')
   }
   if ((await deps.findClient(clientId)) === null) {

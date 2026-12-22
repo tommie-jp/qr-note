@@ -7,7 +7,8 @@ import { formatJstDateTime } from "@/lib/datetime";
 import { checkAuthorizeRequest } from "@/lib/oauth/authorizeRequest";
 import { CONNECT_WINDOW_STALE_CLIENT_MESSAGE, isRegisteredInWindow } from "@/lib/oauth/connectWindow";
 import { connectWindowUntil } from "@/lib/oauth/connectWindowStore";
-import { extraRedirectUris, isMcpEnabled, mcpResourceUrl } from "@/lib/oauth/config";
+import { extraRedirectUris, isMcpEnabled } from "@/lib/oauth/config";
+import { mcpResourceUrlOf } from "@/lib/oauth/urlKeyStore";
 import { MCP_SETTINGS_PATH } from "@/lib/oauth/paths";
 import { permissionsOf } from "@/lib/oauth/permissions";
 import { findClient } from "@/lib/oauth/store";
@@ -58,7 +59,7 @@ export default async function OAuthAuthorizePage({
   };
   const check = await checkAuthorizeRequest(get, {
     findClient,
-    resourceUrl: mcpResourceUrl(),
+    resourceUrl: await mcpResourceUrlOf(user),
     extraRedirectUris: extraRedirectUris(),
   });
 

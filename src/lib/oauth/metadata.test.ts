@@ -3,11 +3,12 @@ import { readBearerToken, authenticateBearer } from './bearer'
 import { authorizationServerMetadata, bearerChallenge, protectedResourceMetadata } from './metadata'
 
 const ISSUER = 'https://qr.tommie.jp'
+const KEY = 'a'.repeat(64)
 
 describe('metadata', () => {
   test('保護リソースの resource は MCP の URL と完全一致する', () => {
-    expect(protectedResourceMetadata(ISSUER)).toMatchObject({
-      resource: 'https://qr.tommie.jp/api/mcp',
+    expect(protectedResourceMetadata(ISSUER, KEY)).toMatchObject({
+      resource: `https://qr.tommie.jp/api/mcp/${KEY}`,
       authorization_servers: [ISSUER],
     })
   })
@@ -25,10 +26,10 @@ describe('metadata', () => {
   })
 
   test('401 の WWW-Authenticate は保護リソースのメタデータを指す', () => {
-    expect(bearerChallenge(ISSUER)).toBe(
-      'Bearer resource_metadata="https://qr.tommie.jp/.well-known/oauth-protected-resource/api/mcp", scope="calendar notes"',
+    expect(bearerChallenge(ISSUER, KEY)).toBe(
+      `Bearer resource_metadata="https://qr.tommie.jp/.well-known/oauth-protected-resource/api/mcp/${KEY}", scope="calendar notes"`,
     )
-    expect(bearerChallenge(ISSUER, 'invalid_token')).toContain('error="invalid_token"')
+    expect(bearerChallenge(ISSUER, KEY, 'invalid_token')).toContain('error="invalid_token"')
   })
 })
 

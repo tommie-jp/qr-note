@@ -6,7 +6,7 @@
 // Claude は保護リソースの resource が MCP の URL と**完全一致**することを求める
 // (パスまで)。authorization_servers は先頭の 1 つしか見ない
 import {
-  MCP_PATH,
+  mcpKeyPath,
   OAUTH_AUTHORIZE_PATH,
   OAUTH_REGISTER_PATH,
   OAUTH_TOKEN_PATH,
@@ -37,9 +37,9 @@ export function authorizationServerMetadata(issuer: string): Record<string, unkn
   }
 }
 
-export function protectedResourceMetadata(issuer: string): Record<string, unknown> {
+export function protectedResourceMetadata(issuer: string, urlKey: string): Record<string, unknown> {
   return {
-    resource: `${issuer}${MCP_PATH}`,
+    resource: `${issuer}${mcpKeyPath(urlKey)}`,
     authorization_servers: [issuer],
     scopes_supported: GRANTABLE_SCOPES,
     bearer_methods_supported: ['header'],
@@ -49,8 +49,9 @@ export function protectedResourceMetadata(issuer: string): Record<string, unknow
 
 // 401 に付ける WWW-Authenticate。Claude はここの resource_metadata を辿って
 // 認可サーバを見つける
-export function bearerChallenge(issuer: string, error?: 'invalid_token'): string {
-  const parts = [`resource_metadata="${issuer}${PROTECTED_RESOURCE_METADATA_MCP_PATH}"`, `scope="${GRANTABLE_SCOPES.join(' ')}"`]
+export function bearerChallenge(issuer: string, urlKey: string, error?: 'invalid_token'): string {
+  const metadataUrl = `${issuer}${PROTECTED_RESOURCE_METADATA_MCP_PATH}/${urlKey}`
+  const parts = [`resource_metadata="${metadataUrl}"`, `scope="${GRANTABLE_SCOPES.join(' ')}"`]
   if (error !== undefined) {
     parts.push(`error="${error}"`)
   }

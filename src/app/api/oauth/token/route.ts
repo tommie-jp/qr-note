@@ -2,12 +2,13 @@
 // 門番 (proxy) は素通しし (lib/oauth/paths.ts)、ここが認可コードと PKCE で確かめる
 import type { NextResponse } from 'next/server'
 import { consumeCode } from '@/lib/oauth/codeStore'
-import { isMcpEnabled, mcpResourceUrl } from '@/lib/oauth/config'
+import { isMcpEnabled } from '@/lib/oauth/config'
 import { oauthDisabled, oauthError } from '@/lib/oauth/responses'
 import { findClient, issueTokens, rotateRefreshToken } from '@/lib/oauth/store'
 import { handleTokenRequest } from '@/lib/oauth/tokenEndpoint'
 import { runCommand } from '@/lib/api/runCommand'
 import { readBodyBounded } from '@/lib/route/boundedBody'
+import { mcpResourceUrlOf } from '@/lib/oauth/urlKeyStore'
 
 // 交換の本文は数百バイト。大きな本文を読み込まされないよう早めに打ち切る
 const MAX_TOKEN_BODY_BYTES = 16 * 1024
@@ -50,7 +51,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       findClient,
       issueTokens: (grant) => issueTokens(grant),
       rotateRefreshToken: (token, clientId) => rotateRefreshToken(token, clientId),
-      resourceUrl: mcpResourceUrl(),
+      resourceUrlOf: mcpResourceUrlOf,
     }),
   )
 }

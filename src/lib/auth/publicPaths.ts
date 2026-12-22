@@ -17,7 +17,7 @@ import { isLegacyItemNo, isValidItemId } from '../validation'
 import { SHORT_ITEM_PREFIX } from '../items/noteNumber'
 import { ABOUT_PATH, SECURITY_TXT_PATH, THIRD_PARTY_LICENSES_PATH } from '../projectLinks'
 import { CSP_REPORT_PATH } from '../security/csp'
-import { OAUTH_SELF_GUARDED_PATHS } from '../oauth/paths'
+import { isMcpKeyMetadataPath, isMcpKeyPath, OAUTH_SELF_GUARDED_PATHS } from '../oauth/paths'
 
 // PWA: ブラウザは manifest とアイコンを Authorization ヘッダなしで取りに行く。
 // 閉じると 401 になり「インストール可能」と判定されない。
@@ -181,5 +181,5 @@ export function isSelfGuardedPath(pathname: string): boolean {
 const OAUTH_SELF_GUARDED = new Set(OAUTH_SELF_GUARDED_PATHS)
 
 export function isOAuthSelfGuardedPath(pathname: string): boolean {
-  return OAUTH_SELF_GUARDED.has(pathname)
+  return OAUTH_SELF_GUARDED.has(pathname) || isMcpKeyPath(pathname) || isMcpKeyMetadataPath(pathname)
 }

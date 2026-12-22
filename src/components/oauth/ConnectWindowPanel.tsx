@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { CopyTextButton } from "@/components/CopyTextButton";
 import { fetchEnvelope } from "@/lib/api/envelope";
 import { LOGIN_PATH } from "@/lib/auth/loginRedirect";
 import { MCP_SETTINGS_PATH, OAUTH_CONNECTIONS_PATH, OAUTH_WINDOW_PATH } from "@/lib/oauth/paths";
@@ -18,6 +19,8 @@ interface PanelProps {
   openUntil: string | null;
   // いまの接続の数
   connections: number;
+  // Claude に登録する URL (秘密の鍵つき)
+  url: string;
 }
 
 // 接続の受付を開く / 閉じると、いまの接続を全部切る (docs/138-MCP対応計画.md §3-7)。
@@ -34,6 +37,13 @@ export function ConnectWindowPanel(props: PanelProps) {
         onOpen={panel.openWindow}
         onClose={panel.closeWindow}
       />
+      {/* 接続があるときは下の「すべての接続を切る」が URL の作り直しを兼ねる。
+          無いときもここから作り直せる (足す前に URL が漏れた場合) */}
+      <UrlSection
+        url={panel.url}
+        isBusy={panel.isBusy}
+        onRenew={panel.connections === 0 ? panel.renewUrl : null}
+      />
       <ConnectionsSection
         connections={panel.connections}
         isBusy={panel.isBusy}
@@ -45,10 +55,28 @@ export function ConnectWindowPanel(props: PanelProps) {
   );
 }
 
+const CUT_QUESTION =
+  "Claude との接続をすべて切りますか? 接続の URL も作り直すので、もう一度使うには Claude でコネクタを足し直します。";
+const RENEW_QUESTION =
+  "接続の URL を作り直しますか? いまの URL は使えなくなるので、Claude に登録済みならコネクタを足し直します。";
+
+// 確かめてから全部切り、作り直された URL を返す。やめたら null
+async function cutAllConnections(question: string): Promise<string | null> {
+  if (!window.confirm(question)) {
+    return null;
+  }
+  const data = await fetchEnvelope<{ url?: unknown }>(OAUTH_CONNECTIONS_PATH, { method: "DELETE" });
+  if (typeof data?.url !== "string") {
+    throw new Error("接続の URL を作り直せませんでした。画面を開き直してください");
+  }
+  return data.url;
+}
+
 // 状態と 3 つの操作。操作の間は釦を止め、失敗は文言にして出す
-function useConnectWindow({ openUntil: initialOpenUntil, connections: initialConnections }: PanelProps) {
-  const [openUntil, setOpenUntil] = useState(initialOpenUntil);
-  const [connections, setConnections] = useState(initialConnections);
+function useConnectWindow(initial: PanelProps) {
+  const [openUntil, setOpenUntil] = useState(initial.openUntil);
+  const [connections, setConnections] = useState(initial.connections);
+  const [url, setUrl] = useState(initial.url);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -81,18 +109,22 @@ function useConnectWindow({ openUntil: initialOpenUntil, connections: initialCon
       setOpenUntil(null);
     });
 
-  const revokeAll = () =>
+  // 「切る」と「URL を作り直す」は同じ口。聞き方と知らせだけが違う
+  const cut = (question: string, done: string) =>
     run(async () => {
-      if (!window.confirm("Claude との接続をすべて切りますか? もう一度使うには、接続をやり直します。")) {
+      const nextUrl = await cutAllConnections(question);
+      if (nextUrl === null) {
         return;
       }
-      await fetchEnvelope(OAUTH_CONNECTIONS_PATH, { method: "DELETE" });
+      setUrl(nextUrl);
       setOpenUntil(null);
       setConnections(0);
-      setNotice("接続をすべて切りました。");
+      setNotice(done);
     });
+  const revokeAll = () => cut(CUT_QUESTION, "接続をすべて切り、URL を作り直しました。");
+  const renewUrl = () => cut(RENEW_QUESTION, "URL を作り直しました。");
 
-  return { openUntil, connections, isBusy, error, notice, openWindow, closeWindow, revokeAll };
+  return { openUntil, connections, url, isBusy, error, notice, openWindow, closeWindow, revokeAll, renewUrl };
 }
 
 function WindowSection({
@@ -128,6 +160,34 @@ function WindowSection({
           </button>
         )}
       </div>
+    </section>
+  );
+}
+
+function UrlSection({
+  url,
+  isBusy,
+  onRenew,
+}: {
+  url: string;
+  isBusy: boolean;
+  onRenew: (() => void) | null;
+}) {
+  return (
+    <section className="space-y-2">
+      <h2 className="font-bold">接続の URL</h2>
+      <div className="flex items-start gap-2">
+        <span className="min-w-0 font-mono text-sm break-all">{url}</span>
+        <CopyTextButton text={url} subject="接続の URL" />
+      </div>
+      <p className="text-sm text-gray-600">
+        この URL は合言葉を含みます。人に教えないでください。接続をすべて切ると、URL も作り直します。
+      </p>
+      {onRenew !== null && (
+        <button type="button" onClick={onRenew} disabled={isBusy} className={PLAIN_BUTTON_CLASS}>
+          URL を作り直す
+        </button>
+      )}
     </section>
   );
 }

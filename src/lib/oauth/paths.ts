@@ -6,8 +6,14 @@
 //
 // 何も import しない葉にしておく。proxy の束 (publicPaths.ts) からも読むため
 
-// MCP の口 (Streamable HTTP)。メタデータの resource はこの URL と完全一致させる
+// MCP の口 (Streamable HTTP) は、この後ろに利用者ごとの秘密の鍵を付けた形
+// (/api/mcp/<64 桁の 16 進>) でだけ開く。鍵の無い /api/mcp には口を置かない。
+// Claude の送信元 IP は全員で共有なので、URL を知らない相手には口の在りかも見せない。
+// 鍵は oauth/urlKey.ts。nginx の map と location も同じ形を通す
 export const MCP_PATH = '/api/mcp'
+const MCP_KEY_SOURCE = '[0-9a-f]{64}'
+export const MCP_KEY_PATTERN = new RegExp(`^${MCP_KEY_SOURCE}$`)
+export const mcpKeyPath = (key: string): string => `${MCP_PATH}/${key}`
 
 // 同意の画面。利用者のブラウザで開く (ログインのセッションで守る)
 export const OAUTH_AUTHORIZE_PATH = '/oauth/authorize'
@@ -22,20 +28,25 @@ export const MCP_SETTINGS_PATH = '/settings/mcp'
 export const OAUTH_TOKEN_PATH = '/api/oauth/token'
 export const OAUTH_REGISTER_PATH = '/api/oauth/register'
 
-// メタデータ (RFC 8414 / RFC 9728)。保護リソースの方は MCP のパスを後ろに付けた
-// 形 (/.well-known/oauth-protected-resource/api/mcp) でも引かれる
+// メタデータ (RFC 8414 / RFC 9728)。保護リソースの方は MCP のパス (鍵まで) を後ろに
+// 付けた形にだけ置く — 鍵の無い場所に置くと、そこから鍵が漏れる
 export const AUTHORIZATION_SERVER_METADATA_PATH = '/.well-known/oauth-authorization-server'
 export const PROTECTED_RESOURCE_METADATA_PATH = '/.well-known/oauth-protected-resource'
 export const PROTECTED_RESOURCE_METADATA_MCP_PATH = `${PROTECTED_RESOURCE_METADATA_PATH}${MCP_PATH}`
 
+const MCP_KEY_PATH = new RegExp(`^${MCP_PATH}/${MCP_KEY_SOURCE}$`)
+const MCP_KEY_METADATA_PATH = new RegExp(
+  `^${PROTECTED_RESOURCE_METADATA_MCP_PATH.replaceAll('.', '\\.')}/${MCP_KEY_SOURCE}$`,
+)
+export const isMcpKeyPath = (pathname: string): boolean => MCP_KEY_PATH.test(pathname)
+export const isMcpKeyMetadataPath = (pathname: string): boolean => MCP_KEY_METADATA_PATH.test(pathname)
+
 // セッションを持たない相手 (Claude のサーバ) が叩く口。門番 (proxy) はどのメソッドも
-// 素通しし、route が自分で確かめる (MCP は Bearer、トークンの口は認可コードと PKCE、
-// 登録口はリダイレクト先の許可リスト、メタデータは公開して困らない)
+// 素通しし、route が自分で確かめる (MCP は鍵と Bearer、トークンの口は認可コードと PKCE、
+// 登録口はリダイレクト先の許可リスト、メタデータは鍵を知る相手にだけ返す)。
+// このほかに、鍵の付いた 2 つの口 (上の isMcpKey…) も素通しする
 export const OAUTH_SELF_GUARDED_PATHS: readonly string[] = [
-  MCP_PATH,
   OAUTH_TOKEN_PATH,
   OAUTH_REGISTER_PATH,
   AUTHORIZATION_SERVER_METADATA_PATH,
-  PROTECTED_RESOURCE_METADATA_PATH,
-  PROTECTED_RESOURCE_METADATA_MCP_PATH,
 ]

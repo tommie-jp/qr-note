@@ -34,7 +34,7 @@ function deps(overrides: Partial<TokenDeps> = {}): TokenDeps {
     })),
     issueTokens: vi.fn(async () => TOKENS),
     rotateRefreshToken: vi.fn(async () => TOKENS),
-    resourceUrl: RESOURCE,
+    resourceUrlOf: async () => RESOURCE,
     ...overrides,
   }
 }

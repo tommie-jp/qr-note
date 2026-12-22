@@ -23,12 +23,13 @@ import {
   isRegisteredInWindow,
 } from '@/lib/oauth/connectWindow'
 import { claimConnectWindow, connectWindowUntil } from '@/lib/oauth/connectWindowStore'
-import { extraRedirectUris, isMcpEnabled, mcpResourceUrl, oauthIssuer } from '@/lib/oauth/config'
+import { extraRedirectUris, isMcpEnabled, oauthIssuer } from '@/lib/oauth/config'
 import { oauthDisabled } from '@/lib/oauth/responses'
 import { findClient } from '@/lib/oauth/store'
 import { guardRequest } from '@/lib/route/guard'
 import { readJsonObject } from '@/lib/route/parse'
 import { apiFail, apiOk } from '@/lib/route/respond'
+import { mcpResourceUrlOf } from '@/lib/oauth/urlKeyStore'
 
 export async function POST(request: Request): Promise<NextResponse> {
   if (!isMcpEnabled()) {
@@ -53,7 +54,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
     const check = await checkAuthorizeRequest(get, {
       findClient,
-      resourceUrl: mcpResourceUrl(),
+      resourceUrl: await mcpResourceUrlOf(guard.user),
       extraRedirectUris: extraRedirectUris(),
     })
     if (!check.ok) {
