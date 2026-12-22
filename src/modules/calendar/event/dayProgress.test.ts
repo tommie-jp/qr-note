@@ -3,9 +3,9 @@ import { dayProgress } from './dayProgress'
 
 const ev = (done?: boolean) => ({ done })
 
-describe('dayProgress (日付の右の ✓ / 残n、docs/126 §1-21)', () => {
-  test('予定が無い日は何も出さない', () => {
-    expect(dayProgress([])).toBeNull()
+describe('dayProgress (日付の右の ✓ / 残n、docs/126 §1-21・§1-43)', () => {
+  test('予定が無い日も done (✓ を出す)', () => {
+    expect(dayProgress([])).toEqual({ kind: 'done' })
   })
 
   test('すべて済みなら done', () => {
