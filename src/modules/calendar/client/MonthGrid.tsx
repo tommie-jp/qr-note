@@ -11,7 +11,7 @@ import { eventColor } from "./priorityColor";
 
 // 月のマス目 (docs/126 §1-3・§1-10)。月曜始まりの 7 列。見た目は iPhone の
 // SaiSuke2 に寄せる (大きな日付、色の帯の予定、土日・祝日は薄いピンク、
-// 今日は日付の帯が緑・選んだ日は黄)。
+// 今日は日付の帯が緑・選んだ日は黄。今日はさらにマス全体を赤い枠で囲む)。
 //
 // マスの中の予定は**押せる物にしない**。iPhone 幅ではマスが 55px ほどで、
 // 中の文字をリンクにすると日を選ぶつもりの指が予定を開いてしまう。
@@ -137,6 +137,27 @@ interface DayCellProps {
   onSelect: (day: string, cell: HTMLElement) => void;
 }
 
+// マスの器のクラス。data-drop-target … 日の一覧の ︙ をこのマスへドラッグ中
+// (DayEventList が付け外しする)
+function cellClass(isOffDay: boolean): string {
+  return `relative flex min-w-0 flex-col items-stretch gap-px overflow-hidden border-r border-b border-gray-200 text-left align-top hover:brightness-95 data-drop-target:ring-4 data-drop-target:ring-blue-500 data-drop-target:ring-inset ${
+    isOffDay ? "bg-pink-50" : "bg-white"
+  }`;
+}
+
+// 今日のマスを囲む赤い枠。日付の帯の緑は選ぶと黄に替わるので、選んでも消えない目印を
+// 別に置く。器の ring (box-shadow) は背景の層に描かれ、日付の帯や予定の色帯に隠れるので、
+// 中身より上に重ねる要素で描く。inset-0 でマスの内側に収め、隣のマスへはみ出さない
+function TodayFrame() {
+  return (
+    <span
+      aria-hidden="true"
+      data-today-frame=""
+      className="pointer-events-none absolute inset-0 ring-[3px] ring-red-500 ring-inset"
+    />
+  );
+}
+
 // 1 日のマス
 function DayCell({ day, index, month, events, today, selected, prefs, height, onSelect }: DayCellProps) {
   const inMonth = day.startsWith(month);
@@ -161,10 +182,7 @@ function DayCell({ day, index, month, events, today, selected, prefs, height, on
       data-holiday={holiday ?? undefined}
       onClick={(event) => onSelect(day, event.currentTarget)}
       style={{ height }}
-      // data-drop-target … 日の一覧の ︙ をこのマスへドラッグ中 (DayEventList が付け外しする)
-      className={`relative flex min-w-0 flex-col items-stretch gap-px overflow-hidden border-r border-b border-gray-200 text-left align-top hover:brightness-95 data-drop-target:ring-4 data-drop-target:ring-blue-500 data-drop-target:ring-inset ${
-        holiday !== null || isWeekend ? "bg-pink-50" : "bg-white"
-      }`}
+      className={cellClass(holiday !== null || isWeekend)}
     >
       {/* 日付の帯。今日は緑、選んだ日は黄 (SaiSuke2 と同じ) */}
       <span
@@ -186,6 +204,7 @@ function DayCell({ day, index, month, events, today, selected, prefs, height, on
           +{hidden}
         </span>
       )}
+      {isToday && <TodayFrame />}
     </button>
   );
 }
