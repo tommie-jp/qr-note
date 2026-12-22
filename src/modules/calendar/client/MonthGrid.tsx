@@ -11,7 +11,7 @@ import { eventColor } from "./priorityColor";
 
 // 月のマス目 (docs/126 §1-3・§1-10)。月曜始まりの 7 列。見た目は iPhone の
 // SaiSuke2 に寄せる (大きな日付、色の帯の予定、土日・祝日は薄いピンク、
-// 今日は日付の帯が緑・選んだ日は黄。今日はさらにマス全体を赤い枠で囲む)。
+// 今日は日付の帯が緑・選んだ日は黄。今日はさらにマス全体を赤い枠で囲み、選んだ日はマス全体を薄い黄で塗る)。
 //
 // マスの中の予定は**押せる物にしない**。iPhone 幅ではマスが 55px ほどで、
 // 中の文字をリンクにすると日を選ぶつもりの指が予定を開いてしまう。
@@ -137,12 +137,24 @@ interface DayCellProps {
   onSelect: (day: string, cell: HTMLElement) => void;
 }
 
+// マスの器の地の色。選んだ日 (カーソル) はマス全体を薄い黄で塗る。今日は「線」(赤い枠)、
+// 選んだ日は「面」(黄の塗り) と見え方を分け、今日を選んでも両方が読めるようにする。
+// 黄は日付の帯の選択色とそろえる。選んでいる間は休日のピンクより選択を優先する
+// (祝日名はマスに文字で出るので、休日だとは読める)
+function cellBackground(isSelected: boolean, isOffDay: boolean): string {
+  if (isSelected) {
+    return "bg-yellow-100";
+  }
+  return isOffDay ? "bg-pink-50" : "bg-white";
+}
+
 // マスの器のクラス。data-drop-target … 日の一覧の ︙ をこのマスへドラッグ中
 // (DayEventList が付け外しする)
-function cellClass(isOffDay: boolean): string {
-  return `relative flex min-w-0 flex-col items-stretch gap-px overflow-hidden border-r border-b border-gray-200 text-left align-top hover:brightness-95 data-drop-target:ring-4 data-drop-target:ring-blue-500 data-drop-target:ring-inset ${
-    isOffDay ? "bg-pink-50" : "bg-white"
-  }`;
+function cellClass(isSelected: boolean, isOffDay: boolean): string {
+  return `relative flex min-w-0 flex-col items-stretch gap-px overflow-hidden border-r border-b border-gray-200 text-left align-top hover:brightness-95 data-drop-target:ring-4 data-drop-target:ring-blue-500 data-drop-target:ring-inset ${cellBackground(
+    isSelected,
+    isOffDay,
+  )}`;
 }
 
 // 今日のマスを囲む赤い枠。日付の帯の緑は選ぶと黄に替わるので、選んでも消えない目印を
@@ -182,7 +194,7 @@ function DayCell({ day, index, month, events, today, selected, prefs, height, on
       data-holiday={holiday ?? undefined}
       onClick={(event) => onSelect(day, event.currentTarget)}
       style={{ height }}
-      className={cellClass(holiday !== null || isWeekend)}
+      className={cellClass(isSelected, holiday !== null || isWeekend)}
     >
       {/* 日付の帯。今日は緑、選んだ日は黄 (SaiSuke2 と同じ) */}
       <span
