@@ -29,9 +29,12 @@ export function cellHeightPx(lines: number): number {
 // 月の左右の余白 (docs/126 §1-19)。結果の器は画面の余白 (px-safe、1rem か safe-area の
 // 大きいほう) まで広がっている (-mx-safe px-safe)。マス目だけをそこへ出し、残す余白を
 // 0 / 8px / 16px にする。safe-area (iPhone の切り欠き) より内へは出さない
-// 日付の右に寄せる進み具合 (docs/126 §1-21・§1-43)。すべて済み (予定の無い日も) は ✓、
+// 日付の右に寄せる進み具合 (docs/126 §1-21・§1-43)。すべて済み (今日までの予定の無い日も) は ✓、
 // 残りがあれば「残n」。日付の大きさの設定に関わらず 12px (マスの幅は iPhone で 55px ほど)
-function ProgressMark({ progress }: { progress: DayProgress }) {
+function ProgressMark({ progress }: { progress: DayProgress | null }) {
+  if (progress === null) {
+    return null;
+  }
   if (progress.kind === "done") {
     return (
       <svg
@@ -56,7 +59,10 @@ function ProgressMark({ progress }: { progress: DayProgress }) {
   );
 }
 
-function progressLabel(progress: DayProgress): string {
+function progressLabel(progress: DayProgress | null): string {
+  if (progress === null) {
+    return "";
+  }
   return progress.kind === "done" ? " すべて済み" : ` 残り ${progress.count} 件`;
 }
 
@@ -175,7 +181,7 @@ function DayCell({ day, index, month, events, today, selected, prefs, height, on
   const isWeekend = index % 7 >= 5;
   const eventLines = prefs.eventsPerDay - (holiday === null ? 0 : 1);
   const hidden = events.length - eventLines;
-  const progress = dayProgress(events);
+  const progress = dayProgress(events, day, today);
   return (
     <button
       type="button"
