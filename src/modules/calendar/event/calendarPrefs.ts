@@ -1,10 +1,11 @@
 // カレンダーの表示の設定 (docs/126 §1-12・§1-18・§1-19)。日付と予定の文字の大きさ、
-// 月の左右の余白、1 日に出す予定の数、優先度ごとの色、日の一覧の並び。
+// 月の左右の余白、1 日に出す予定の数、優先度ごとの色、日の一覧の並び、タグの釦。
 // DB にも React にも触らない純関数で、サーバ (検査・既定) と端末 (描く) が共有する。
 //
-// 色 (colors・textColors) と日の一覧の並び (daySort) は user_settings の 1 行
+// 色 (colors・textColors)・日の一覧の並び (daySort)・タグの釦 (tags) は user_settings の 1 行
 // (key = calendar-prefs、値は JSON) に保存し、端末をまたいで効く。大きさ・余白・予定数 (layout) は端末ごと (§1-20。
 // 端末の localStorage が正本。iPhone と PC で別々に選べる)
+import { isCalendarTagList, readCalendarTags } from './calendarTags'
 import { PRIORITY_VALUES, type EventPriority } from './parseEvent'
 
 export type DateSize = 'sm' | 'md' | 'lg'
@@ -35,6 +36,8 @@ export interface CalendarPrefs {
   // 文字の色。#rrggbb (小文字) か 'auto'
   textColors: Record<EventPriority, string>
   daySort: DaySort
+  // 月の見出し行に釦で並べるタグ (正規化済み、並びは釦の順。docs/139 段 2)
+  tags: readonly string[]
 }
 
 // 端末ごとの表示の項目 (§1-20)
@@ -67,6 +70,7 @@ export const DEFAULT_CALENDAR_PREFS: CalendarPrefs = {
   colors: { highest: '#f87171', high: '#fecaca', normal: '#fed7aa', low: '#bbf7d0', lowest: '#bfdbfe' },
   textColors: { highest: AUTO_TEXT, high: AUTO_TEXT, normal: AUTO_TEXT, low: AUTO_TEXT, lowest: AUTO_TEXT },
   daySort: 'manual',
+  tags: [],
 }
 
 // 文字色のテンプレート (濃い灰・白・濃い赤・濃い橙・濃い緑・濃い青・灰)
@@ -122,6 +126,7 @@ interface RawPrefs {
   colors?: unknown
   textColors?: unknown
   daySort?: unknown
+  tags?: unknown
 }
 
 // layout の項目を確かめ、省略は既定で埋める。知らない値があれば null
@@ -164,10 +169,18 @@ function validatePriorityColors(
   ) as Record<EventPriority, string>
 }
 
+// 色のほかのサーバに置く項目 (並び・タグの釦)。省けば base のまま、知らない値は null
+function validateSynced({ daySort, tags }: RawPrefs, base: CalendarPrefs): Pick<CalendarPrefs, 'daySort' | 'tags'> | null {
+  if ((daySort !== undefined && !isDaySort(daySort)) || (tags !== undefined && !isCalendarTagList(tags))) {
+    return null
+  }
+  return { daySort: daySort ?? base.daySort, tags: tags ?? base.tags }
+}
+
 // API の入口。知らない値は畳まず断る (送り手が保存できたと思い込まないように)。
 // 色 (colors) のほかは省略してよい。いまの画面は色と並びを送る (layout は端末ごと。§1-20)。
 // 前の版の画面は全体を送ってくるので、来た値は検査する (保存しても読む側は使わない)。
-// 省いた項目 (並び・最高と最低の色) は base (保存済みの値) のまま — 3 段の頃の画面が
+// 省いた項目 (並び・タグ・最高と最低の色) は base (保存済みの値) のまま — 3 段の頃の画面が
 // 色を保存しても、最高・最低の色と並びは戻らない
 export function validateCalendarPrefs(value: unknown, base: CalendarPrefs = DEFAULT_CALENDAR_PREFS): CalendarPrefs | null {
   if (typeof value !== 'object' || value === null) {
@@ -179,15 +192,15 @@ export function validateCalendarPrefs(value: unknown, base: CalendarPrefs = DEFA
   }
   const layout = validateLayout(raw)
   const colors = validatePriorityColors(raw.colors, isHex, base.colors)
-  if (layout === null || colors === null || (raw.daySort !== undefined && !isDaySort(raw.daySort))) {
+  const synced = validateSynced(raw, base)
+  if (layout === null || colors === null || synced === null) {
     return null
   }
-  const daySort = raw.daySort ?? base.daySort
   if (raw.textColors === undefined) {
-    return { ...layout, colors, textColors: base.textColors, daySort }
+    return { ...layout, colors, textColors: base.textColors, ...synced }
   }
   const textColors = validatePriorityColors(raw.textColors, isTextColor, base.textColors)
-  return textColors === null ? null : { ...layout, colors, textColors, daySort }
+  return textColors === null ? null : { ...layout, colors, textColors, ...synced }
 }
 
 // 保存値 (JSON 文字列) を畳む。読めない所は既定に寄せる (表示の設定なので
@@ -216,6 +229,7 @@ export function parseCalendarPrefs(raw: string | null): CalendarPrefs {
     colors: pick(c, isHex, DEFAULT_CALENDAR_PREFS.colors),
     textColors: pick(t, isTextColor, DEFAULT_CALENDAR_PREFS.textColors),
     daySort: isDaySort(v.daySort) ? v.daySort : DEFAULT_CALENDAR_PREFS.daySort,
+    tags: readCalendarTags(v.tags),
   }
 }
 

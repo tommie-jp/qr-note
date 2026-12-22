@@ -21,6 +21,9 @@ const NOTE4 = e2eNote(48, `外す予定 ${Date.now() % 100000}`)
 const NOTE5 = e2eNote(49, `写す予定 ${Date.now() % 100000}`)
 // 優先度順の並びの「最高」の予定 (docs/126 §1-44)
 const NOTE6 = e2eNote(50, `急ぎ ${Date.now() % 100000}`)
+// タグの釦で絞る予定 (#zze2ework だけを持つ。docs/139 段 2)
+const NOTE7 = e2eNote(51, `作業 ${Date.now() % 100000}`)
+const WORK_TAG = 'zze2ework'
 // 他の予定と混ざらないよう、このテストだけのタグで絞ったカレンダーを開く
 const TAG = 'zze2ecal'
 const QUERY = `#${TAG}`
@@ -33,6 +36,7 @@ const DEFAULT_PREFS = {
   colors: { highest: '#f87171', high: '#fecaca', normal: '#fed7aa', low: '#bbf7d0', lowest: '#bfdbfe' },
   textColors: { highest: 'auto', high: 'auto', normal: 'auto', low: 'auto', lowest: 'auto' },
   daySort: 'manual',
+  tags: [],
 }
 const DAY = '2026-11-05'
 
@@ -115,6 +119,7 @@ test.describe('予定カレンダー', () => {
     await removeE2eNote(page, NOTE4)
     await removeE2eNote(page, NOTE5)
     await removeE2eNote(page, NOTE6)
+    await removeE2eNote(page, NOTE7)
     await page.request.put('/api/calendar/settings', { data: DEFAULT_PREFS })
     await closePage(page)
   })
@@ -127,6 +132,7 @@ test.describe('予定カレンダー', () => {
     await removeE2eNote(page, NOTE3)
     await removeE2eNote(page, NOTE5)
     await removeE2eNote(page, NOTE6)
+    await removeE2eNote(page, NOTE7)
     // 設定のテストが途中で落ちても既定へ戻す
     await page.request.put('/api/calendar/settings', { data: DEFAULT_PREFS })
     await closePage(page)
@@ -699,6 +705,51 @@ test.describe('予定カレンダー', () => {
     await dayPane(page).locator('[data-day-sort]').selectOption('manual')
     await expect.poll(titles).toEqual([NOTE2.heading, NOTE.heading, NOTE6.heading])
     await removeE2eNote(page, NOTE6)
+  })
+
+  test('見出し行のタグの釦でそのタグの予定だけにでき、設定でタグを足し外しできる', async ({ page }) => {
+    const created = await page.request.put(`/api/items/${NOTE7.id}`, {
+      data: { memo: `# ${NOTE7.heading}\n\n#予定 #${WORK_TAG}\ndate=${DAY}\n`, base: 'new', checkpoint: false },
+    })
+    expect(created.ok()).toBe(true)
+    const put = await page.request.put('/api/calendar/settings', { data: { ...DEFAULT_PREFS, tags: [TAG, WORK_TAG] } })
+    expect(put.ok()).toBe(true)
+    await openCalendar(page)
+    const chips = calendar(page).locator('[data-calendar-tags]:visible')
+    await expect(chips.getByRole('link')).toHaveText(['すべて', TAG, WORK_TAG])
+    // いまの式 (#zze2ecal) の釦が押されている。#zze2ework だけの予定は出ない
+    await expect(chips.getByRole('link', { name: TAG, exact: true })).toHaveAttribute('aria-current', 'true')
+    await expect(dayCell(page, DAY)).not.toContainText(NOTE7.key)
+    await expect(chips.getByRole('link', { name: 'すべて' })).toHaveAttribute('href', `/?cal=${MONTH}`)
+
+    // 押すとそのタグの予定だけ (同じ月のまま)
+    await chips.getByRole('link', { name: WORK_TAG, exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`q=${encodeURIComponent(`#${WORK_TAG}`)}&cal=${MONTH}`))
+    await expect(dayCell(page, DAY)).toContainText(NOTE7.key)
+    await expect(dayCell(page, DAY)).not.toContainText(NOTE.key)
+    await expect(chips.getByRole('link', { name: WORK_TAG, exact: true })).toHaveAttribute('aria-current', 'true')
+
+    // 設定でタグを足すと釦が増え、外すと消える
+    await calendar(page).getByRole('button', { name: 'カレンダーの設定' }).click()
+    const panel = page.getByRole('dialog', { name: 'カレンダーの設定' })
+    await panel.getByRole('textbox', { name: '足すタグ' }).fill('#ZZE2EMEMO')
+    await panel.getByRole('button', { name: '追加' }).click()
+    await expect(chips.getByRole('link')).toHaveText(['すべて', TAG, WORK_TAG, 'zze2ememo'])
+    await panel.getByRole('textbox', { name: '足すタグ' }).fill('#予定')
+    await panel.getByRole('button', { name: '追加' }).click()
+    await expect(panel.getByRole('alert')).toContainText('#予定 は足せません')
+    await panel.getByRole('button', { name: '#zze2ememo を外す' }).click()
+    await expect(chips.getByRole('link')).toHaveText(['すべて', TAG, WORK_TAG])
+    await page.keyboard.press('Escape')
+
+    // 狭い画面では見出し行の下の 1 行に出る
+    await page.setViewportSize({ width: 390, height: 800 })
+    await expect(chips).toHaveCount(1)
+    const navBox = (await calendar(page).locator('[data-calendar-nav]').boundingBox())!
+    const chipBox = (await chips.boundingBox())!
+    expect(chipBox.y).toBeGreaterThanOrEqual(navBox.y + navBox.height)
+    await removeE2eNote(page, NOTE7)
+    await page.request.put('/api/calendar/settings', { data: DEFAULT_PREFS })
   })
 
   test('︙ を別の日のマスへドラッグすると、その日へ移る (時刻はそのまま)', async ({ page }) => {

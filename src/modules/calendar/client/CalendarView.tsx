@@ -75,12 +75,13 @@ function monthNav({
 // 月の予定 (控えから。届くまでは payload が undefined)。日の中の並びは設定の
 // 手動・優先度順 (docs/126 §1-44。マスと日の一覧は同じ並び)
 function useMonthEvents(query: string, month: string, days: readonly string[]) {
-  const sort: DaySort = useCalendarPrefs().prefs.daySort;
+  const { prefs } = useCalendarPrefs();
+  const sort: DaySort = prefs.daySort;
   const key = useMemo(() => ({ query, month }), [query, month]);
   const entry = calendarCache.useEntry(key);
   const payload = entry?.value;
   const byDay = useMemo(() => eventsByDay(payload?.events ?? [], days, compareDayEventsBy(sort)), [payload, days, sort]);
-  return { key, entry, payload, byDay };
+  return { key, entry, payload, byDay, prefs };
 }
 
 // 選んだ日の予定。2・3 ペインは下のペイン (DayPane)、1 ペインは押したマスの横 (DayPopover)
@@ -154,13 +155,13 @@ export default function CalendarView({
   useSelectedDaySync(shown?.day ?? null);
   const { close, select } = useDaySelection(setOpened, detailItemId);
 
-  const { key, entry, payload, byDay } = useMonthEvents(query, month, days);
+  const { key, entry, payload, byDay, prefs } = useMonthEvents(query, month, days);
   const loading = payload === undefined;
   const { goMonth, goToday } = monthNav({ month, today, mode, closeDay: close, cancelReveal, requestReveal });
 
   return (
     <div ref={rootRef} data-calendar="">
-      <CalendarHead month={month} onPrev={() => goMonth(-1)} onNext={() => goMonth(1)} onToday={goToday} onList={pushList} />
+      <CalendarHead query={query} tags={prefs.tags} month={month} onPrev={() => goMonth(-1)} onNext={() => goMonth(1)} onToday={goToday} onList={pushList} />
 
       <CalendarNotices
         error={entry?.error && loading ? entry.error : null}

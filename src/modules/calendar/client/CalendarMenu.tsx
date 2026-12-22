@@ -16,6 +16,7 @@ import {
 } from "../event/calendarPrefs";
 import { EVENT_PRIORITIES, type EventPriority } from "../event/parseEvent";
 import { placeAround, type Placement } from "../event/placePopover";
+import { CalendarTagFields } from "./CalendarTagFields";
 import { updateCalendarPrefs, useCalendarPrefs } from "./prefsStore";
 import { useDismissOnOutside } from "./useDismissOnOutside";
 
@@ -325,6 +326,8 @@ function SettingsPanel({ anchor, onClose }: { anchor: HTMLElement; onClose: () =
     >
       <LayoutFields prefs={prefs} change={change} />
 
+      <CalendarTagFields tags={prefs.tags} onChange={(tags) => change({ tags })} />
+
       <PriorityColorFields prefs={prefs} id={id} change={change} />
 
       {error !== null && (
@@ -336,7 +339,8 @@ function SettingsPanel({ anchor, onClose }: { anchor: HTMLElement; onClose: () =
       <div className="flex justify-end">
         <button
           type="button"
-          onClick={() => updateCalendarPrefs(DEFAULT_CALENDAR_PREFS)}
+          // タグの釦は表示の好みではなく利用者が作った一覧なので残す
+          onClick={() => updateCalendarPrefs({ ...DEFAULT_CALENDAR_PREFS, tags: prefs.tags })}
           className="min-h-9 rounded px-3 text-gray-700 hover:bg-gray-100"
         >
           既定に戻す

@@ -29,6 +29,7 @@ describe('parseCalendarPrefs (保存値を畳む)', () => {
       textColors: DEFAULT_CALENDAR_PREFS.textColors,
       // 前の版の保存値 (並びを持たない) は手動
       daySort: 'manual',
+      tags: [],
     })
   })
 })
@@ -43,8 +44,17 @@ describe('validateCalendarPrefs (API の入口は畳まず断る)', () => {
       colors: { highest: '#aa0000', high: '#ff0000', normal: '#00ff00', low: '#0000ff', lowest: '#cccccc' },
       textColors: { highest: 'auto', high: '#ffffff', normal: 'auto', low: '#1f2937', lowest: 'auto' },
       daySort: 'priority',
+      tags: ['仕事', '私事'],
     }
     expect(validateCalendarPrefs(ok)).toEqual(ok)
+  })
+
+  test('タグの釦: 省けば保存済みのまま、正規化されていない・重なりは断る', () => {
+    const stored = { ...DEFAULT_CALENDAR_PREFS, tags: ['仕事'] }
+    expect(validateCalendarPrefs({ colors: DEFAULT_CALENDAR_PREFS.colors }, stored)?.tags).toEqual(['仕事'])
+    expect(validateCalendarPrefs({ colors: DEFAULT_CALENDAR_PREFS.colors, tags: [] }, stored)?.tags).toEqual([])
+    expect(validateCalendarPrefs({ colors: DEFAULT_CALENDAR_PREFS.colors, tags: ['Work'] })).toBeNull()
+    expect(validateCalendarPrefs({ colors: DEFAULT_CALENDAR_PREFS.colors, tags: ['a', 'a'] })).toBeNull()
   })
 
   test('3 段の頃の画面の送る色 (最高・最低・並び無し) は通り、省いた所は保存済みの値のまま', () => {
