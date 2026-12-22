@@ -49,6 +49,13 @@ describe('validateCalendarPrefs (API の入口は畳まず断る)', () => {
     expect(validateCalendarPrefs(ok)).toEqual(ok)
   })
 
+  test('長すぎるタグは新しく足す分だけ断り、保存済みの物は通す', () => {
+    const long = 'a'.repeat(21)
+    const value = { colors: DEFAULT_CALENDAR_PREFS.colors, tags: [long] }
+    expect(validateCalendarPrefs(value)).toBeNull()
+    expect(validateCalendarPrefs(value, { ...DEFAULT_CALENDAR_PREFS, tags: [long] })?.tags).toEqual([long])
+  })
+
   test('タグの釦: 省けば保存済みのまま、正規化されていない・重なりは断る', () => {
     const stored = { ...DEFAULT_CALENDAR_PREFS, tags: ['仕事'] }
     expect(validateCalendarPrefs({ colors: DEFAULT_CALENDAR_PREFS.colors }, stored)?.tags).toEqual(['仕事'])

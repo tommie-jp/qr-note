@@ -7,6 +7,14 @@ import { EVENT_TAG } from './eventScope'
 // 釦に並べられるタグの数。見出し行の 1 行 (iPhone は横に送る) に収まる目安
 export const MAX_CALENDAR_TAGS = 8
 
+// 足せるタグ名の長さ (文字)。長い名前 1 つで見出し行が埋まらない目安
+export const MAX_CALENDAR_TAG_LENGTH = 20
+
+// 長すぎるか。絵文字などのサロゲートペアも 1 文字と数える
+export function isCalendarTagTooLong(tag: string): boolean {
+  return [...tag].length > MAX_CALENDAR_TAG_LENGTH
+}
+
 // 入力をタグ名にする (先頭の # は付けても付けなくてもよい)。正規化は検索のタグと同じ。
 // タグにならない・#予定 (どの予定にも付いている) は null
 export function normalizeCalendarTag(raw: string): string | null {
@@ -25,7 +33,8 @@ export function isCalendarTagList(value: unknown): value is string[] {
   )
 }
 
-// 保存値を畳む。読めるタグだけを、重なりを除いて上限まで拾う
+// 保存値を畳む。読めるタグだけを、重なりを除いて上限まで拾う。
+// 長さの上限ができる前に足した長いタグは消さずに残す
 export function readCalendarTags(value: unknown): string[] {
   if (!Array.isArray(value)) {
     return []

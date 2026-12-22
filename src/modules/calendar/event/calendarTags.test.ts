@@ -3,6 +3,8 @@ import {
   activeCalendarTag,
   calendarTagQuery,
   isCalendarTagList,
+  isCalendarTagTooLong,
+  MAX_CALENDAR_TAG_LENGTH,
   MAX_CALENDAR_TAGS,
   normalizeCalendarTag,
   readCalendarTags,
@@ -37,6 +39,19 @@ describe('isCalendarTagList / readCalendarTags (保存値)', () => {
     expect(readCalendarTags(['Work', 'work', 3, '予定', '私事'])).toEqual(['work', '私事'])
     expect(readCalendarTags(null)).toEqual([])
     expect(readCalendarTags(Array.from({ length: 10 }, (_, i) => `t${i}`))).toHaveLength(MAX_CALENDAR_TAGS)
+  })
+})
+
+describe('タグの長さ', () => {
+  test('上限ちょうどはよく、1 文字超えると長すぎる (サロゲートペアは 1 文字)', () => {
+    expect(isCalendarTagTooLong('あ'.repeat(MAX_CALENDAR_TAG_LENGTH))).toBe(false)
+    expect(isCalendarTagTooLong('あ'.repeat(MAX_CALENDAR_TAG_LENGTH + 1))).toBe(true)
+    expect(isCalendarTagTooLong('𠮷'.repeat(MAX_CALENDAR_TAG_LENGTH))).toBe(false)
+  })
+
+  test('前に足した長いタグは読み込みで消さない', () => {
+    const long = 'a'.repeat(MAX_CALENDAR_TAG_LENGTH + 1)
+    expect(readCalendarTags([long])).toEqual([long])
   })
 })
 

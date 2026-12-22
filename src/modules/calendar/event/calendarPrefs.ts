@@ -5,7 +5,7 @@
 // 色 (colors・textColors)・日の一覧の並び (daySort)・タグの釦 (tags) は user_settings の 1 行
 // (key = calendar-prefs、値は JSON) に保存し、端末をまたいで効く。大きさ・余白・予定数 (layout) は端末ごと (§1-20。
 // 端末の localStorage が正本。iPhone と PC で別々に選べる)
-import { isCalendarTagList, readCalendarTags } from './calendarTags'
+import { isCalendarTagList, isCalendarTagTooLong, readCalendarTags } from './calendarTags'
 import { PRIORITY_VALUES, type EventPriority } from './parseEvent'
 
 export type DateSize = 'sm' | 'md' | 'lg'
@@ -173,6 +173,10 @@ function validatePriorityColors(
 // 色のほかのサーバに置く項目 (並び・タグの釦)。省けば base のまま、知らない値は null
 function validateSynced({ daySort, tags }: RawPrefs, base: CalendarPrefs): Pick<CalendarPrefs, 'daySort' | 'tags'> | null {
   if ((daySort !== undefined && !isDaySort(daySort)) || (tags !== undefined && !isCalendarTagList(tags))) {
+    return null
+  }
+  // 長すぎるタグは新しく足す分だけ断る (前から有る長いタグで、ほかの設定の保存まで失敗させない)
+  if (tags?.some((tag) => isCalendarTagTooLong(tag) && !base.tags.includes(tag))) {
     return null
   }
   return { daySort: daySort ?? base.daySort, tags: tags ?? base.tags }

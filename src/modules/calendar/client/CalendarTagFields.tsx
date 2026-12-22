@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { MAX_CALENDAR_TAGS, normalizeCalendarTag } from "../event/calendarTags";
+import { isCalendarTagTooLong, MAX_CALENDAR_TAG_LENGTH, MAX_CALENDAR_TAGS, normalizeCalendarTag } from "../event/calendarTags";
 
-// カレンダーの設定の「タグの釦」(docs/139 段 2)。月の見出し行に釦で並べるタグを
+// カレンダーの設定の「タグのボタン」(docs/139 段 2)。月の見出し行に釦で並べるタグを
 // 足す・消す・上下に動かす。並びがそのまま釦の順
 
 const SMALL_BUTTON =
@@ -14,6 +14,9 @@ function addError(input: string, tags: readonly string[]): string | null {
   const tag = normalizeCalendarTag(input);
   if (tag === null) {
     return "タグにできない文字です (空白は使えません。#予定 は足せません)";
+  }
+  if (isCalendarTagTooLong(tag)) {
+    return `タグは ${MAX_CALENDAR_TAG_LENGTH} 文字までです`;
   }
   if (tags.includes(tag)) {
     return `#${tag} はもうあります`;
@@ -71,7 +74,7 @@ export function CalendarTagFields({ tags, onChange }: { tags: readonly string[];
   };
   return (
     <fieldset className="space-y-1" data-calendar-tag-fields="">
-      <legend className="text-gray-600">タグの釦 (押すとそのタグの予定だけ)</legend>
+      <legend className="text-gray-600">タグのボタン (押すとそのタグの予定だけ)</legend>
       {tags.length > 0 && (
         <ul className="space-y-0.5">
           {tags.map((tag, index) => (
