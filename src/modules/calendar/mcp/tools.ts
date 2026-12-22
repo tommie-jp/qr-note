@@ -10,6 +10,16 @@
 //   - 繰り返しの予定は作らない (QR ノートがまだ持っていない。docs/126)
 import { MAX_QUERY_LENGTH } from '@/lib/api/searchParams'
 import { extractProps } from '@/lib/markdown/props'
+import {
+  optionalBoolean,
+  optionalInteger,
+  optionalString,
+  rejectUnknownKeys,
+  requiredItemId,
+  requiredString,
+} from '@/lib/mcp/args'
+import { assertWritableText, redactSecrets } from '@/lib/mcp/notes/noteText'
+import { assertSafeBody } from '@/lib/mcp/notes/writeGuard'
 import { ToolError, type McpTool } from '@/lib/mcp/types'
 import { MAX_TEXT_LENGTH } from '@/lib/validation'
 import type { CalendarPayload, EventDto } from '../api/calendarDto'
@@ -33,17 +43,11 @@ import {
   type EventPriority,
 } from '../event/parseEvent'
 import {
-  optionalBoolean,
   optionalClockMinutes,
   optionalDate,
-  optionalInteger,
   optionalPriority,
-  optionalString,
   optionalTime,
-  rejectUnknownKeys,
   requiredDate,
-  requiredItemId,
-  requiredString,
 } from './args'
 import { findFreeSlots } from './freeTime'
 
@@ -55,7 +59,7 @@ export interface EventNote {
   deleted: boolean
 }
 
-export type UpdateResult = 'ok' | 'conflict' | 'missing'
+export type UpdateResult = 'ok' | 'conflict' | 'missing' | 'historyFailed'
 
 export interface CalendarRepo {
   // [from, to) に掛かる予定。query は検索式 (#予定 を含めて渡す)
@@ -63,7 +67,7 @@ export interface CalendarRepo {
   getNote(itemId: string): Promise<EventNote | null>
   // 新しいノートを作り、その itemId を返す
   createNote(memo: string): Promise<string>
-  // updatedAt が読んだときのままなら書く
+  // いまの本文を履歴に残してから、updatedAt が読んだときのままなら書く
   updateNote(itemId: string, memo: string, updatedAt: Date): Promise<UpdateResult>
   // ゴミ箱へ移す
   trashNote(itemId: string): Promise<void>
@@ -129,7 +133,7 @@ function listedEvent(event: EventDto, origin: string): Record<string, unknown> {
     const last = addDays(jstParts(endAt).date, -1)
     return {
       itemId: event.itemId,
-      title: event.title,
+      title: redactSecrets(event.title),
       allDay: true,
       startDate: start.date,
       endDate: last < start.date ? start.date : last,
@@ -141,7 +145,7 @@ function listedEvent(event: EventDto, origin: string): Record<string, unknown> {
   const end = jstParts(endAt)
   return {
     itemId: event.itemId,
-    title: event.title,
+    title: redactSecrets(event.title),
     allDay: false,
     startDate: start.date,
     startTime: start.time,
@@ -180,7 +184,7 @@ function memoView(itemId: string, memo: string, origin: string): Record<string, 
   const fields = parseEvent(props)
   return {
     itemId,
-    title: eventTitleOf(memo),
+    title: eventTitleOf(redactSecrets(memo)),
     allDay: fields?.start === null,
     date: fields?.date ?? null,
     endDate: fields?.until ?? fields?.date ?? null,
@@ -269,11 +273,14 @@ const getEvent: McpTool<CalendarToolContext> = {
   async run(args, ctx) {
     rejectUnknownKeys(args, ['itemId'])
     const { note } = await loadEvent(ctx, requiredItemId(args))
-    const truncated = note.memo.length > MAX_MEMO_IN_RESPONSE
+    // 暗号化した内容の参照は伏せる (ノートのツールと同じ。docs/138 §4-4)。
+    // **伏せてから切る** — 先に切ると、途中で切れた参照が伏せられずに残る
+    const shown = redactSecrets(note.memo)
+    const truncated = shown.length > MAX_MEMO_IN_RESPONSE
     return {
       timezone: TIMEZONE,
       ...memoView(note.itemId, note.memo, ctx.origin),
-      memo: truncated ? note.memo.slice(0, MAX_MEMO_IN_RESPONSE) : note.memo,
+      memo: truncated ? shown.slice(0, MAX_MEMO_IN_RESPONSE) : shown,
       ...(truncated ? { memoTruncated: true } : {}),
     }
   },
@@ -316,10 +323,12 @@ const addEvent: McpTool<CalendarToolContext> = {
     }
     const priority = optionalPriority(args)
     const notes = (optionalString(args, 'notes', MAX_NOTES_LENGTH) ?? '').trim()
+    assertWritableText(`${title}\n${notes}`)
     // query '' → タグは #予定 だけ
     const base = newEventMemo({ title, date, start, end, priority }, '')
     const memo = notes === '' ? base : `${base}\n${notes}\n`
     validMemo(memo)
+    assertSafeBody('', memo)
     const itemId = await ctx.repo.createNote(memo)
     return { timezone: TIMEZONE, added: true, ...memoView(itemId, memo, ctx.origin) }
   },
@@ -394,6 +403,7 @@ function readChanges(args: Record<string, unknown>): EventChanges {
   if (title !== undefined && title.trim() === '') {
     throw new ToolError('title を空にはできません')
   }
+  assertWritableText(title ?? '')
   const changes: EventChanges = {
     title: title?.trim(),
     date: optionalDate(args, 'date'),
@@ -458,12 +468,16 @@ const updateEvent: McpTool<CalendarToolContext> = {
         return { timezone: TIMEZONE, updated: false, ...memoView(itemId, memo, ctx.origin) }
       }
       validMemo(memo)
+      assertSafeBody(note.memo, memo)
       const result = await ctx.repo.updateNote(itemId, memo, note.updatedAt)
       if (result === 'ok') {
         return { timezone: TIMEZONE, updated: true, ...memoView(itemId, memo, ctx.origin) }
       }
       if (result === 'missing') {
         throw new ToolError('その itemId の予定は見つかりません')
+      }
+      if (result === 'historyFailed') {
+        throw new ToolError('いまの本文を履歴に残せなかったので、書き換えていません')
       }
     }
     throw new ToolError('QR ノートで同時に書き換えられているので変えられませんでした。少しおいてやり直してください')
@@ -494,7 +508,7 @@ const deleteEvent: McpTool<CalendarToolContext> = {
     return {
       trashed: true,
       itemId: note.itemId,
-      title: eventTitleOf(note.memo),
+      title: eventTitleOf(redactSecrets(note.memo)),
       note: 'ゴミ箱に移しました。QR ノートのゴミ箱から戻せます',
     }
   },

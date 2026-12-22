@@ -27,7 +27,8 @@ export default async function McpSettingsPage() {
       <div className="space-y-1">
         <h1 className="text-lg font-bold">Claude との接続</h1>
         <p className="text-gray-600">
-          Claude (claude.ai・スマホの Claude アプリ) から、予定を見る・足す・変えることができます。
+          Claude (claude.ai・スマホの Claude アプリ) から、予定とノートを見る・足す・書き換えることができます。
+          回路図などの図もノートに書き込めます。
           新しい接続は、下で受付を開いてから 10 分の間だけ通ります。
         </p>
       </div>

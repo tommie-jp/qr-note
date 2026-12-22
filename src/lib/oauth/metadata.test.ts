@@ -20,13 +20,13 @@ describe('metadata', () => {
       registration_endpoint: 'https://qr.tommie.jp/api/oauth/register',
       code_challenge_methods_supported: ['S256'],
       token_endpoint_auth_methods_supported: ['none'],
-      scopes_supported: ['calendar', 'offline_access'],
+      scopes_supported: ['calendar', 'notes', 'offline_access'],
     })
   })
 
   test('401 の WWW-Authenticate は保護リソースのメタデータを指す', () => {
     expect(bearerChallenge(ISSUER)).toBe(
-      'Bearer resource_metadata="https://qr.tommie.jp/.well-known/oauth-protected-resource/api/mcp", scope="calendar"',
+      'Bearer resource_metadata="https://qr.tommie.jp/.well-known/oauth-protected-resource/api/mcp", scope="calendar notes"',
     )
     expect(bearerChallenge(ISSUER, 'invalid_token')).toContain('error="invalid_token"')
   })

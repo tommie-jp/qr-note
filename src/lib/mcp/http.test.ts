@@ -18,10 +18,12 @@ function deps(overrides: Partial<McpHttpDeps<{ user: string }>> = {}): McpHttpDe
   return {
     enabled: true,
     issuer: ISSUER,
-    tools: [whoami],
-    info: { name: 't', title: 't', version: '1', instructions: '' },
     findAccessToken: vi.fn(async (token: string) => (token === 'good' ? OWNER : null)),
-    makeContext: (owner) => ({ user: owner.userName }),
+    open: (owner) => ({
+      tools: [whoami],
+      info: { name: 't', title: 't', version: '1', instructions: '' },
+      context: { user: owner.userName },
+    }),
     ...overrides,
   }
 }
@@ -50,7 +52,7 @@ describe('handleMcpPost', () => {
     const response = await handleMcpPost(post({ jsonrpc: '2.0', id: 1, method: 'ping' }, {}), deps())
     expect(response.status).toBe(401)
     expect(response.headers.get('www-authenticate')).toBe(
-      'Bearer resource_metadata="https://qr.tommie.jp/.well-known/oauth-protected-resource/api/mcp", scope="calendar"',
+      'Bearer resource_metadata="https://qr.tommie.jp/.well-known/oauth-protected-resource/api/mcp", scope="calendar notes"',
     )
   })
 

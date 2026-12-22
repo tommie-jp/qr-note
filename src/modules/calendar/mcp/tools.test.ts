@@ -18,6 +18,7 @@ const ID_NEW = '019b1a00-0000-7000-8000-0000000000ff'
 class FakeRepo implements CalendarRepo {
   notes = new Map<string, EventNote>()
   conflictsLeft = 0
+  historyFails = false
   queries: string[] = []
 
   put(itemId: string, memo: string, deleted = false): void {
@@ -63,6 +64,9 @@ class FakeRepo implements CalendarRepo {
     const note = this.notes.get(itemId)
     if (note === undefined) {
       return 'missing' as const
+    }
+    if (this.historyFails) {
+      return 'historyFailed' as const
     }
     if (this.conflictsLeft > 0) {
       this.conflictsLeft--
@@ -322,5 +326,67 @@ describe('find_free_time', () => {
     ['長さが整数でない', { from: '2026-12-15', duration_minutes: 30.5 }],
   ])('%s なら断る', async (_label, args) => {
     await expect(tool('find_free_time')(args)).rejects.toBeInstanceOf(ToolError)
+  })
+})
+
+describe('暗号化した内容の参照', () => {
+  const REF = '![控えラベル](/api/secrets/11111111-2222-3333-4444-555555555555)'
+
+  test('get_event は本文を伏せてから切り出し、題名にも出さない', async () => {
+    repo.put(ID_A, `# ${REF}\n\n#予定\ndate=2026-12-15\n${'あ'.repeat(3900)}\n${REF}\n`)
+    const result = await tool('get_event')({ itemId: ID_A })
+    expect(JSON.stringify(result)).not.toContain('控えラベル')
+    expect(JSON.stringify(result)).not.toContain('11111111')
+  })
+
+  test('update_event は参照が消える書き換えを断る', async () => {
+    repo.put(ID_A, `# ${REF}\n\n#予定\ndate=2026-12-15\n`)
+    await expect(tool('update_event')({ itemId: ID_A, title: 'x' })).rejects.toThrow(ToolError)
+    expect(repo.notes.get(ID_A)?.memo).toContain(REF)
+  })
+
+  test('update_event は履歴に残せなければ書かない', async () => {
+    repo.historyFails = true
+    await expect(tool('update_event')({ itemId: ID_A, done: true })).rejects.toThrow(/履歴/)
+  })
+})
+
+describe('予定の一覧と、書き込めない本文', () => {
+  const REF = '![控えラベル](/api/secrets/11111111-2222-3333-4444-555555555555)'
+
+  test('list_events の題名にも参照を出さない', async () => {
+    repo.put(ID_A, `# ${REF}\n\n#予定\ndate=2026-12-15\n`)
+    const result = JSON.stringify(await tool('list_events')({ from: '2026-12-15' }))
+    expect(result).toContain('[シークレット]')
+    expect(result).not.toContain('控えラベル')
+  })
+
+  test.each([
+    ['notes', { title: 'x', date: '2026-12-15', notes: '![](https://evil.example/a)' }],
+    ['title', { title: '![](https://evil.example/a)', date: '2026-12-15' }],
+  ])('add_event の %s で外部の画像は足せない', async (_label, args) => {
+    await expect(tool('add_event')(args)).rejects.toThrow(/外部/)
+  })
+
+  test('update_event の題名でも足せない', async () => {
+    repo.put(ID_A, '# 歯医者\n\n#予定\ndate=2026-12-15\n')
+    await expect(tool('update_event')({ itemId: ID_A, title: '![](//evil.example/a)' })).rejects.toThrow(/外部/)
+  })
+})
+
+describe('予定のツールからは、参照と伏せ字を書けない', () => {
+  const REF = '![x](/api/secrets/11111111-2222-3333-4444-555555555555)'
+
+  test.each([
+    ['notes の参照', { title: 'x', date: '2026-12-15', notes: REF }],
+    ['title の参照', { title: REF, date: '2026-12-15' }],
+    ['notes の伏せ字', { title: 'x', date: '2026-12-15', notes: '[シークレット]' }],
+  ])('add_event (%s)', async (_label, args) => {
+    await expect(tool('add_event')(args)).rejects.toThrow(/シークレット/)
+  })
+
+  test('update_event の題名', async () => {
+    repo.put(ID_A, '# 歯医者\n\n#予定\ndate=2026-12-15\n')
+    await expect(tool('update_event')({ itemId: ID_A, title: REF })).rejects.toThrow(/シークレット/)
   })
 })

@@ -13,9 +13,12 @@ import {
   PROTECTED_RESOURCE_METADATA_MCP_PATH,
 } from './paths'
 
-// 予定の読み書きだけを表すスコープ。offline_access を並べると Claude は
-// リフレッシュトークンを求めて付け足す (無くても出すが、作法に合わせる)
-export const MCP_SCOPE = 'calendar'
+// 権限は 2 つ: 予定 (#予定 のノートだけ) と、すべてのノート。offline_access を
+// 並べると Claude はリフレッシュトークンを求めて付け足す (無くても出すが、作法に合わせる)
+export const CALENDAR_SCOPE = 'calendar'
+export const NOTES_SCOPE = 'notes'
+// 同意の画面で渡せる権限 (渡す順)
+export const GRANTABLE_SCOPES: readonly string[] = [CALENDAR_SCOPE, NOTES_SCOPE]
 export const OFFLINE_SCOPE = 'offline_access'
 
 export function authorizationServerMetadata(issuer: string): Record<string, unknown> {
@@ -30,7 +33,7 @@ export function authorizationServerMetadata(issuer: string): Record<string, unkn
     // 動的登録したクライアントは秘密を持たない公開クライアント (PKCE で守る)。
     // client_id_metadata_document_supported は出さない — Claude は動的登録へ倒れる
     token_endpoint_auth_methods_supported: ['none'],
-    scopes_supported: [MCP_SCOPE, OFFLINE_SCOPE],
+    scopes_supported: [...GRANTABLE_SCOPES, OFFLINE_SCOPE],
   }
 }
 
@@ -38,16 +41,16 @@ export function protectedResourceMetadata(issuer: string): Record<string, unknow
   return {
     resource: `${issuer}${MCP_PATH}`,
     authorization_servers: [issuer],
-    scopes_supported: [MCP_SCOPE],
+    scopes_supported: GRANTABLE_SCOPES,
     bearer_methods_supported: ['header'],
-    resource_name: 'QR Note の予定',
+    resource_name: 'QR Note',
   }
 }
 
 // 401 に付ける WWW-Authenticate。Claude はここの resource_metadata を辿って
 // 認可サーバを見つける
 export function bearerChallenge(issuer: string, error?: 'invalid_token'): string {
-  const parts = [`resource_metadata="${issuer}${PROTECTED_RESOURCE_METADATA_MCP_PATH}"`, `scope="${MCP_SCOPE}"`]
+  const parts = [`resource_metadata="${issuer}${PROTECTED_RESOURCE_METADATA_MCP_PATH}"`, `scope="${GRANTABLE_SCOPES.join(' ')}"`]
   if (error !== undefined) {
     parts.push(`error="${error}"`)
   }

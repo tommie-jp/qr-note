@@ -27,10 +27,15 @@ export interface McpHttpDeps<Ctx> {
   readonly enabled: boolean
   // 発行者 (https://qr.tommie.jp)。401 の WWW-Authenticate と Origin の照合に使う
   readonly issuer: string
+  readonly findAccessToken: (token: string) => Promise<AccessTokenOwner | null>
+  // トークンの持ち主 (権限) に合わせて、見せるツールと使い方を組む
+  readonly open: (owner: AccessTokenOwner) => McpSession<Ctx>
+}
+
+export interface McpSession<Ctx> {
   readonly tools: readonly McpTool<Ctx>[]
   readonly info: ServerInfo
-  readonly findAccessToken: (token: string) => Promise<AccessTokenOwner | null>
-  readonly makeContext: (owner: AccessTokenOwner) => Ctx
+  readonly context: Ctx
 }
 
 function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
@@ -94,7 +99,8 @@ export async function handleMcpPost<Ctx>(request: Request, deps: McpHttpDeps<Ctx
     }
     return json(response, 400)
   }
-  const response = await handleMessage(message, deps.tools, deps.info, deps.makeContext(owner))
+  const { tools, info, context } = deps.open(owner)
+  const response = await handleMessage(message, tools, info, context)
   return response === null ? plain(202) : json(response, 200)
 }
 

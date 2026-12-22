@@ -9,6 +9,7 @@ import { CONNECT_WINDOW_STALE_CLIENT_MESSAGE, isRegisteredInWindow } from "@/lib
 import { connectWindowUntil } from "@/lib/oauth/connectWindowStore";
 import { extraRedirectUris, isMcpEnabled, mcpResourceUrl } from "@/lib/oauth/config";
 import { MCP_SETTINGS_PATH } from "@/lib/oauth/paths";
+import { permissionsOf } from "@/lib/oauth/permissions";
 import { findClient } from "@/lib/oauth/store";
 
 export const metadata: Metadata = {
@@ -27,7 +28,7 @@ const PASSED_PARAMS = [
   "resource",
 ] as const;
 
-// Claude などの MCP クライアントに予定の読み書きを許す画面
+// Claude などの MCP クライアントに予定・ノートの読み書きを許す画面
 // (docs/138-MCP対応計画.md §3-2)。
 //
 // ログイン必須 (未ログインなら proxy がログインの案内に差し替え、ログイン後に
@@ -76,13 +77,14 @@ export default async function OAuthAuthorizePage({
     );
   }
 
-  const { clientName, redirectHost, registeredAt } = check.request;
+  const { clientName, redirectHost, registeredAt, scope } = check.request;
   return (
     <ConsentView
       clientName={clientName}
       redirectHost={redirectHost}
       registeredAt={formatJstDateTime(registeredAt)}
       params={passedParams(get)}
+      scope={scope}
     />
   );
 }
@@ -120,23 +122,37 @@ function WindowClosedView() {
   );
 }
 
+function PermissionList({ lines }: { lines: readonly string[] }) {
+  return (
+    <ul className="list-disc space-y-1 pl-5 text-gray-700">
+      {lines.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
+  );
+}
+
 function ConsentView({
   clientName,
   redirectHost,
   registeredAt,
   params,
+  scope,
 }: {
   clientName: string;
   redirectHost: string;
   registeredAt: string;
   params: Record<string, string>;
+  scope: string;
 }) {
+  const { target, lines } = permissionsOf(scope);
+  // 渡す権限で中身が変わる (lib/oauth/permissions.ts)
   return (
     <div className="space-y-6">
       <div className="space-y-2">
         <h1 className="text-lg font-bold">接続の許可</h1>
         <p>
-          <span className="font-bold">{clientName}</span> が QR ノートの予定を読み書きする許可を求めています。
+          <span className="font-bold">{clientName}</span> が QR ノートの{target}を読み書きする許可を求めています。
         </p>
         <p className="text-gray-600">
           許可すると、届け先 <span className="font-mono">{redirectHost}</span> に鍵を渡します。
@@ -150,15 +166,10 @@ function ConsentView({
             いま自分で Claude の設定から接続を足した直後でなければ、「許可しない」を押してください。
           </span>
           他人から届いたリンクでこの画面が開いた場合、許可するとその人の Claude
-          があなたの予定を読み書きできるようになります。
+          があなたの{target}を読み書きできるようになります。
         </p>
       </div>
-      <ul className="list-disc space-y-1 pl-5 text-gray-700">
-        <li>#予定 の付いたノート (予定) の一覧と中身を読む</li>
-        <li>予定を足す・題名や日時を変える・済みにする</li>
-        <li>予定をゴミ箱へ移す (ゴミ箱から戻せます)</li>
-        <li>予定でないノートには触れません</li>
-      </ul>
+      <PermissionList lines={lines} />
       <ConsentButtons params={params} />
       <p className="text-sm text-gray-500">
         許可は 30 日使われないと切れます。止めたいときは Claude の設定で接続を外すか、

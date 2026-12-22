@@ -53,6 +53,17 @@ describe('checkAuthorizeRequest', () => {
     expect(check.ok).toBe(true)
   })
 
+  test.each([
+    ['calendar notes offline_access', 'calendar notes'],
+    ['notes calendar', 'calendar notes'],
+    ['notes', 'notes'],
+    ['offline_access', 'calendar notes'],
+    [null, 'calendar notes'],
+  ])('求める権限が %s なら渡すのは %s', async (scope, granted) => {
+    const check = await checkAuthorizeRequest(params({ scope }), DEPS)
+    expect(check.ok && check.request.scope).toBe(granted)
+  })
+
   test('resource の末尾の / は許す', async () => {
     const check = await checkAuthorizeRequest(params({ resource: `${RESOURCE}/` }), DEPS)
     expect(check.ok).toBe(true)
