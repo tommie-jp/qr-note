@@ -1,4 +1,4 @@
-import type { Page, Request } from '@playwright/test'
+import type { Dialog, Page, Request } from '@playwright/test'
 import { BASE_URL, E2E_HEADING_PREFIX, secretsDbProblem } from './env'
 import {
   clearEditor,
@@ -20,8 +20,8 @@ import { attachVirtualAuthenticator } from './webauthn'
 // 編集画面から断片を書く → 閲覧画面で復号・コピー → 入れ子の画像 →
 // 平文がサーバへ出ていないこと。前の段が作った物を次の段が使うので直列。
 //
-// **専用 DB でしか走らない。** 鍵束 (secret_keyring) は 1 行しか持てず、断片には
-// 消す口が無い (docs/51 §11 の GC は未実装)。E2E_DATABASE_URL が無い・本物の
+// **専用 DB でしか走らない。** 鍵束 (secret_keyring) は 1 行しか持てず、断片は
+// 一括では消せない (docs/51 §11)。E2E_DATABASE_URL が無い・本物の
 // qr を指しているときは skip する。走らせ方は e2e/README.md
 // (scripts/e2eDb.sh create → 流す → drop)。**2 回目は作り直してから** — 鍵束が
 // 残っていると「設定する」が 409 で断られ、前の回の仮想認証器 (閉じた時点で
@@ -39,6 +39,9 @@ const PASSKEY_LABEL = E2E_HEADING_PREFIX
 const EVENT_NOTE = e2eNote(18, `event ${STAMP}`)
 const POPOVER_NOTE = e2eNote(19, `popover ${STAMP}`)
 const EVENT_SECRET = `${E2E_HEADING_PREFIX} event ${STAMP} ないしょ`
+// 内容の削除を確かめるための、同じ参照を持つ別のノート
+const SHARING_NOTE = e2eNote(20, `sharing ${STAMP}`)
+const DELETE_BUTTON = '削除'
 const EVENT_LABEL = '予定の内容'
 const EVENT_MONTH = '2026-11'
 const EVENT_DAY = '2026-11-04'
@@ -138,6 +141,30 @@ async function renameElsewhere(page: Page, itemId: string, title: string): Promi
   expect(saved.status(), '別の端末の直し').toBe(200)
 }
 
+// 本文が参照している内容の名前
+function secretNameIn(memo: string): string {
+  const match = new RegExp(`${SECRET_API}(${SECRET_NAME})`).exec(memo)
+  if (match === null) {
+    throw new Error('本文に参照が無い')
+  }
+  return match[1]
+}
+
+async function secretStatus(page: Page, name: string): Promise<number> {
+  return (await page.request.get(`${SECRET_API}${name}`)).status()
+}
+
+// 確認と知らせの窓をすべて「OK」で受けて、文面を集める。返す関数で受けるのをやめる
+function acceptDialogs(page: Page): { messages: string[]; stop: () => void } {
+  const messages: string[] = []
+  const accept = (dialog: Dialog) => {
+    messages.push(dialog.message())
+    void dialog.accept()
+  }
+  page.on('dialog', accept)
+  return { messages, stop: () => page.off('dialog', accept) }
+}
+
 const EVENT_MEMO_TAIL = new RegExp(`!\\[${EVENT_LABEL}\\]\\(${SECRET_API}${SECRET_NAME}\\)\\n$`)
 
 test.describe.configure({ mode: 'serial' })
@@ -190,6 +217,7 @@ test.describe('シークレット (専用 DB + 仮想認証器)', () => {
     await removeE2eNote(sharedPage, NOTE)
     await removeE2eNote(sharedPage, EVENT_NOTE)
     await removeE2eNote(sharedPage, POPOVER_NOTE)
+    await removeE2eNote(sharedPage, SHARING_NOTE)
     await closeFreshLoginPage(sharedPage)
   })
 
@@ -683,5 +711,128 @@ test.describe('シークレット (専用 DB + 仮想認証器)', () => {
     for (const body of allBodies) {
       expect(body.includes(plaintext)).toBe(false)
     }
+  })
+
+  test('「削除」は本文の参照を抜く。他のノートが使う内容は残し、使わなくなれば消す', async () => {
+    // Arrange: 同じ参照を持つノートをもう 1 件作る (中に画像が入った内容)
+    const page = shared()
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const name = secretNameIn(await readMemo(page, ITEM_ID))
+    await removeE2eNote(page, SHARING_NOTE)
+    const put = await page.request.put(`/api/items/${SHARING_NOTE.id}`, {
+      data: {
+        memo: `# ${SHARING_NOTE.heading}\n\n![${DEFAULT_LABEL}](${SECRET_API}${name})\n`,
+        base: 'new',
+        checkpoint: false,
+      },
+      headers: { Origin: BASE_URL },
+    })
+    expect(put.status(), '参照を持つノートを作る').toBe(200)
+    await page.goto(`/item/${ITEM_ID}`)
+    const locked = lockedBlock(page)
+    await expectHydrated(locked)
+    await locked.click()
+    const image = page.locator('img[src^="blob:"]')
+    await expect(image).toHaveCount(1)
+    const remove = page.getByRole('button', { name: DELETE_BUTTON, exact: true })
+
+    // Act / Assert: 確認を断れば何も変わらない
+    page.once('dialog', (dialog) => void dialog.dismiss())
+    await remove.click()
+    await expect(image).toHaveCount(1)
+    expect(await readMemo(page, ITEM_ID)).toContain(name)
+
+    // Act: 削除する
+    let dialogs = acceptDialogs(page)
+    await remove.click()
+
+    // Assert: このノートからは外れ、他のノートが使うので暗号文は残る
+    await expect(image).toHaveCount(0)
+    await expect(locked).toHaveCount(0)
+    expect(await readMemo(page, ITEM_ID)).not.toContain(name)
+    await expect.poll(() => dialogs.messages.length).toBe(2)
+    expect(dialogs.messages[0]).toContain('中の画像・音声・動画も削除します')
+    expect(dialogs.messages[1]).toContain('ほかのノートや内容でも使っている')
+    expect(await secretStatus(page, name)).toBe(200)
+    dialogs.stop()
+
+    // Act: 最後の参照から削除する
+    await page.goto(`/item/${SHARING_NOTE.id}`)
+    await expectHydrated(locked)
+    await locked.click()
+    await expect(image).toHaveCount(1)
+    const deletion = page.waitForResponse(
+      (response) => response.request().method() === 'DELETE' && response.url().includes(name),
+    )
+    dialogs = acceptDialogs(page)
+    await remove.click()
+    const { data } = (await (await deletion).json()) as { data: { deleted: string[] } }
+
+    // Assert: 本体も中の画像も消える
+    await expect(image).toHaveCount(0)
+    await expect(locked).toHaveCount(0)
+    expect(data.deleted).toHaveLength(2)
+    for (const deleted of data.deleted) {
+      expect(await secretStatus(page, deleted)).toBe(404)
+    }
+    dialogs.stop()
+  })
+
+  // 下の内容の枠が、消した内容の部品 (復号した中身) を引き継がないこと
+  test('2 つある内容の上を削除しても、下は開いた形にならない', async () => {
+    // Arrange: 予定の 2 件が持つ内容を、1 つのノートに並べる
+    const page = shared()
+    const first = secretNameIn(await readMemo(page, EVENT_NOTE.id))
+    const second = secretNameIn(await readMemo(page, POPOVER_NOTE.id))
+    await removeE2eNote(page, SHARING_NOTE)
+    const put = await page.request.put(`/api/items/${SHARING_NOTE.id}`, {
+      data: {
+        memo: `# ${SHARING_NOTE.heading}\n\n![一つ目](${SECRET_API}${first})\n\n![二つ目](${SECRET_API}${second})\n`,
+        base: 'new',
+        checkpoint: false,
+      },
+      headers: { Origin: BASE_URL },
+    })
+    expect(put.status(), '内容を 2 つ持つノートを作る').toBe(200)
+    await page.goto(`/item/${SHARING_NOTE.id}`)
+    const upper = page.getByRole('button', { name: /🔒\s*一つ目/ })
+    await expectHydrated(upper)
+    await upper.click()
+    await expect(page.getByText(EVENT_SECRET)).toBeVisible()
+
+    // Act
+    const dialogs = acceptDialogs(page)
+    await page.getByRole('button', { name: DELETE_BUTTON, exact: true }).click()
+
+    // Assert: 下は閉じたまま
+    await expect(upper).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /🔒\s*二つ目/ })).toBeVisible()
+    await expect(page.getByText(EVENT_SECRET)).toHaveCount(0)
+    await expect(page.getByText(/🔓/)).toHaveCount(0)
+    dialogs.stop()
+  })
+
+  test('予定の内容も「削除」で消え、ボタンは「内容を暗号化」に戻る', async () => {
+    // Arrange
+    const page = shared()
+    const name = secretNameIn(await readMemo(page, EVENT_NOTE.id))
+    await page.goto(`/item/${EVENT_NOTE.id}?tab=event`)
+    const form = page.getByRole('form', { name: '予定' })
+    const section = page.getByRole('region', { name: '暗号化した内容' })
+    const decrypt = form.getByRole('button', { name: DECRYPT_BUTTON, exact: true })
+    await expectHydrated(decrypt)
+    await decrypt.click()
+    await expect(section.getByText(EVENT_SECRET)).toBeVisible()
+
+    // Act
+    const dialogs = acceptDialogs(page)
+    await section.getByRole('button', { name: DELETE_BUTTON, exact: true }).click()
+
+    // Assert
+    await expect(section).toHaveCount(0)
+    await expect(form.getByRole('button', { name: WRITE_BUTTON, exact: true })).toBeEnabled()
+    expect(await readMemo(page, EVENT_NOTE.id)).not.toContain(SECRET_API)
+    expect(await secretStatus(page, name)).toBe(404)
+    dialogs.stop()
   })
 })

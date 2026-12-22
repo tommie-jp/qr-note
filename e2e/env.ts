@@ -55,7 +55,7 @@ export function e2eKey(n: number): string {
 export const E2E_DATABASE_URL = process.env.E2E_DATABASE_URL
 
 // 手元の本物の DB の名前。**ここへは決して向けない** — 鍵束 (secret_keyring) は
-// 1 行しか持てず、断片には消す口が無いので、走らせた跡が本物に残る
+// 1 行しか持てず、断片は一括では消せないので、走らせた跡が本物に残る
 const REAL_DB_NAME = 'qr'
 
 // シークレットの E2E を走らせてはいけない理由。走らせてよければ null。

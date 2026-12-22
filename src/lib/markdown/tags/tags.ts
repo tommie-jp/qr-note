@@ -40,6 +40,13 @@ export function stripCode(text: string, inlineReplacement = ' '): string {
     .replace(/`[^`\n]*`/g, inlineReplacement)
 }
 
+// stripCode と同じ範囲を、長さと改行を変えずに空白にする。本文の中の位置を保ったまま
+// 「コードの外」の記法を探すときに使う (lib/secret/secrets.ts)
+export function maskCode(text: string): string {
+  const blank = (code: string) => code.replace(/[^\r\n]/g, ' ')
+  return text.replace(/```[\s\S]*?```/g, blank).replace(/`[^`\n]*`/g, blank)
+}
+
 // テキスト中のタグ出現。start は `#`/`＃` の位置、raw は表示用の元の綴り
 // (`#抵抗` など)、name は正規化済みのタグ名。
 export interface TagMatch {

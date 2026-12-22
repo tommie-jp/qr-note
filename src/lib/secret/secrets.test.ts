@@ -4,6 +4,7 @@ import {
   allSecretNotations,
   findSecretNotation,
   isValidSecretName,
+  removeSecretNotations,
   secretAtCursor,
   secretLabel,
   secretNameFromUrl,
@@ -175,5 +176,57 @@ describe('findSecretNotation', () => {
 
   test('returns null when the reference is gone (利用者が消した)', () => {
     expect(findSecretNotation('本文だけ', NAME)).toBe(null)
+  })
+})
+
+describe('removeSecretNotations', () => {
+  const A = '0421547b-ee29-4613-a6d4-da0f41f94054'
+  const B = 'b1c2d3e4-1111-4222-8333-944455556666'
+  const ref = (label: string, name: string) => `![${label}](/api/secrets/${name})`
+
+  test('名指しした参照の行だけを落とし、他の断片は残す', () => {
+    const memo = `# 題\n\n${ref('a', A)}\n\n${ref('b', B)}\n`
+
+    expect(removeSecretNotations(memo, [A])).toBe(`# 題\n\n${ref('b', B)}\n`)
+  })
+
+  test('行の途中の参照は記法だけを抜く', () => {
+    expect(removeSecretNotations(`前 ${ref('a', A)} 後\n`, [A])).toBe('前  後\n')
+  })
+
+  test('同じ参照が 2 度あれば両方抜く', () => {
+    expect(removeSecretNotations(`${ref('a', A)}\n本文\n${ref('a', A)}\n`, [A])).toBe('本文\n')
+  })
+
+  test('CRLF の本文は CRLF のまま', () => {
+    expect(removeSecretNotations(`# 題\r\n\r\n${ref('a', A)}\r\n`, [A])).toBe('# 題\r\n')
+  })
+
+  test('本文に無い名前なら、そのまま返す', () => {
+    const memo = `${ref('b', B)}\n`
+
+    expect(removeSecretNotations(memo, [A])).toBe(memo)
+  })
+
+  // コードの中の記法は参照ではない (表示されるのは文字)。書き換えない
+  test('コードの中にしか無い記法は触らない', () => {
+    const memo = `\`\`\`\n${ref('a', A)}\n\`\`\`\n`
+
+    expect(removeSecretNotations(memo, [A])).toBe(memo)
+  })
+})
+
+describe('removeSecretNotations (コードの中の記法)', () => {
+  const A = '0421547b-ee29-4613-a6d4-da0f41f94054'
+  const notation = `![a](/api/secrets/${A})`
+
+  test('参照は抜き、同じ記法を書いたコードブロックとインラインコードは残す', () => {
+    const code = `\`\`\`\n${notation}\n\`\`\`\n\n\`${notation}\`\n`
+
+    expect(removeSecretNotations(`${notation}\n\n${code}`, [A])).toBe(code)
+  })
+
+  test('同じ行のインラインコードは残す', () => {
+    expect(removeSecretNotations(`\`${notation}\` は ${notation}\n`, [A])).toBe(`\`${notation}\` は \n`)
   })
 })

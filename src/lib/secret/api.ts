@@ -7,6 +7,7 @@
 // 呼ぶ側がそのまま画面に出せるようにするため。
 
 import { apiFetch, ApiError, fetchEnvelope } from '../api/envelope'
+import { isItemDto, type ItemDto } from '../api/itemDto'
 import { base64ToBytes, bytesToBase64 } from '../bytesBase64'
 import { SECRET_MIME_HEADER } from './payload'
 import { secretUrl } from './secrets'
@@ -135,6 +136,44 @@ function blobRequest(mime: string, bytes: Uint8Array): RequestInit {
     },
     body,
   }
+}
+
+export interface SecretDeleteResult {
+  // 参照を抜いた後のノート
+  item: ItemDto
+  // 消えた暗号文の名前
+  deleted: string[]
+  // 本体が残った (他のノートが参照している)
+  kept: boolean
+}
+
+export interface SecretDeleteRequest {
+  // 参照を抜くノート
+  itemId: string
+  // 中の添付の名前
+  nested: readonly string[]
+  // 本体の暗号文を残す (ほかの内容の中で使っている)
+  keep: boolean
+}
+
+// 内容の削除 (docs/141)
+export async function deleteSecret(
+  name: string,
+  request: SecretDeleteRequest,
+): Promise<SecretDeleteResult> {
+  const data = await fetchEnvelope<{ item?: unknown; deleted?: unknown; kept?: unknown }>(
+    secretUrl(name),
+    {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    },
+  )
+  const { item, deleted, kept } = data ?? {}
+  if (!isItemDto(item) || !Array.isArray(deleted) || typeof kept !== 'boolean') {
+    throw new Error('削除の結果を読み取れませんでした')
+  }
+  return { item, deleted: deleted.filter((n): n is string => typeof n === 'string'), kept }
 }
 
 // 本文が JSON とは限らない口 (断片の GET) の失敗メッセージ。

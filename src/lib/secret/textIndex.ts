@@ -101,3 +101,15 @@ export async function findSecretTextBlobs(names: readonly string[]): Promise<Sec
   })
   return rows.map((row) => ({ name: row.name, data: new Uint8Array(row.data) }))
 }
+
+// 参照の有無に依らない、全テキスト断片の名前と大きさ。内容の削除の前に、端末が
+// 「ほかの内容が同じ物を使っていないか」を確かめる材料 (docs/141 §3)。ゴミ箱の
+// ノートだけが使う内容も、どこからも参照されない内容も含める
+export async function listAllSecretTextSizes(): Promise<{ name: string; bytes: number }[]> {
+  return prisma.$queryRaw<{ name: string; bytes: number }[]>`
+    SELECT name, octet_length(data)::int AS bytes
+    FROM secrets
+    WHERE mime = ${SECRET_TEXT_MIME}
+    ORDER BY name
+  `
+}

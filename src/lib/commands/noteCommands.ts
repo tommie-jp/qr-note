@@ -17,6 +17,9 @@ import { nextFreeNoteNumber } from '@/lib/items/noteNumber.server'
 import { getItem } from '@/lib/items/read'
 import { modifyMemo, saveItemIfUnchanged } from '@/lib/items/write'
 import { differsOnlyInTaskMarks, toggleTaskLine } from '@/lib/markdown/taskCheckbox'
+import { stripCode } from '@/lib/markdown/tags/tags'
+import { removeSecretNotations, secretUrl } from '@/lib/secret/secrets'
+import { deleteSecretContent, type SecretDeletion } from '@/lib/secret/store'
 import { addTagToMemo } from '@/lib/markdown/tags/edit'
 import { extractTags } from '@/lib/markdown/tags/tags'
 import { MAX_TEXT_LENGTH } from '@/lib/validation'
@@ -173,4 +176,39 @@ export async function setNotePublic(itemId: string, isPublic: boolean): Promise<
 export async function setNoteLiked(itemId: string, liked: boolean): Promise<Item> {
   await setItemLiked(itemId, liked)
   return reloadItem(itemId)
+}
+
+// 参照を抜いた本文。抜けない書き方 (題を付けた記法・参照形式の画像・普通のリンク) が
+// 残るなら null
+function withoutSecret(memo: string, name: string): string | null {
+  const next = removeSecretNotations(memo, [name])
+  return stripCode(next).includes(secretUrl(name)) ? null : next
+}
+
+export interface NoteSecretDeletion {
+  // 中の添付の名前
+  nested: readonly string[]
+  // 本体の暗号文を残す (ほかの内容の中で使っていると端末が確かめた)
+  keep: boolean
+}
+
+// 暗号化した内容を削除する (docs/141)。**本文の参照を先に抜く** — 逆順だと、本文の
+// 保存に失敗したとき開けない参照が残る。参照がもう抜けていても先へ進む (やり直し)
+export async function deleteNoteSecret(
+  itemId: string,
+  name: string,
+  { nested, keep }: NoteSecretDeletion,
+): Promise<SecretDeletion & { item: Item }> {
+  const outcome = await modifyMemo(itemId, (memo) => withoutSecret(memo, name))
+  if (outcome === 'missing') {
+    throw new CommandError(404, 'ノートが見つかりません')
+  }
+  if (outcome === 'rejected') {
+    throw new CommandError(409, '本文の参照を抜けませんでした。編集画面で参照の行を消してください')
+  }
+  if (outcome === 'saved') {
+    revalidatePublicView(itemId)
+  }
+  const deletion = keep ? { deleted: [], kept: true } : await deleteSecretContent(name, nested)
+  return { item: await reloadItem(itemId), ...deletion }
 }

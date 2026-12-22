@@ -6,6 +6,9 @@ import { CLIPBOARD_CLEAR_MS, type SecretMedia } from "./useSecretReveal";
 // SecretBlock の描画の部品 (docs/128 §8-1 で分けた)。状態は持たない
 
 const LINK_BUTTON_CLASS = "min-h-9 rounded px-2 text-amber-800 underline";
+// 消す操作は色を変え、ほかのボタンから少し離す
+const DELETE_BUTTON_CLASS =
+  "ml-2 min-h-9 rounded px-2 text-red-700 underline disabled:opacity-50";
 
 // 既定の「🔒 ラベル」。**中身は押すまで取りに行かない**
 export function SecretPlaceholder({
@@ -37,8 +40,8 @@ export function SecretPlaceholder({
   );
 }
 
-// 開いた断片の見出し行 (隠す・コピー・編集)。
-// コピーと編集は文字の断片 (isText) にだけ出す
+// 開いた断片の見出し行 (隠す・コピー・編集・削除)。
+// コピーと編集は文字の断片 (isText) にだけ出す。削除は onDelete があるときだけ
 export function SecretRevealedHeader({
   label,
   isText,
@@ -47,6 +50,8 @@ export function SecretRevealedHeader({
   onHide,
   onCopy,
   onEdit,
+  onDelete,
+  isDeleting = false,
 }: {
   label: string;
   isText: boolean;
@@ -55,6 +60,8 @@ export function SecretRevealedHeader({
   onHide: () => void;
   onCopy: () => void;
   onEdit: () => void;
+  onDelete?: () => void;
+  isDeleting?: boolean;
 }) {
   return (
     <span className="mb-1 flex flex-wrap items-center gap-2 text-sm font-medium text-amber-900">
@@ -76,7 +83,29 @@ export function SecretRevealedHeader({
           編集
         </button>
       )}
+      {allowEdit && onDelete !== undefined && (
+        <DeleteButton onDelete={onDelete} isDeleting={isDeleting} />
+      )}
     </span>
+  );
+}
+
+function DeleteButton({
+  onDelete,
+  isDeleting,
+}: {
+  onDelete: () => void;
+  isDeleting: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onDelete}
+      disabled={isDeleting}
+      className={DELETE_BUTTON_CLASS}
+    >
+      {isDeleting ? "削除中…" : "削除"}
+    </button>
   );
 }
 

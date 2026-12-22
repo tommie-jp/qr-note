@@ -7,6 +7,7 @@
 import 'server-only'
 import { Prisma } from '@/generated/prisma/client'
 import { prisma } from '../db'
+import { SECRET_PATH_PREFIX } from './secrets'
 
 export interface StoredSecret {
   mime: string
@@ -41,6 +42,51 @@ export async function saveSecret(
     where: { name },
     create: { name, mime, data },
     update: { mime, data },
+  })
+}
+
+// --- 削除 (docs/141) ---
+
+// どのノート (ゴミ箱の中も) も参照していない断片だけを消し、消えた名前を返す。
+// 本文の URL を広く見る (コードの中の記法でも残す)。**LIKE ではなく position()** —
+// PGroonga が LIKE を乗っ取る
+export async function deleteUnreferencedSecrets(
+  names: readonly string[],
+  db: Prisma.TransactionClient = prisma,
+): Promise<string[]> {
+  if (names.length === 0) {
+    return []
+  }
+  const rows = await db.$queryRaw<{ name: string }[]>`
+    DELETE FROM secrets
+    WHERE name IN (${Prisma.join([...names])})
+      AND NOT EXISTS (
+        SELECT 1 FROM items
+        WHERE position((${SECRET_PATH_PREFIX}::text || secrets.name) in items.memo) > 0
+      )
+    RETURNING name
+  `
+  return rows.map((row) => row.name)
+}
+
+export interface SecretDeletion {
+  deleted: string[]
+  // 本体が残った (他のノートが参照している)
+  kept: boolean
+}
+
+// 内容を 1 つ消す。nested は中の添付の名前で、サーバは中身を読めないので端末が
+// 言う。**本体が消えたときだけ消す** — 本体が残るなら、添付もその一部のまま
+export async function deleteSecretContent(
+  name: string,
+  nested: readonly string[],
+): Promise<SecretDeletion> {
+  return prisma.$transaction(async (tx) => {
+    const own = await deleteUnreferencedSecrets([name], tx)
+    if (own.length === 0) {
+      return { deleted: [], kept: (await tx.secret.count({ where: { name } })) > 0 }
+    }
+    return { deleted: [...own, ...(await deleteUnreferencedSecrets(nested, tx))], kept: false }
   })
 }
 

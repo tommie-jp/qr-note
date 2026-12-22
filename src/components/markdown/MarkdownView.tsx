@@ -98,6 +98,9 @@ interface MarkdownViewProps {
   // ノート閲覧 (ItemView) からのみ true — 保存を伴うので、未ログインの
   // 公開ビュー・印刷・docs ページでは出さない (既定 false)
   allowSecretEdit?: boolean;
+  // 開いたシークレット断片に「削除」を出すノート (本文の参照を抜く先。docs/141)。
+  // allowSecretEdit と一緒に渡す。ゴミ箱のノートには渡さない
+  secretItemId?: string;
   // Blob URL がどの種別かの対応表 (docs/53-シークレット挿入拡張計画.md §5)。
   //
   // 音声・動画・PDF の描き分けは URL の拡張子で行っているが、シークレット断片の
@@ -151,6 +154,7 @@ export type MarkdownViewOptions = Pick<
   | "linkTags"
   | "allowRotate"
   | "allowSecretEdit"
+  | "secretItemId"
   | "onToggleTask"
   | "onRecordHealth"
 >;
@@ -170,6 +174,7 @@ interface RenderData {
   attachments: ReadonlyMap<string, string>;
   allowRotate: boolean;
   allowSecretEdit: boolean;
+  secretItemId: string | undefined;
   blobKinds: ReadonlyMap<string, "image" | "audio" | "video">;
   onToggleTask: ToggleTaskHandler | undefined;
 }
@@ -314,18 +319,22 @@ function imgRenderer(holder: RenderDataHolder) {
     alt,
     ...props
   }: MarkdownComponentProps<"img">) {
-    const { allowRotate, allowSecretEdit, blobKinds } = holder.current;
+    const { allowRotate, allowSecretEdit, secretItemId, blobKinds } = holder.current;
     const src = typeof props.src === "string" ? props.src : "";
     const cls = classifyImgSrc(src);
     // シークレット断片 (docs/51-部分暗号化計画.md §3) は**いちばん先** —
     // 中身は暗号文なので、下の <img> に落ちると必ず割れた画像になる。
     // alt がラベル、URL が断片の名前で、どちらも平文のまま本文に残る
     if (cls.kind === "secret") {
+      // **key に名前を使う。** 上の内容を削除すると下の段落が同じ位置に詰まり、key が
+      // 無いと部品が使い回されて、下の枠に消した内容の平文が残る (docs/141)
       return (
         <SecretBlock
+          key={cls.name}
           name={cls.name}
           label={alt || DEFAULT_SECRET_LABEL}
           allowEdit={allowSecretEdit}
+          itemId={secretItemId}
         />
       );
     }
@@ -550,6 +559,7 @@ export function MarkdownView({
   linkTags = true,
   allowRotate = false,
   allowSecretEdit = false,
+  secretItemId,
   blobKinds = EMPTY_BLOB_KINDS,
   onToggleTask,
   onRecordHealth,
@@ -571,6 +581,7 @@ export function MarkdownView({
     attachments,
     allowRotate,
     allowSecretEdit,
+    secretItemId,
     blobKinds,
     onToggleTask,
   };

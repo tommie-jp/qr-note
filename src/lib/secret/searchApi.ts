@@ -60,6 +60,23 @@ function parseRef(value: unknown): SecretTextRef {
   return { itemId, title, label }
 }
 
+// 参照の有無に依らない全テキスト断片の名前と大きさ (内容の削除の前の確かめ。docs/141 §3)
+export async function fetchAllSecretTexts(): Promise<{ name: string; bytes: number }[]> {
+  const data = await fetchEnvelope<{ texts?: unknown }>(`${SECRET_TEXTS_PATH}?all=1`, {
+    method: 'GET',
+  })
+  if (!Array.isArray(data?.texts)) {
+    throw new Error(BROKEN_MESSAGE)
+  }
+  return data.texts.map((value) => {
+    const { name, bytes } = (value ?? {}) as { name?: unknown; bytes?: unknown }
+    if (typeof name !== 'string' || !isValidSecretName(name) || typeof bytes !== 'number') {
+      throw new Error(BROKEN_MESSAGE)
+    }
+    return { name, bytes }
+  })
+}
+
 // 名前で指した暗号文を取る。**頼んでいない名前・読めない行は捨てる**
 // (無い名前はサーバが黙って飛ばすので、返ってこないこと自体は正常)。
 export async function fetchSecretTextBlobs(

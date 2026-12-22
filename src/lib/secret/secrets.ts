@@ -11,7 +11,8 @@
 // **ラベルは平文のまま本文に残る**。全文検索・タグ集計はそのまま効き、その
 // 代わり「何のシークレットか」はサーバ管理者にも見える (docs/51 §1 の割り切り)。
 
-import { stripCode } from '../markdown/tags/tags'
+import { joinLines, splitLines } from '../markdown/memoLines'
+import { maskCode, stripCode } from '../markdown/tags/tags'
 
 export const SECRET_PATH_PREFIX = '/api/secrets/'
 
@@ -179,4 +180,36 @@ export function allSecretNames(memo: string): string[] {
     }
   }
   return [...seen]
+}
+
+// 行から名指しの記法を抜く。位置はコードを伏せた行 (masked) で探すので、コードの中の
+// 記法は残る
+function cutNotations(line: string, masked: string, targets: ReadonlySet<string>): string {
+  return [...iterNotations(masked)]
+    .filter((hit) => targets.has(hit.name))
+    .reduceRight((rest, hit) => rest.slice(0, hit.from) + rest.slice(hit.to), line)
+}
+
+// 名指しした断片の参照を本文から抜く (内容の削除 = docs/141、予定のコピー = docs/140 §4-4)。
+// 参照だけの行は行ごと落とし、抜いた所の前後の空行は重ねない。コードの中の記法は
+// 参照ではないので触らない。抜く物が無ければ本文をそのまま返す
+export function removeSecretNotations(memo: string, names: readonly string[]): string {
+  const targets = new Set(names)
+  const masked = splitLines(maskCode(memo))
+  const kept: string[] = []
+  let dropped = false
+  let changed = false
+  splitLines(memo).forEach((line, index) => {
+    const next = cutNotations(line, masked[index], targets)
+    changed ||= next !== line
+    const isEmptied = next !== line && next.trim() === ''
+    // 抜いた行の次の空行は、前が空行か本文の頭なら落とす
+    if (isEmptied || (dropped && next === '' && (kept.length === 0 || kept[kept.length - 1] === ''))) {
+      dropped = true
+      return
+    }
+    dropped = false
+    kept.push(next)
+  })
+  return changed ? joinLines(kept, memo) : memo
 }

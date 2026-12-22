@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   totalBytes: 0,
   blobs: [] as Array<{ name: string; data: Uint8Array }>,
   asked: [] as string[][],
+  allTexts: [] as Array<{ name: string; bytes: number }>,
 }))
 
 vi.mock('next/headers', async () => {
@@ -46,6 +47,7 @@ vi.mock('@/lib/secret/textIndex', () => ({
     entries: mocks.entries,
     items: mocks.items,
   }),
+  listAllSecretTextSizes: async () => mocks.allTexts,
   secretTextBytes: async () => mocks.totalBytes,
   findSecretTextBlobs: async (names: string[]) => {
     mocks.asked.push(names)
@@ -79,6 +81,7 @@ beforeEach(() => {
   mocks.totalBytes = 0
   mocks.blobs = []
   mocks.asked = []
+  mocks.allTexts = []
 })
 
 afterEach(() => {
@@ -168,6 +171,27 @@ describe('GET (一覧)', () => {
     ).text()
 
     expect(withQuery).toBe(plain)
+  })
+})
+
+// 削除の前の確かめ (docs/141 §3)。ゴミ箱のノートだけが使う内容も要る
+describe('GET ?all=1 (全テキスト断片)', () => {
+  test('参照の有無に依らず、名前と大きさを返す', async () => {
+    mocks.allTexts = [{ name: A, bytes: 40 }]
+
+    const res = await GET(new Request(`${URL}?all=1`, { method: 'GET' }))
+
+    expect(await responseContract(res)).toEqual(
+      jsonContract(200, okEnvelope({ texts: [{ name: A, bytes: 40 }] })),
+    )
+  })
+
+  test('門番は同じ (未ログインは 401)', async () => {
+    mocks.sessionToken = null
+
+    const res = await GET(new Request(`${URL}?all=1`, { method: 'GET' }))
+
+    expect(res.status).toBe(401)
   })
 })
 

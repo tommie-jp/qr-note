@@ -29,9 +29,10 @@ function unlockError(cause: unknown): string | null {
 }
 
 // 復号化した内容を出しているか。施錠されたら閉じる (解錠し直しても、押すまで出さない)。
-// names は本文の断片の名前の並び。開いたまま断片が増減したら閉じる (押していない物を出さない)
-function useDecrypted(names: string) {
-  const [openedFor, setOpenedFor] = useState<string | null>(null);
+// names は本文の断片の名前の並び。開いたまま断片が足されたら閉じる (押していない物を
+// 出さない)。削除で減るだけなら、残りは開いたまま
+function useDecrypted(names: readonly string[]) {
+  const [openedFor, setOpenedFor] = useState<readonly string[] | null>(null);
   const { run, busy, error } = useAsyncAction();
   const close = useCallback(() => setOpenedFor(null), []);
   useEffect(
@@ -51,7 +52,8 @@ function useDecrypted(names: string) {
       }
       setOpenedFor(names);
     }, unlockError);
-  return { isOpen: openedFor === names, decrypt, close, busy, error };
+  const isOpen = openedFor !== null && names.every((name) => openedFor.includes(name));
+  return { isOpen, decrypt, close, busy, error };
 }
 
 // 欄と釦が分かれて置かれる (釦はフォームの「保存」の行、欄はフォームの下) ので、
@@ -59,7 +61,7 @@ function useDecrypted(names: string) {
 export function useEventContent(itemId: string, item: Item | null) {
   const [writing, setWriting] = useState(false);
   const secrets = item === null ? [] : allSecretNotations(item.memo);
-  const decrypted = useDecrypted(secrets.map((secret) => secret.name).join());
+  const decrypted = useDecrypted(secrets.map((secret) => secret.name));
   const snapshot = () => attachStateOf(itemId);
   const state = useSyncExternalStore(subscribeAttach, snapshot, snapshot);
   const attach = (pending: PendingSecret) => {
@@ -136,6 +138,7 @@ export function EventContentPanel({ content }: { content: EventContentState }) {
   if (item === null) {
     return null;
   }
+  const isLive = item.deletedAt === null;
   const shown = decrypted.isOpen ? secrets : [];
 
   return (
@@ -148,7 +151,8 @@ export function EventContentPanel({ content }: { content: EventContentState }) {
               key={name}
               name={name}
               label={label}
-              allowEdit={item.deletedAt === null}
+              allowEdit={isLive}
+              itemId={item.itemId}
               openOnMount
               onHide={decrypted.close}
             />

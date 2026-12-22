@@ -6,12 +6,19 @@ import { apiFail, apiOk } from '@/lib/route/respond'
 import { guardSecretRequest } from '@/lib/secret/route'
 import { SECRET_BATCH_MAX_BYTES, SECRET_BATCH_MAX_NAMES } from '@/lib/secret/search'
 import { isValidSecretName } from '@/lib/secret/secrets'
-import { findSecretTextBlobs, listSecretTexts, secretTextBytes } from '@/lib/secret/textIndex'
+import {
+  findSecretTextBlobs,
+  listAllSecretTextSizes,
+  listSecretTexts,
+  secretTextBytes,
+} from '@/lib/secret/textIndex'
 
 // シークレット内検索の材料を配る口 (docs/130-シークレット内検索計画.md §5-1)。
 //
 //   GET  … 参照元のあるテキスト断片の一覧 (名前・暗号文のハッシュ・大きさ・参照元ノート) と、
 //          シークレットを含むノート (全件。一致を一覧の行として描く材料。docs/131)
+//   GET ?all=1 … 参照の有無に依らない全テキスト断片の名前と大きさ (内容の削除の前の
+//          確かめ。docs/141 §3)
 //   POST … 名前で指したテキスト断片の暗号文をまとめて返す
 //
 // **どちらも検索語を受け取らない。** 端末は一覧と暗号文を取って手元で復号・照合
@@ -31,6 +38,9 @@ export async function GET(request: Request): Promise<NextResponse> {
   const guard = await guardSecretRequest(request)
   if (!guard.ok) {
     return guard.response
+  }
+  if (new URL(request.url).searchParams.get('all') === '1') {
+    return apiOk({ texts: await listAllSecretTextSizes() })
   }
   const { entries, items } = await listSecretTexts()
   return apiOk({ entries, items: items.map(toItemDto) })

@@ -117,7 +117,7 @@ import する (dev オーバーレイ退けと検索履歴の遮断が全ペー�
 (docs/96-シークレット・お絵かきのテスト計画.md §4-3)。
 
 - **手元の `qr` では走らせない。** 鍵束 (`secret_keyring`) は 1 行しか持てず、
-  断片には消す口が無い (docs/51 §11 の GC は未実装)。`scripts/e2eDb.sh` が
+  走らせた跡をまとめて消せない (docs/51 §11 の一括の掃除は無い)。`scripts/e2eDb.sh` が
   compose の db に `qr_e2e` を作って migration を当てる。`playwright.config.ts` は
   `E2E_DATABASE_URL` を dev サーバの `DATABASE_URL` に渡し、ノートの git 履歴の
   置き場 (`QR_GIT_DIR`) も一時ディレクトリへ向ける

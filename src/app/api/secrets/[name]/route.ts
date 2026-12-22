@@ -1,10 +1,15 @@
 import { NextResponse } from 'next/server'
+import { toItemDto } from '@/lib/api/itemDto'
+import { runCommand } from '@/lib/api/runCommand'
+import { deleteNoteSecret } from '@/lib/commands/noteCommands'
 import { byteHeaders, bytesResponse } from '@/lib/route/bytes'
+import { parseJsonBody } from '@/lib/route/parse'
 import { apiFail, apiOk } from '@/lib/route/respond'
 import { SECRET_MIME_HEADER } from '@/lib/secret/payload'
 import { guardSecretRequest, readSecretBody } from '@/lib/secret/route'
 import { findSecret, saveSecret } from '@/lib/secret/store'
 import { isValidSecretName } from '@/lib/secret/secrets'
+import { isValidItemId } from '@/lib/validation'
 
 interface RouteContext {
   params: Promise<{ name: string }>
@@ -78,4 +83,49 @@ export async function PUT(
   await saveSecret(name, body.mime, body.bytes)
 
   return apiOk({ name })
+}
+
+// 中の添付の名前の上限。表示する数 (nestedMedia.ts の 20) より多めに取る
+const MAX_NESTED_NAMES = 100
+
+function deletionOf(body: Readonly<Record<string, unknown>>) {
+  const { itemId, nested = [], keep = false } = body
+  if (typeof itemId !== 'string' || !isValidItemId(itemId) || typeof keep !== 'boolean') {
+    return null
+  }
+  if (!Array.isArray(nested) || nested.length > MAX_NESTED_NAMES) {
+    return null
+  }
+  if (!nested.every((n): n is string => typeof n === 'string' && isValidSecretName(n))) {
+    return null
+  }
+  return { itemId, nested, keep }
+}
+
+// 内容の削除 (docs/141)。ノートの参照の行を抜き、どのノートも参照しなくなった
+// 暗号文を消す。参照が残る暗号文は消さない (kept)
+export async function DELETE(
+  request: Request,
+  { params }: RouteContext,
+): Promise<NextResponse> {
+  const guard = await guardSecretRequest(request)
+  if (!guard.ok) {
+    return guard.response
+  }
+
+  const { name } = await params
+  if (!isValidSecretName(name)) {
+    return apiFail('不正なシークレット名です', 400)
+  }
+
+  const body = await parseJsonBody(request, deletionOf)
+  if (!body.ok) {
+    return body.response
+  }
+
+  const { itemId, ...deletion } = body.value
+  return runCommand('暗号化した内容の削除', async () => {
+    const { item, deleted, kept } = await deleteNoteSecret(itemId, name, deletion)
+    return apiOk({ item: toItemDto(item), deleted, kept })
+  })
 }

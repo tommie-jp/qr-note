@@ -10,8 +10,10 @@ import { modifyMemo, saveItemIfUnchanged } from '@/lib/items/write'
 import { differsOnlyInTaskMarks } from '@/lib/markdown/taskCheckbox'
 import { MAX_TEXT_LENGTH } from '@/lib/validation'
 import { CommandError } from './commandError'
+import { deleteSecretContent } from '@/lib/secret/store'
 import {
   assignNoteNumber,
+  deleteNoteSecret,
   recordAccess,
   recordHealth,
   saveNote,
@@ -54,6 +56,7 @@ vi.mock('@/lib/items/flags', () => ({
 }))
 vi.mock('@/lib/git/notesRepo', () => ({ commitNote: vi.fn() }))
 vi.mock('@/lib/circuit/cache', () => ({ renderCircuits: vi.fn() }))
+vi.mock('@/lib/secret/store', () => ({ deleteSecretContent: vi.fn() }))
 
 const ID = '00000000-0000-7000-8000-000000000001'
 const NOW = 1_757_808_000_000
@@ -439,5 +442,67 @@ describe('setNoteLiked (docs/136)', () => {
     vi.mocked(getItem).mockResolvedValue(null)
 
     await expect(setNoteLiked(ID, true)).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('deleteNoteSecret', () => {
+  const NAME = '0421547b-ee29-4613-a6d4-da0f41f94054'
+  const NESTED = 'b1c2d3e4-1111-4222-8333-944455556666'
+  const MEMO = `# 題\n\n![内容](/api/secrets/${NAME})\n`
+
+  beforeEach(() => {
+    vi.mocked(deleteSecretContent).mockResolvedValue({ deleted: [NAME, NESTED], kept: false })
+    vi.mocked(getItem).mockResolvedValue(item({ memo: '# 題\n' }))
+  })
+
+  // 逆順だと、本文の保存に失敗したとき開けない参照が残る
+  test('本文から参照を抜いてから暗号文を消し、公開ビューを描き直させる', async () => {
+    const applied = applyTransformTo(MEMO)
+
+    const result = await deleteNoteSecret(ID, NAME, { nested: [NESTED], keep: false })
+
+    expect(applied.written()).toBe('# 題\n')
+    expect(deleteSecretContent).toHaveBeenCalledWith(NAME, [NESTED])
+    expect(vi.mocked(modifyMemo).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(deleteSecretContent).mock.invocationCallOrder[0],
+    )
+    expect(revalidated()).toEqual([`/item/${ID}`])
+    expect(result).toStrictEqual({ item: item({ memo: '# 題\n' }), deleted: [NAME, NESTED], kept: false })
+  })
+
+  test('参照がもう抜けていても、暗号文の削除は進める (やり直し)', async () => {
+    applyTransformTo('# 題\n')
+
+    await deleteNoteSecret(ID, NAME, { nested: [], keep: false })
+
+    expect(deleteSecretContent).toHaveBeenCalledWith(NAME, [])
+    expect(revalidated()).toEqual([])
+  })
+
+  // 題を付けた記法は表示されるが、行の抜き出しに当たらない。黙って「残した」にしない
+  test('参照を抜けない書き方なら 409 で、本文も暗号文も触らない', async () => {
+    vi.mocked(modifyMemo).mockImplementation(async (_id, transform) =>
+      (await transform(`![a](/api/secrets/${NAME} "題")\n`)) === null ? 'rejected' : 'saved',
+    )
+
+    await expect(deleteNoteSecret(ID, NAME, { nested: [], keep: false })).rejects.toMatchObject({ status: 409 })
+    expect(deleteSecretContent).not.toHaveBeenCalled()
+  })
+
+  test('本体を残す指定なら、参照だけを抜いて暗号文は消さない', async () => {
+    const applied = applyTransformTo(MEMO)
+
+    const result = await deleteNoteSecret(ID, NAME, { nested: [], keep: true })
+
+    expect(applied.written()).toBe('# 題\n')
+    expect(deleteSecretContent).not.toHaveBeenCalled()
+    expect(result).toMatchObject({ deleted: [], kept: true })
+  })
+
+  test('ノートが無ければ 404 で、暗号文は消さない', async () => {
+    vi.mocked(modifyMemo).mockResolvedValue('missing')
+
+    await expect(deleteNoteSecret(ID, NAME, { nested: [], keep: false })).rejects.toMatchObject({ status: 404 })
+    expect(deleteSecretContent).not.toHaveBeenCalled()
   })
 })

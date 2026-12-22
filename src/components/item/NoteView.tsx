@@ -207,6 +207,8 @@ function LoadedNote({ itemId, item, saved, isDemo, shell }: LoadedNoteProps) {
         defaultMode={defaultModeOf(extraTabs, openedTab, memo)}
         markdownView={
           <NoteMarkdown
+            // ゴミ箱のノートは本文を書き換えないので、内容の削除も出さない
+            secretItemId={item === null || item.deletedAt !== null ? undefined : itemId}
             memo={memo}
             circuits={circuits}
             render={render}
@@ -243,6 +245,7 @@ function defaultModeOf(extraTabs: readonly { key: string }[], openedTab: string 
 }
 
 function NoteMarkdown({
+  secretItemId,
   memo,
   circuits,
   render,
@@ -250,6 +253,7 @@ function NoteMarkdown({
   onToggleTask,
   onRecordHealth,
 }: {
+  secretItemId: string | undefined;
   memo: string;
   circuits: PendingCircuitMap;
   render: { matrices?: MatrixMap; health?: HealthMap } | undefined;
@@ -269,6 +273,7 @@ function NoteMarkdown({
           health={render?.health}
           allowRotate
           allowSecretEdit
+          secretItemId={secretItemId}
           onToggleTask={onToggleTask}
           onRecordHealth={onRecordHealth}
         />

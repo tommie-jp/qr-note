@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   validToken: 'valid-session-token',
   stored: null as null | { mime: string; data: Uint8Array },
   saved: [] as Array<{ name: string; mime: string; bytes: Uint8Array }>,
+  deleteNoteSecret: vi.fn(),
 }))
 
 vi.mock('next/headers', async () => {
@@ -43,14 +44,16 @@ vi.mock('@/lib/secret/store', () => ({
   },
 }))
 
-const { GET, PUT } = await import('./route')
+vi.mock('@/lib/commands/noteCommands', () => ({ deleteNoteSecret: mocks.deleteNoteSecret }))
+
+const { DELETE, GET, PUT } = await import('./route')
 
 const NAME = '0421547b-ee29-4613-a6d4-da0f41f94054'
 const CIPHERTEXT = new Uint8Array([1, 2, 3, 4, 5])
 const BAD_NAME = failEnvelope('不正なシークレット名です')
 
 function secretRequest(
-  method: 'GET' | 'PUT',
+  method: 'GET' | 'PUT' | 'DELETE',
   name: string,
   { headers = {}, body }: { headers?: Record<string, string>; body?: BodyInit } = {},
 ): [Request, { params: Promise<{ name: string }> }] {
@@ -64,6 +67,7 @@ beforeEach(() => {
   mocks.sessionToken = mocks.validToken
   mocks.stored = { mime: 'image/png', data: CIPHERTEXT }
   mocks.saved = []
+  mocks.deleteNoteSecret.mockReset()
 })
 
 afterEach(() => {
@@ -197,5 +201,79 @@ describe('PUT (保存)', () => {
 
     expect(await responseContract(res)).toEqual(jsonContract(200, okEnvelope({ name: NAME })))
     expect(mocks.saved).toEqual([{ name: NAME, mime: 'image/png', bytes: CIPHERTEXT }])
+  })
+})
+
+describe('DELETE (削除)', () => {
+  const ITEM_ID = '00000000-0000-7000-8000-000000000001'
+  const NESTED = 'b1c2d3e4-1111-4222-8333-944455556666'
+  const BAD_BODY = failEnvelope('リクエストの形式が正しくありません')
+  const item = {
+    itemId: ITEM_ID,
+    memo: '',
+    title: '',
+    tags: [],
+    props: [],
+    taskTodo: 0,
+    taskDone: 0,
+    createdAt: new Date(1_000),
+    updatedAt: new Date(2_000),
+    accessedAt: new Date(2_000),
+    deletedAt: null,
+    publicAt: null,
+    offlinePin: false,
+    likedAt: null,
+    eventStart: null,
+    eventEnd: null,
+    eventRepeat: null,
+  }
+
+  const remove = (body: unknown, headers: Record<string, string> = {}, name = NAME) =>
+    DELETE(...secretRequest('DELETE', name, { headers, body: JSON.stringify(body) }))
+
+  test('クロスサイトは 403 で、何も消さない', async () => {
+    const res = await remove({ itemId: ITEM_ID, nested: [] }, { 'sec-fetch-site': 'cross-site' })
+
+    expect(res.status).toBe(403)
+    expect(mocks.deleteNoteSecret).not.toHaveBeenCalled()
+  })
+
+  test('UUID でない名前は 400', async () => {
+    const res = await remove({ itemId: ITEM_ID }, {}, 'nope')
+
+    expect(await responseContract(res)).toEqual(jsonContract(400, BAD_NAME))
+  })
+
+  test.each([
+    ['ノートが無い', {}],
+    ['ノートの id が違う形', { itemId: 'x' }],
+    ['添付が配列でない', { itemId: ITEM_ID, nested: NESTED }],
+    ['添付に名前でない物', { itemId: ITEM_ID, nested: ['x'] }],
+    ['添付が多すぎる', { itemId: ITEM_ID, nested: Array(101).fill(NESTED) }],
+    ['残す指定が真偽値でない', { itemId: ITEM_ID, keep: 'yes' }],
+  ])('本文が %s なら 400', async (_label, body) => {
+    const res = await remove(body)
+
+    expect(await responseContract(res)).toEqual(jsonContract(400, BAD_BODY))
+    expect(mocks.deleteNoteSecret).not.toHaveBeenCalled()
+  })
+
+  test('書き換えた後のノートと、消した名前を返す', async () => {
+    mocks.deleteNoteSecret.mockResolvedValue({ item, deleted: [NAME], kept: false })
+
+    const res = await remove({ itemId: ITEM_ID, nested: [NESTED] }, { 'sec-fetch-site': 'same-origin' })
+
+    expect(mocks.deleteNoteSecret).toHaveBeenCalledWith(ITEM_ID, NAME, { nested: [NESTED], keep: false })
+    expect(res.status).toBe(200)
+    expect(res.headers.get('cache-control')).toBe('no-store')
+    expect((await res.json()).data).toMatchObject({ item: { itemId: ITEM_ID }, deleted: [NAME], kept: false })
+  })
+
+  test('添付を言わなければ空', async () => {
+    mocks.deleteNoteSecret.mockResolvedValue({ item, deleted: [], kept: true })
+
+    await remove({ itemId: ITEM_ID })
+
+    expect(mocks.deleteNoteSecret).toHaveBeenCalledWith(ITEM_ID, NAME, { nested: [], keep: false })
   })
 })

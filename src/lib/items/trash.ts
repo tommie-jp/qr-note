@@ -4,6 +4,8 @@ import 'server-only'
 import { prisma } from '@/lib/db'
 import { Prisma } from '@/generated/prisma/client'
 import type { Item } from '@/generated/prisma/client'
+import { allSecretNames } from '@/lib/secret/secrets'
+import { deleteUnreferencedSecrets } from '@/lib/secret/store'
 import type { TrashSort } from '@/lib/validation'
 import { countItemsWhere } from './search'
 import {
@@ -65,18 +67,25 @@ export async function emptyTrash(): Promise<string[]> {
 }
 
 // 永久削除の共通形。scope に当たる行のうち**ゴミ箱にあるものだけ**を消し、
-// 消えた itemId の列を返す (purgeItems のコメントの約束)
+// 消えた itemId の列を返す (purgeItems のコメントの約束)。
+//
+// 消すノートが参照していた暗号化した内容は、どのノートも参照しなくなった物を
+// 一緒に消す (docs/141)。中の添付はサーバが読めないので残る
 async function purgeTrashed(scope: Prisma.ItemWhereInput): Promise<string[]> {
   const rows = await prisma.item.findMany({
     where: { ...scope, deletedAt: { not: null } },
-    select: { itemId: true },
+    select: { itemId: true, memo: true },
   })
   if (rows.length === 0) {
     return []
   }
   const targets = rows.map((row) => row.itemId)
-  await prisma.item.deleteMany({
-    where: { itemId: { in: targets }, deletedAt: { not: null } },
+  const secrets = [...new Set(rows.flatMap((row) => allSecretNames(row.memo)))]
+  await prisma.$transaction(async (tx) => {
+    await tx.item.deleteMany({
+      where: { itemId: { in: targets }, deletedAt: { not: null } },
+    })
+    await deleteUnreferencedSecrets(secrets, tx)
   })
   return targets
 }

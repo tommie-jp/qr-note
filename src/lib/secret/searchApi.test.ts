@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { fetchSecretTextBlobs, fetchSecretTextIndex } from './searchApi'
+import { fetchAllSecretTexts, fetchSecretTextBlobs, fetchSecretTextIndex } from './searchApi'
 
 // シークレット内検索の材料を取る口 (docs/130-シークレット内検索計画.md §5-1)。
 // 応答だけを差し替えて、口の叩き方と検算を見る
@@ -102,5 +102,26 @@ describe('fetchSecretTextBlobs', () => {
     respondWith({})
 
     await expect(fetchSecretTextBlobs([A])).rejects.toThrow('シークレットの一覧を読み取れませんでした')
+  })
+})
+
+describe('fetchAllSecretTexts', () => {
+  test('全テキスト断片の名前と大きさを GET で取る', async () => {
+    respondWith({ texts: [{ name: A, bytes: 40 }] })
+
+    expect(await fetchAllSecretTexts()).toEqual([{ name: A, bytes: 40 }])
+    expect(lastCall()[0]).toBe('/api/secret-texts?all=1')
+    expect(lastCall()[1].method).toBe('GET')
+  })
+
+  // 読めない行を黙って落とすと、確かめていない内容の添付を消してしまう
+  test.each([
+    ['配列でない', {}],
+    ['名前が違う形', { texts: [{ name: 'x', bytes: 1 }] }],
+    ['大きさが無い', { texts: [{ name: A }] }],
+  ])('%s なら投げる', async (_label, data) => {
+    respondWith(data)
+
+    await expect(fetchAllSecretTexts()).rejects.toThrow('シークレットの一覧を読み取れませんでした')
   })
 })

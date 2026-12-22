@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { bytesToBase64 } from '../bytesBase64'
-import { fetchKeyring, fetchSecretBlob, saveSecret, SecretApiError } from './api'
+import { deleteSecret, fetchKeyring, fetchSecretBlob, saveSecret, SecretApiError } from './api'
 
 // シークレットの口をブラウザから叩く手順 (docs/51-部分暗号化計画.md §10)。
 // fetch だけを差し替え、画面にそのまま出す例外の文言と status を固定する
@@ -152,5 +152,47 @@ describe('saveSecret', () => {
       message: 'ファイルが大きすぎます (最大 10MB)',
       status: 413,
     })
+  })
+})
+
+describe('deleteSecret', () => {
+  const ITEM_ID = '00000000-0000-7000-8000-000000000001'
+  const NESTED = 'b1c2d3e4-1111-4222-8333-944455556666'
+  const item = {
+    itemId: ITEM_ID,
+    memo: '',
+    title: '',
+    tags: [],
+    props: [],
+    taskTodo: 0,
+    taskDone: 0,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    accessedAt: '2026-01-01T00:00:00.000Z',
+    deletedAt: null,
+    publicAt: null,
+    offlinePin: false,
+    likedAt: null,
+    eventStart: null,
+    eventEnd: null,
+    eventRepeat: null,
+  }
+
+  test('ノートと添付の名前を添えて DELETE し、書き換わったノートを返す', async () => {
+    envelope(200, { success: true, data: { item, deleted: [NAME], kept: false }, error: null })
+
+    const result = await deleteSecret(NAME, { itemId: ITEM_ID, nested: [NESTED], keep: false })
+
+    const [path, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(path).toBe(`/api/secrets/${NAME}`)
+    expect(init).toMatchObject({ method: 'DELETE', credentials: 'same-origin' })
+    expect(JSON.parse(init.body as string)).toEqual({ itemId: ITEM_ID, nested: [NESTED], keep: false })
+    expect(result).toEqual({ item, deleted: [NAME], kept: false })
+  })
+
+  test('応答の形が違えば投げる', async () => {
+    envelope(200, { success: true, data: { deleted: [NAME] }, error: null })
+
+    await expect(deleteSecret(NAME, { itemId: ITEM_ID, nested: [], keep: false })).rejects.toThrow('削除の結果を読み取れませんでした')
   })
 })
