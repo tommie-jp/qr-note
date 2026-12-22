@@ -142,9 +142,10 @@ export async function closePage(page: Page): Promise<void> {
 
 // --- ハイドレーション ---
 
-// 検索窓。aria-label は無く、名前は placeholder から付く
+// 検索窓。aria-label は無く、名前は placeholder から付く。カレンダーの日の一覧の並び
+// (select、docs/126 §1-44) も combobox なので、役割だけでは探さない
 export function searchBox(page: Page): Locator {
-  return page.getByRole('combobox')
+  return page.getByRole('combobox').and(page.locator('input[name="q"]'))
 }
 
 // 検索窓に打ち込み、URL の ?q= が変わるまで待つ。

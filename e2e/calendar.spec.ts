@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { BASE_URL } from './env'
-import { closePage, expect, expectHydrated, newLoggedInPage, selectNoteTab, test } from './helpers'
+import { closePage, expect, expectHydrated, newLoggedInPage, searchBox as searchBoxOf, selectNoteTab, test } from './helpers'
 import { e2eNote, putE2eNote, removeE2eNote, searchResults } from './notes'
 
 // 予定カレンダー (docs/126、月曜始まり): 月を開く → 日を選ぶ (2 ペインは下のペインに一覧) →
@@ -19,6 +19,8 @@ const NOTE3 = e2eNote(47, `資料 ${LINK_URL}`)
 const NOTE4 = e2eNote(48, `外す予定 ${Date.now() % 100000}`)
 // コピー・ペーストの元 (済み・順・本文を持つ。docs/126 §1-40)
 const NOTE5 = e2eNote(49, `写す予定 ${Date.now() % 100000}`)
+// 優先度順の並びの「最高」の予定 (docs/126 §1-44)
+const NOTE6 = e2eNote(50, `急ぎ ${Date.now() % 100000}`)
 // 他の予定と混ざらないよう、このテストだけのタグで絞ったカレンダーを開く
 const TAG = 'zze2ecal'
 const QUERY = `#${TAG}`
@@ -28,8 +30,9 @@ const DEFAULT_PREFS = {
   eventSize: 'md',
   sidePadding: 'md',
   eventsPerDay: 5,
-  colors: { high: '#fecaca', normal: '#fed7aa', low: '#bbf7d0' },
-  textColors: { high: 'auto', normal: 'auto', low: 'auto' },
+  colors: { highest: '#f87171', high: '#fecaca', normal: '#fed7aa', low: '#bbf7d0', lowest: '#bfdbfe' },
+  textColors: { highest: 'auto', high: 'auto', normal: 'auto', low: 'auto', lowest: 'auto' },
+  daySort: 'manual',
 }
 const DAY = '2026-11-05'
 
@@ -111,6 +114,8 @@ test.describe('予定カレンダー', () => {
     await removeE2eNote(page, NOTE3)
     await removeE2eNote(page, NOTE4)
     await removeE2eNote(page, NOTE5)
+    await removeE2eNote(page, NOTE6)
+    await page.request.put('/api/calendar/settings', { data: DEFAULT_PREFS })
     await closePage(page)
   })
 
@@ -121,6 +126,7 @@ test.describe('予定カレンダー', () => {
     await removeE2eNote(page, NOTE4)
     await removeE2eNote(page, NOTE3)
     await removeE2eNote(page, NOTE5)
+    await removeE2eNote(page, NOTE6)
     // 設定のテストが途中で落ちても既定へ戻す
     await page.request.put('/api/calendar/settings', { data: DEFAULT_PREFS })
     await closePage(page)
@@ -648,6 +654,53 @@ test.describe('予定カレンダー', () => {
     await expect.poll(() => memoOf(NOTE2.id)).toContain('order=1')
   })
 
+  test('並びを「優先度順」にすると高い順に並び、境目に線が出る。︙ では優先度をまたげない', async ({ page }) => {
+    // 前のテストの後: NOTE2 (order=1)・NOTE (order=2)。最高の予定を手動では最後 (order=9) に足す
+    const created = await page.request.put(`/api/items/${NOTE6.id}`, {
+      data: { memo: `# ${NOTE6.heading}\n\n#予定 #${TAG}\ndate=${DAY} priority=highest order=9\n`, base: 'new', checkpoint: false },
+    })
+    expect(created.ok()).toBe(true)
+    await openCalendar(page)
+    await dayCell(page, DAY).click()
+    const pane = dayPane(page)
+    const titles = () => pane.locator('li [data-event-title]').allTextContents()
+    await expect.poll(titles).toEqual([NOTE2.heading, NOTE.heading, NOTE6.heading])
+    await expect(pane.locator('[data-priority-break]')).toHaveCount(0)
+
+    await pane.locator('[data-day-sort]').selectOption('priority')
+    await expect.poll(titles).toEqual([NOTE6.heading, NOTE2.heading, NOTE.heading])
+    // 最高と標準の境目 (NOTE2 の行の上) にだけ線
+    await expect(pane.locator('li[data-priority-break]')).toHaveCount(1)
+    await expect(pane.locator('li[data-priority-break]')).toContainText(NOTE2.key)
+    // マス目も同じ並び
+    await expect(dayCell(page, DAY).locator('[data-priority]').first()).toContainText(NOTE6.key)
+
+    // 標準の NOTE2 を一番上へ持っていっても、最高の予定より上へは行かない
+    const handle = pane.getByRole('button', { name: `${NOTE2.heading} の操作` })
+    const from = (await handle.boundingBox())!
+    const top = (await pane.locator('li').first().boundingBox())!
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(from.x + from.width / 2, top.y + 2, { steps: 6 })
+    await expect.poll(titles).toEqual([NOTE6.heading, NOTE2.heading, NOTE.heading])
+    await page.mouse.up()
+    await expect.poll(titles).toEqual([NOTE6.heading, NOTE2.heading, NOTE.heading])
+
+    // 並びは利用者の設定に残る (読み込み直しても優先度順)
+    await expect
+      .poll(async () => ((await (await page.request.get('/api/calendar/settings')).json()) as { data: { daySort: string } }).data.daySort)
+      .toBe('priority')
+    await openCalendar(page)
+    await dayCell(page, DAY).click()
+    await expect.poll(titles).toEqual([NOTE6.heading, NOTE2.heading, NOTE.heading])
+    await expect(dayPane(page).locator('[data-day-sort]')).toHaveValue('priority')
+
+    // 手動に戻すと元の並び
+    await dayPane(page).locator('[data-day-sort]').selectOption('manual')
+    await expect.poll(titles).toEqual([NOTE2.heading, NOTE.heading, NOTE6.heading])
+    await removeE2eNote(page, NOTE6)
+  })
+
   test('︙ を別の日のマスへドラッグすると、その日へ移る (時刻はそのまま)', async ({ page }) => {
     const OTHER = '2026-11-12'
     await openCalendar(page)
@@ -1022,7 +1075,7 @@ test.describe('予定カレンダー', () => {
       data: { memo: `# ${NOTE4.heading}\n\n#予定 #${TAG}\ndate=${DAY}\n`, base: 'new', checkpoint: false },
     })
     expect(created.ok()).toBe(true)
-    const searchBox = page.getByRole('combobox')
+    const searchBox = searchBoxOf(page)
 
     // Act: 検索窓が空の一覧からカレンダーへ
     await page.clock.setFixedTime(new Date(`${E2E_TODAY}T12:00:00+09:00`))

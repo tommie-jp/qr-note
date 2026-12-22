@@ -92,8 +92,13 @@ function compareOrder(a: number | null, b: number | null): number {
   return a - b
 }
 
-// 日ごとの予定。複数日の予定は掛かる日すべてに置く。並びは compareDayEvents
-export function eventsByDay<T extends DayEvent>(events: readonly T[], days: readonly string[]): Map<string, T[]> {
+// 日ごとの予定。複数日の予定は掛かる日すべてに置く。並びは compare (既定は手動の
+// compareDayEvents。優先度順は daySort.ts の compareDayEventsBy を渡す)
+export function eventsByDay<T extends DayEvent>(
+  events: readonly T[],
+  days: readonly string[],
+  compare: (a: DayEvent, b: DayEvent) => number = compareDayEvents,
+): Map<string, T[]> {
   const out = new Map<string, T[]>(days.map((d) => [d, []]))
   for (const event of events) {
     const start = Date.parse(event.start)
@@ -107,7 +112,7 @@ export function eventsByDay<T extends DayEvent>(events: readonly T[], days: read
     }
   }
   for (const list of out.values()) {
-    list.sort(compareDayEvents)
+    list.sort(compare)
   }
   return out
 }

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
+import type { DaySort } from "../event/calendarPrefs";
+import { groupRange } from "../event/daySort";
 import type { DayEvent } from "../event/monthLayout";
 import { hasDragStarted, isClickAfterDrag, type Point } from "../event/dragGesture";
 
@@ -11,6 +13,7 @@ import { hasDragStarted, isClickAfterDrag, type Point } from "../event/dragGestu
 // ときの各行の縦の中心 (この位置との比べで落とし先を決める。行が入れ替わっても動かない)
 // dropDay … 指が別の日のマスの上にあればその日 (離すとその日へ移す。§1-16)
 // start … 押した点。moved … そこから DRAG_START_PX 以上動いた (それまでは「押した」。§1-38)
+// bounds … 落とせる位置の範囲 (掴んだ予定の組。優先度順なら同じ優先度の中だけ。§1-44)
 export interface DragState {
   id: string;
   ids: readonly string[];
@@ -19,6 +22,7 @@ export interface DragState {
   dropDay: string | null;
   start: Point;
   moved: boolean;
+  bounds: { first: number; last: number };
 }
 
 // 移す先のマスの目印 (MonthGrid が data-[drop-target] で枠を描く)
@@ -40,10 +44,12 @@ function dayUnder(x: number, y: number, today: string): string | null {
   return day === today ? null : day;
 }
 
-// 落とし先: 掴んだ行を除いた各行の中心のうち、指より上にある数
+// 落とし先: 掴んだ行を除いた各行の中心のうち、指より上にある数。組の外へは出さない
+// (組をまたぐと、離したとたん並びの規則で元の組へ跳ね返って見えるため)
 function dropIndex(drag: DragState, y: number): number {
   const from = drag.startIds.indexOf(drag.id);
-  return drag.mids.filter((mid, index) => index !== from && mid < y).length;
+  const index = drag.mids.filter((mid, i) => i !== from && mid < y).length;
+  return Math.min(Math.max(index, drag.bounds.first), drag.bounds.last);
 }
 
 // 指を動かした先の並び。別の日のマスの上なら移す (並べ替えはしない)。でなければ一覧の中の
@@ -160,6 +166,7 @@ function useDragState() {
 
 interface EventDragOptions {
   day: string;
+  sort: DaySort;
   shown: readonly DayEvent[];
   listRef: RefObject<HTMLUListElement | null>;
   // 動き始めたら ︙ のメニューを閉じる
@@ -168,7 +175,7 @@ interface EventDragOptions {
   reorder: (ids: readonly string[]) => void;
 }
 
-export function useEventDrag({ day, shown, listRef, closeMenu, move, reorder }: EventDragOptions) {
+export function useEventDrag({ day, sort, shown, listRef, closeMenu, move, reorder }: EventDragOptions) {
   // 最後にドラッグを終えた時刻 (イベントの timeStamp、ms)。直後に届く ︙ の click でメニューを開かない
   const dragEndedAtRef = useRef<number | null>(null);
   const { drag, dragRef, updateDrag } = useDragState();
@@ -208,7 +215,8 @@ export function useEventDrag({ day, shown, listRef, closeMenu, move, reorder }: 
     e.currentTarget.setPointerCapture(e.pointerId);
     listenWindow(e.pointerId);
     const mids = rowMids(listRef.current);
-    updateDrag({ id: event.itemId, ids, startIds: ids, mids, dropDay: null, start: { x: e.clientX, y: e.clientY }, moved: false });
+    const bounds = groupRange(sort, shown, event.itemId);
+    updateDrag({ id: event.itemId, ids, startIds: ids, mids, dropDay: null, start: { x: e.clientX, y: e.clientY }, moved: false, bounds });
   };
   // ドラッグを終えた直後に届いた ︙ の click か
   const isAfterDrag = (timeStamp: number) => isClickAfterDrag(dragEndedAtRef.current, timeStamp);

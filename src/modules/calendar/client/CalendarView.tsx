@@ -4,7 +4,10 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { usePaneMode } from "@/components/panes/PaneModeProvider";
 import { notePaneLayout, type PaneMode } from "@/lib/prefs/paneMode";
+import type { DaySort } from "../event/calendarPrefs";
+import { compareDayEventsBy } from "../event/daySort";
 import { addMonths, eventsByDay, isMonth, jstToday, monthCells, type DayEvent } from "../event/monthLayout";
+import { useCalendarPrefs } from "./prefsStore";
 import { calendarCache } from "./calendarStore";
 import { CAL_PARAM, withCalendarMonth } from "./calendarUrl";
 import { CalendarHead, CalendarNotices } from "./CalendarHead";
@@ -69,12 +72,14 @@ function monthNav({
   return { goMonth, goToday };
 }
 
-// 月の予定 (控えから。届くまでは payload が undefined)
+// 月の予定 (控えから。届くまでは payload が undefined)。日の中の並びは設定の
+// 手動・優先度順 (docs/126 §1-44。マスと日の一覧は同じ並び)
 function useMonthEvents(query: string, month: string, days: readonly string[]) {
+  const sort: DaySort = useCalendarPrefs().prefs.daySort;
   const key = useMemo(() => ({ query, month }), [query, month]);
   const entry = calendarCache.useEntry(key);
   const payload = entry?.value;
-  const byDay = useMemo(() => eventsByDay(payload?.events ?? [], days), [payload, days]);
+  const byDay = useMemo(() => eventsByDay(payload?.events ?? [], days, compareDayEventsBy(sort)), [payload, days, sort]);
   return { key, entry, payload, byDay };
 }
 

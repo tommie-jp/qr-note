@@ -4,7 +4,7 @@
 // 読めないときは何が悪いかを日本語で返す (ToolError。モデルが読んで直せる)
 import { ToolError } from '@/lib/mcp/types'
 import { isValidItemId } from '@/lib/validation'
-import { normalizeDate, normalizeTime, type EventPriority } from '../event/parseEvent'
+import { isEventPriority, normalizeDate, normalizeTime, PRIORITY_VALUES, type EventPriority } from '../event/parseEvent'
 
 export function optionalString(args: Record<string, unknown>, key: string, max: number): string | undefined {
   const value = args[key]
@@ -109,8 +109,8 @@ export function optionalPriority(args: Record<string, unknown>): EventPriority |
   if (value === undefined || value === null) {
     return undefined
   }
-  if (value !== 'high' && value !== 'normal' && value !== 'low') {
-    throw new ToolError('priority は high・normal・low のどれかで渡してください')
+  if (!isEventPriority(value)) {
+    throw new ToolError(`priority は ${PRIORITY_VALUES.join('・')} のどれかで渡してください`)
   }
   return value
 }

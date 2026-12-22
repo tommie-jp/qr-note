@@ -1,15 +1,24 @@
 // カレンダーの表示の設定 (docs/126 §1-12・§1-18・§1-19)。日付と予定の文字の大きさ、
-// 月の左右の余白、1 日に出す予定の数、優先度ごとの色。
+// 月の左右の余白、1 日に出す予定の数、優先度ごとの色、日の一覧の並び。
 // DB にも React にも触らない純関数で、サーバ (検査・既定) と端末 (描く) が共有する。
 //
-// 色 (colors・textColors) は user_settings の 1 行 (key = calendar-prefs、値は JSON) に
-// 保存し、端末をまたいで効く。大きさ・余白・予定数 (layout) は端末ごと (§1-20。
+// 色 (colors・textColors) と日の一覧の並び (daySort) は user_settings の 1 行
+// (key = calendar-prefs、値は JSON) に保存し、端末をまたいで効く。大きさ・余白・予定数 (layout) は端末ごと (§1-20。
 // 端末の localStorage が正本。iPhone と PC で別々に選べる)
-import type { EventPriority } from './parseEvent'
+import { PRIORITY_VALUES, type EventPriority } from './parseEvent'
 
 export type DateSize = 'sm' | 'md' | 'lg'
 // 月のマス目の左右の余白 (§1-19)。none 0 / sm 8px / md 16px (画面の余白と同じ)
 export type SidePadding = 'none' | 'sm' | 'md'
+
+// 日の一覧の並び (docs/126 §1-44)。manual … ︙ で並べた順 (今までの並び)、
+// priority … 優先度の高い順にまとめ、境目に線を引く
+export type DaySort = 'manual' | 'priority'
+
+export const DAY_SORTS: readonly { value: DaySort; label: string }[] = [
+  { value: 'manual', label: '手動' },
+  { value: 'priority', label: '優先度順' },
+]
 
 // 文字色の「自動」(地の明るさから白か濃い灰を選ぶ)
 export const AUTO_TEXT = 'auto'
@@ -25,6 +34,7 @@ export interface CalendarPrefs {
   colors: Record<EventPriority, string>
   // 文字の色。#rrggbb (小文字) か 'auto'
   textColors: Record<EventPriority, string>
+  daySort: DaySort
 }
 
 // 端末ごとの表示の項目 (§1-20)
@@ -47,14 +57,16 @@ export const DATE_SIZES: readonly { value: DateSize; label: string }[] = [
   { value: 'lg', label: '大' },
 ]
 
-// 既定は §1-11 の色 (Tailwind の red/orange/green-200)
+// 既定は §1-11 の色 (Tailwind の red/orange/green-200)。5 段にしたとき足した最高は
+// red-400、最低は blue-200
 export const DEFAULT_CALENDAR_PREFS: CalendarPrefs = {
   dateSize: 'md',
   eventSize: 'md',
   sidePadding: 'md',
   eventsPerDay: 5,
-  colors: { high: '#fecaca', normal: '#fed7aa', low: '#bbf7d0' },
-  textColors: { high: AUTO_TEXT, normal: AUTO_TEXT, low: AUTO_TEXT },
+  colors: { highest: '#f87171', high: '#fecaca', normal: '#fed7aa', low: '#bbf7d0', lowest: '#bfdbfe' },
+  textColors: { highest: AUTO_TEXT, high: AUTO_TEXT, normal: AUTO_TEXT, low: AUTO_TEXT, lowest: AUTO_TEXT },
+  daySort: 'manual',
 }
 
 // 文字色のテンプレート (濃い灰・白・濃い赤・濃い橙・濃い緑・濃い青・灰)
@@ -88,7 +100,6 @@ export const TEMPLATE_COLORS: readonly string[] = [
 ]
 
 const HEX = /^#[0-9a-f]{6}$/i
-const PRIORITIES: readonly EventPriority[] = ['high', 'normal', 'low']
 
 const isDateSize = (value: unknown): value is DateSize => DATE_SIZES.some((size) => size.value === value)
 const isSidePadding = (value: unknown): value is SidePadding => SIDE_PADDINGS.some((p) => p.value === value)
@@ -97,11 +108,10 @@ const isEventsPerDay = (value: unknown): value is number =>
 const isHex = (value: unknown): value is string => typeof value === 'string' && HEX.test(value)
 
 const isTextColor = (value: unknown): value is string => value === AUTO_TEXT || isHex(value)
-const lower = (record: Record<string, unknown>): Record<EventPriority, string> => ({
-  high: String(record.high).toLowerCase(),
-  normal: String(record.normal).toLowerCase(),
-  low: String(record.low).toLowerCase(),
-})
+const isDaySort = (value: unknown): value is DaySort => DAY_SORTS.some((s) => s.value === value)
+
+// 5 段にする前 (3 段) から居た優先度。この 3 つは色の表に必ず要る
+const REQUIRED_PRIORITIES: readonly EventPriority[] = ['high', 'normal', 'low']
 
 // 送られてきた設定の形 (どの項目も未検査)
 interface RawPrefs {
@@ -111,6 +121,7 @@ interface RawPrefs {
   eventsPerDay?: unknown
   colors?: unknown
   textColors?: unknown
+  daySort?: unknown
 }
 
 // layout の項目を確かめ、省略は既定で埋める。知らない値があれば null
@@ -131,22 +142,34 @@ function validateLayout({ dateSize, eventSize, sidePadding, eventsPerDay }: RawP
   }
 }
 
-// 優先度ごとの色の表を確かめて小文字にそろえる。表でない・知らない値があれば null
+// 優先度ごとの色の表を確かめて小文字にそろえる。表でない・知らない値があれば null。
+// 最高・最低は省いてよい (3 段の頃の画面が送ってくる) — 省いたら既定で埋める
 function validatePriorityColors(
   value: unknown,
   ok: (value: unknown) => value is string,
+  fallback: Record<EventPriority, string>,
 ): Record<EventPriority, string> | null {
   if (typeof value !== 'object' || value === null) {
     return null
   }
   const record = value as Record<string, unknown>
-  return PRIORITIES.every((p) => ok(record[p])) ? lower(record) : null
+  const valid = PRIORITY_VALUES.every((p) =>
+    REQUIRED_PRIORITIES.includes(p) ? ok(record[p]) : record[p] === undefined || ok(record[p]),
+  )
+  if (!valid) {
+    return null
+  }
+  return Object.fromEntries(
+    PRIORITY_VALUES.map((p) => [p, record[p] === undefined ? fallback[p] : String(record[p]).toLowerCase()]),
+  ) as Record<EventPriority, string>
 }
 
 // API の入口。知らない値は畳まず断る (送り手が保存できたと思い込まないように)。
-// 色 (colors) のほかは省略してよい。いまの画面は色だけを送る (layout は端末ごと。§1-20)。
-// 前の版の画面は全体を送ってくるので、来た値は検査する (保存しても読む側は使わない)
-export function validateCalendarPrefs(value: unknown): CalendarPrefs | null {
+// 色 (colors) のほかは省略してよい。いまの画面は色と並びを送る (layout は端末ごと。§1-20)。
+// 前の版の画面は全体を送ってくるので、来た値は検査する (保存しても読む側は使わない)。
+// 省いた項目 (並び・最高と最低の色) は base (保存済みの値) のまま — 3 段の頃の画面が
+// 色を保存しても、最高・最低の色と並びは戻らない
+export function validateCalendarPrefs(value: unknown, base: CalendarPrefs = DEFAULT_CALENDAR_PREFS): CalendarPrefs | null {
   if (typeof value !== 'object' || value === null) {
     return null
   }
@@ -155,15 +178,16 @@ export function validateCalendarPrefs(value: unknown): CalendarPrefs | null {
     return null
   }
   const layout = validateLayout(raw)
-  const colors = validatePriorityColors(raw.colors, isHex)
-  if (layout === null || colors === null) {
+  const colors = validatePriorityColors(raw.colors, isHex, base.colors)
+  if (layout === null || colors === null || (raw.daySort !== undefined && !isDaySort(raw.daySort))) {
     return null
   }
+  const daySort = raw.daySort ?? base.daySort
   if (raw.textColors === undefined) {
-    return { ...layout, colors, textColors: DEFAULT_CALENDAR_PREFS.textColors }
+    return { ...layout, colors, textColors: base.textColors, daySort }
   }
-  const textColors = validatePriorityColors(raw.textColors, isTextColor)
-  return textColors === null ? null : { ...layout, colors, textColors }
+  const textColors = validatePriorityColors(raw.textColors, isTextColor, base.textColors)
+  return textColors === null ? null : { ...layout, colors, textColors, daySort }
 }
 
 // 保存値 (JSON 文字列) を畳む。読めない所は既定に寄せる (表示の設定なので
@@ -180,7 +204,7 @@ export function parseCalendarPrefs(raw: string | null): CalendarPrefs {
   const c = record(v.colors)
   const t = record(v.textColors)
   const pick = (from: Record<string, unknown>, ok: (x: unknown) => x is string, fallback: Record<EventPriority, string>) =>
-    Object.fromEntries(PRIORITIES.map((p) => [p, ok(from[p]) ? String(from[p]).toLowerCase() : fallback[p]])) as Record<
+    Object.fromEntries(PRIORITY_VALUES.map((p) => [p, ok(from[p]) ? String(from[p]).toLowerCase() : fallback[p]])) as Record<
       EventPriority,
       string
     >
@@ -191,6 +215,7 @@ export function parseCalendarPrefs(raw: string | null): CalendarPrefs {
     eventsPerDay: isEventsPerDay(v.eventsPerDay) ? v.eventsPerDay : DEFAULT_CALENDAR_PREFS.eventsPerDay,
     colors: pick(c, isHex, DEFAULT_CALENDAR_PREFS.colors),
     textColors: pick(t, isTextColor, DEFAULT_CALENDAR_PREFS.textColors),
+    daySort: isDaySort(v.daySort) ? v.daySort : DEFAULT_CALENDAR_PREFS.daySort,
   }
 }
 

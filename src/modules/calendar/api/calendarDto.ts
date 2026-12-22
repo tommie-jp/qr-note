@@ -1,6 +1,7 @@
 // カレンダーの API が運ぶ形 (docs/126 §1-3)。一覧の ItemDto (本文を丸ごと
 // 運ぶ) は使わず、マス目に要る物だけにする。サーバと端末の両方から読む
 import type { DayEvent } from '../event/monthLayout'
+import { isEventPriority } from '../event/parseEvent'
 
 export type EventDto = DayEvent
 
@@ -19,7 +20,7 @@ export function isEventDto(value: unknown): value is EventDto {
   }
   const v = value as Record<string, unknown>
   return isString(v.itemId) && v.itemId !== '' && isString(v.title) && isIso(v.start) && isIso(v.end) && typeof v.allDay === 'boolean' && (v.done === undefined || typeof v.done === 'boolean') &&
-    (v.priority === undefined || v.priority === 'high' || v.priority === 'normal' || v.priority === 'low') &&
+    (v.priority === undefined || isEventPriority(v.priority)) &&
     (v.order === undefined || v.order === null || typeof v.order === 'number')
 }
 

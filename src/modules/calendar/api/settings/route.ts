@@ -1,5 +1,5 @@
-// GET / PUT /api/calendar/settings (docs/126 §1-12・§1-20)。カレンダーの優先度ごとの色を
-// 利用者ごとに読み書きする。大きさ・余白・予定数は端末ごと (端末の localStorage) で、
+// GET / PUT /api/calendar/settings (docs/126 §1-12・§1-20)。カレンダーの優先度ごとの色と
+// 日の一覧の並びを利用者ごとに読み書きする。大きさ・余白・予定数は端末ごと (端末の localStorage) で、
 // いまの画面は送ってこない (前の版の画面が送る分は検査して保存するが、読む側は使わない)。
 // src/app/api/calendar/settings/route.ts はこれを再輸出するだけ (モジュールの境界)。
 //
@@ -26,8 +26,9 @@ export async function PUT(request: Request): Promise<NextResponse> {
   if (!guard.ok) {
     return guard.response
   }
-  // 知らない値は畳まず断る (validateCalendarPrefs)
-  const prefs = await parseJsonBody(request, validateCalendarPrefs)
+  // 知らない値は畳まず断る (validateCalendarPrefs)。省いた項目は保存済みの値のまま
+  const stored = parseCalendarPrefs(await readUserSetting(guard.user, CALENDAR_PREFS_SETTING_KEY))
+  const prefs = await parseJsonBody(request, (value) => validateCalendarPrefs(value, stored))
   if (!prefs.ok) {
     return prefs.response
   }

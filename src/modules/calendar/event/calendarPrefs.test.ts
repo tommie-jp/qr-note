@@ -23,9 +23,12 @@ describe('parseCalendarPrefs (保存値を畳む)', () => {
       eventSize: 'md',
       sidePadding: 'md',
       eventsPerDay: 5,
-      colors: { high: '#112233', normal: DEFAULT_CALENDAR_PREFS.colors.normal, low: '#abcdef' },
+      // 3 段の頃の保存値。最高・最低は既定の色
+      colors: { ...DEFAULT_CALENDAR_PREFS.colors, high: '#112233', low: '#abcdef' },
       // 前の版の保存値 (文字色を持たない) は自動
-      textColors: { high: 'auto', normal: 'auto', low: 'auto' },
+      textColors: DEFAULT_CALENDAR_PREFS.textColors,
+      // 前の版の保存値 (並びを持たない) は手動
+      daySort: 'manual',
     })
   })
 })
@@ -37,10 +40,31 @@ describe('validateCalendarPrefs (API の入口は畳まず断る)', () => {
       eventSize: 'lg',
       sidePadding: 'none',
       eventsPerDay: 20,
-      colors: { high: '#ff0000', normal: '#00ff00', low: '#0000ff' },
-      textColors: { high: '#ffffff', normal: 'auto', low: '#1f2937' },
+      colors: { highest: '#aa0000', high: '#ff0000', normal: '#00ff00', low: '#0000ff', lowest: '#cccccc' },
+      textColors: { highest: 'auto', high: '#ffffff', normal: 'auto', low: '#1f2937', lowest: 'auto' },
+      daySort: 'priority',
     }
     expect(validateCalendarPrefs(ok)).toEqual(ok)
+  })
+
+  test('3 段の頃の画面の送る色 (最高・最低・並び無し) は通り、省いた所は保存済みの値のまま', () => {
+    const stored = {
+      ...DEFAULT_CALENDAR_PREFS,
+      colors: { ...DEFAULT_CALENDAR_PREFS.colors, highest: '#123456' },
+      daySort: 'priority' as const,
+    }
+    const old = {
+      colors: { high: '#ff0000', normal: '#00ff00', low: '#0000ff' },
+      textColors: { high: 'auto', normal: 'auto', low: 'auto' },
+    }
+    const result = validateCalendarPrefs(old, stored)
+    expect(result?.colors).toEqual({ highest: '#123456', high: '#ff0000', normal: '#00ff00', low: '#0000ff', lowest: DEFAULT_CALENDAR_PREFS.colors.lowest })
+    expect(result?.daySort).toBe('priority')
+  })
+
+  test('知らない並び・最高の読めない色は断る', () => {
+    expect(validateCalendarPrefs({ colors: DEFAULT_CALENDAR_PREFS.colors, daySort: 'tag' })).toBeNull()
+    expect(validateCalendarPrefs({ colors: { ...DEFAULT_CALENDAR_PREFS.colors, highest: 'red' } })).toBeNull()
   })
 
   test('知らない大きさ・色の形・欠けは null', () => {

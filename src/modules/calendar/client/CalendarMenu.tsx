@@ -14,16 +14,12 @@ import {
   TEXT_TEMPLATE_COLORS,
   type CalendarPrefs,
 } from "../event/calendarPrefs";
-import type { EventPriority } from "../event/parseEvent";
+import { EVENT_PRIORITIES, type EventPriority } from "../event/parseEvent";
 import { placeAround, type Placement } from "../event/placePopover";
 import { updateCalendarPrefs, useCalendarPrefs } from "./prefsStore";
 import { useDismissOnOutside } from "./useDismissOnOutside";
 
-const PRIORITY_ROWS: readonly { value: EventPriority; label: string }[] = [
-  { value: "high", label: "高い" },
-  { value: "normal", label: "標準" },
-  { value: "low", label: "低い" },
-];
+const PRIORITY_ROWS = EVENT_PRIORITIES;
 
 const EVENTS_PER_DAY_OPTIONS = Array.from(
   { length: MAX_EVENTS_PER_DAY - MIN_EVENTS_PER_DAY + 1 },

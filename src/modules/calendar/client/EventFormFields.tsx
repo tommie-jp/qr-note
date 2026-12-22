@@ -1,6 +1,6 @@
 "use client";
 
-import type { EventPriority } from "../event/parseEvent";
+import { EVENT_PRIORITIES, type EventPriority } from "../event/parseEvent";
 import type { SaveResult } from "./saveMemo";
 
 // 予定のフォーム (EventForm) の欄。EventForm から分けた (docs/128 §3-3)
@@ -16,11 +16,7 @@ export interface Draft {
 
 export type Status = SaveResult | { kind: "idle" } | { kind: "saving" };
 
-const PRIORITY_OPTIONS: readonly { value: EventPriority; label: string }[] = [
-  { value: "high", label: "高い" },
-  { value: "normal", label: "標準" },
-  { value: "low", label: "低い" },
-];
+const PRIORITY_OPTIONS = EVENT_PRIORITIES;
 
 const FIELD = "min-h-10 rounded border border-gray-300 px-2";
 

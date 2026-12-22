@@ -26,6 +26,7 @@ import { EVENT_TAG, eventOnlyQuery } from '../event/eventScope'
 import { addDays, jstDate, jstParts } from '../event/eventTime'
 import {
   eventPriority,
+  PRIORITY_VALUES,
   isEventDone,
   parseEvent,
   type EventFields,
@@ -291,7 +292,7 @@ const addEvent: McpTool<CalendarToolContext> = {
       date: { type: 'string', description: `日付。${DATE_HINT}` },
       start: { type: 'string', description: `始まり。省くと終日。${TIME_HINT}` },
       end: { type: 'string', description: `終わり。start と同じ日のうち。${TIME_HINT}` },
-      priority: { type: 'string', enum: ['high', 'normal', 'low'], description: '優先度。省くと normal' },
+      priority: { type: 'string', enum: [...PRIORITY_VALUES], description: '優先度 (高い順に highest・high・normal・low・lowest)。省くと normal' },
       notes: { type: 'string', description: '本文に添えるメモ (4000 文字まで)' },
     },
     required: ['title', 'date'],
@@ -432,7 +433,7 @@ const updateEvent: McpTool<CalendarToolContext> = {
       start: { type: 'string', description: `新しい始まり。${TIME_HINT}` },
       end: { type: 'string', description: `新しい終わり。${TIME_HINT}` },
       all_day: { type: 'boolean', description: 'true で終日の予定にする (時刻を外す)' },
-      priority: { type: 'string', enum: ['high', 'normal', 'low'] },
+      priority: { type: 'string', enum: [...PRIORITY_VALUES], description: '高い順に highest・high・normal・low・lowest' },
       done: { type: 'boolean', description: 'true で済みにする (今日の日付で印を付ける)。false で戻す' },
     },
     required: ['itemId'],

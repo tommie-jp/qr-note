@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState, type ReactNode, type RefObject } from "react";
-import type { CalendarPrefs } from "../event/calendarPrefs";
+import type { CalendarPrefs, DaySort } from "../event/calendarPrefs";
+import { groupRange, priorityBreaks } from "../event/daySort";
 import { eventEndLabel, eventTimeLabel, type DayEvent } from "../event/monthLayout";
 import type { TimeRange } from "../event/timeOptions";
 import { DayHeader } from "./DayHeader";
@@ -9,7 +10,7 @@ import { DoneButton, DragHandle, TimeLabel, TitleEditor } from "./DayRowParts";
 import { EventRowMenu } from "./EventRowMenu";
 import { TimePopover } from "./TimePopover";
 import { useTitleLinkClicks } from "./TitleText";
-import { useCalendarPrefs } from "./prefsStore";
+import { currentCalendarPrefs, updateCalendarPrefs, useCalendarPrefs } from "./prefsStore";
 import { useCopyPaste } from "./useCopyPaste";
 import { eventColor } from "./priorityColor";
 import { useEventDrag, moveId, type DragState } from "./useEventDrag";
@@ -27,6 +28,8 @@ export const EVENT_ROW_ATTR = "data-event-row";
 
 // 表の罫線 (docs/126 §1-27)。横の線だけ (一覧の上・行の下)。縦の線は引かない (§1-29)
 const GRID_LINE = "border-gray-300";
+// 優先度順で、優先度の変わる行の上に引く線 (§1-44)。罫線より太く濃く
+const PRIORITY_BREAK = "border-t-[3px] border-t-gray-600";
 
 // 予定のいまの時刻 (パネルの初期値)。終日は null
 function rangeOf(event: DayEvent): TimeRange | null {
@@ -59,6 +62,7 @@ interface EventRowActions {
 }
 
 function makeRowActions({
+  sort,
   shown,
   setTiming,
   setRenaming,
@@ -69,6 +73,7 @@ function makeRowActions({
   reorder,
   toggle,
 }: {
+  sort: DaySort;
   shown: readonly DayEvent[];
   setTiming: (timing: Anchored) => void;
   setRenaming: (itemId: string | null) => void;
@@ -96,10 +101,12 @@ function makeRowActions({
       const anchor = e.currentTarget;
       setMenu((prev) => (prev?.itemId === event.itemId ? null : { itemId: event.itemId, anchor }));
     },
+    // ↑ ↓ も組 (優先度順なら同じ優先度) の中だけ動かす (§1-44)
     step: (event, delta) => {
       const ids = shown.map((x) => x.itemId);
       const to = ids.indexOf(event.itemId) + delta;
-      if (to >= 0 && to < ids.length) {
+      const { first, last } = groupRange(sort, shown, event.itemId);
+      if (to >= first && to <= last) {
         reorder(moveId(ids, event.itemId, to));
       }
     },
@@ -142,6 +149,8 @@ interface EventRowProps {
   event: DayEvent;
   color: ReturnType<typeof eventColor>;
   dragging: boolean;
+  // 上に優先度の境目の線を引く (優先度順のとき。§1-44)
+  breakAbove: boolean;
   inlineEdit: boolean;
   renaming: string | null;
   menuOpen: boolean;
@@ -150,14 +159,15 @@ interface EventRowProps {
 }
 
 // 予定の 1 行 (つまみ・時刻・済み・本体)
-function EventRow({ event, color, dragging, inlineEdit, renaming, menuOpen, actions, renderRow }: EventRowProps) {
+function EventRow({ event, color, dragging, breakAbove, inlineEdit, renaming, menuOpen, actions, renderRow }: EventRowProps) {
   return (
     <li
       data-priority={event.priority ?? "normal"}
+      data-priority-break={breakAbove ? "" : undefined}
       style={color.style}
       // 行の下の罫線。地を白にした行どうしも見分けが付く
       data-dragging={dragging ? "" : undefined}
-      className={`flex items-stretch border-b ${GRID_LINE} ${color.className} ${
+      className={`flex items-stretch border-b ${GRID_LINE} ${breakAbove ? PRIORITY_BREAK : ""} ${color.className} ${
         dragging ? "relative z-10 shadow-lg ring-2 ring-blue-500 ring-inset" : ""
       }`}
       // 題名の文字を押したら、行の動き (フォームを開く) より先に受けて編集にする
@@ -207,6 +217,7 @@ function EventRows({
   rowProps: Pick<EventRowProps, "inlineEdit" | "renaming" | "actions" | "renderRow">;
   menuItemId: string | undefined;
 }) {
+  const breaks = prefs.daySort === "priority" ? priorityBreaks(rows) : null;
   return (
     <ul ref={listRef} className={`border-t ${GRID_LINE}`}>
       {rows.map((event) => (
@@ -214,6 +225,7 @@ function EventRows({
           key={event.itemId}
           event={event}
           color={eventColor(event, prefs)}
+          breakAbove={breaks?.has(event.itemId) === true}
           // 掴んだ印は動き始めてから出す (押しただけならメニュー。§1-38)
           dragging={drag?.id === event.itemId && drag.moved}
           menuOpen={menuItemId === event.itemId}
@@ -294,6 +306,11 @@ function DayEventOverlays({
   );
 }
 
+// 日の一覧の並びを変える (設定に保存。月のマスも同じ並びになる。§1-44)
+function setDaySort(daySort: DaySort): void {
+  updateCalendarPrefs({ ...currentCalendarPrefs(), daySort });
+}
+
 // 一覧の上に開く物の状態。︙ のメニュー (§1-38)・時刻のパネルを開いている予定と押した要素、
 // 題名を直している予定
 function useOpenedParts() {
@@ -334,20 +351,21 @@ export function DayEventList({
   trailing,
   inlineEdit = false,
 }: DayEventListProps) {
-  const { shown, toggle, rename, retime, reorder, move, remove, error } = useEventOverrides(events);
+  const { prefs } = useCalendarPrefs();
+  const sort = prefs.daySort;
+  const { shown, toggle, rename, retime, reorder, move, remove, error } = useEventOverrides(events, sort);
   const rootRef = useRef<HTMLDivElement>(null);
   useTitleLinkClicks(rootRef);
   const listRef = useRef<HTMLUListElement>(null);
   const { menu, setMenu, timing, setTiming, renaming, setRenaming } = useOpenedParts();
   const closeMenu = () => setMenu(null);
   // rows … ドラッグ中は指の位置の並び
-  const { drag, rows, startDrag, isAfterDrag } = useEventDrag({ day, shown, listRef, closeMenu, move, reorder });
-  const { prefs } = useCalendarPrefs();
+  const { drag, rows, startDrag, isAfterDrag } = useEventDrag({ day, sort, shown, listRef, closeMenu, move, reorder });
   const { copy, paste, error: pasteError } = useCopyPaste(day);
-  const actions = makeRowActions({ shown, setTiming, setRenaming, setMenu, isAfterDrag, startDrag, rename, reorder, toggle });
+  const actions = makeRowActions({ sort, shown, setTiming, setRenaming, setMenu, isAfterDrag, startDrag, rename, reorder, toggle });
   return (
     <div ref={rootRef}>
-      <DayHeader day={day} today={today} onAdd={onAdd} onPaste={paste} trailing={trailing} />
+      <DayHeader day={day} today={today} sort={sort} onSort={setDaySort} onAdd={onAdd} onPaste={paste} trailing={trailing} />
       {events.length === 0 ? (
         <p className="px-2 py-2 text-base text-gray-500">{loading ? "読み込み中…" : "予定はありません"}</p>
       ) : (

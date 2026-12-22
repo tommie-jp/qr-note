@@ -88,12 +88,28 @@ export function isEventDone(props: readonly PropEntry[]): boolean {
   return (valueOf(props, 'done') ?? '') !== ''
 }
 
-// 予定の優先度 (`priority=high` / `priority=low`)。書かない・読めない値は標準
-export type EventPriority = 'high' | 'normal' | 'low'
+// 予定の優先度 (`priority=highest` … `priority=lowest`。docs/126 §1-11・§1-43)。
+// 書かない・読めない値は標準。5 段 (2026-12-23 に 3 段から広げた。前の high・low はそのまま読む)
+export type EventPriority = 'highest' | 'high' | 'normal' | 'low' | 'lowest'
+
+// 高い順。フォーム・設定の並び、優先度順の並び (daySort.ts) の順位はこの並び
+export const EVENT_PRIORITIES: readonly { value: EventPriority; label: string }[] = [
+  { value: 'highest', label: '最高' },
+  { value: 'high', label: '高い' },
+  { value: 'normal', label: '標準' },
+  { value: 'low', label: '低い' },
+  { value: 'lowest', label: '最低' },
+]
+
+export const PRIORITY_VALUES: readonly EventPriority[] = EVENT_PRIORITIES.map((p) => p.value)
+
+export function isEventPriority(value: unknown): value is EventPriority {
+  return PRIORITY_VALUES.some((p) => p === value)
+}
 
 export function eventPriority(props: readonly PropEntry[]): EventPriority {
   const value = valueOf(props, 'priority')
-  return value === 'high' || value === 'low' ? value : 'normal'
+  return isEventPriority(value) ? value : 'normal'
 }
 
 // 日の中の並べ替えの番号 (`order=3`。docs/126 §1-15)。1 以上の整数だけ読み、他は null

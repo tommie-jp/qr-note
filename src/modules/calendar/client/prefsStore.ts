@@ -1,7 +1,7 @@
 // カレンダーの表示の設定の端末側の控え (docs/126 §1-12・§1-20)。
 //
 // 色と表示 (layout) で正本の場所が違う:
-//   色 (colors・textColors) … サーバ (user_settings)。端末をまたいで同じ。
+//   色 (colors・textColors)・日の一覧の並び (daySort) … サーバ (user_settings)。端末をまたいで同じ。
 //     読みの順は 端末の写し (localStorage) → API。写しは開いた直後に既定の色が
 //     1 度ちらつかないためだけに使う
 //   表示 (大きさ・余白・予定数) … この端末の localStorage。サーバへは送らない
@@ -59,16 +59,19 @@ function writeLocal(key: string, value: unknown): void {
   }
 }
 
+// サーバに置く項目 (色と並び)
+function syncedOf(prefs: CalendarPrefs) {
+  return { colors: prefs.colors, textColors: prefs.textColors, daySort: prefs.daySort };
+}
+
 function writeCopy(prefs: CalendarPrefs): void {
-  writeLocal(STORAGE_KEY, { colors: prefs.colors, textColors: prefs.textColors });
+  writeLocal(STORAGE_KEY, syncedOf(prefs));
   writeLocal(LAYOUT_KEY, layoutOf(prefs));
 }
 
-// 色だけが変わったか (表示だけの変更はサーバへ送らない)
-function colorsChanged(a: CalendarPrefs, b: CalendarPrefs): boolean {
-  return (
-    JSON.stringify([a.colors, a.textColors]) !== JSON.stringify([b.colors, b.textColors])
-  );
+// サーバに置く項目 (色・並び) が変わったか (表示だけの変更はサーバへ送らない)
+function syncedChanged(a: CalendarPrefs, b: CalendarPrefs): boolean {
+  return JSON.stringify(syncedOf(a)) !== JSON.stringify(syncedOf(b));
 }
 
 // 最初に購読されたとき 1 度だけ: 写しと端末の表示を読み、サーバの色で上書きする
@@ -97,7 +100,7 @@ function start(): void {
       if (saveTimer !== undefined) {
         return;
       }
-      // サーバから採るのは色だけ。表示はこの端末の値を残す
+      // サーバから採るのは色と並びだけ。表示はこの端末の値を残す
       const prefs = { ...parseCalendarPrefs(JSON.stringify(data)), ...layoutOf(state.prefs) };
       writeCopy(prefs);
       emit({ ...state, prefs });
@@ -132,7 +135,7 @@ export function useCalendarPrefs(): PrefsState {
 
 async function save(prefs: CalendarPrefs): Promise<void> {
   try {
-    await apiSend("PUT", SETTINGS_PATH, { colors: prefs.colors, textColors: prefs.textColors });
+    await apiSend("PUT", SETTINGS_PATH, syncedOf(prefs));
     if (state.error !== null) {
       emit({ ...state, error: null });
     }
@@ -144,12 +147,12 @@ async function save(prefs: CalendarPrefs): Promise<void> {
   }
 }
 
-// 設定を変える。画面へはすぐ当て、表示は端末に書き、色はサーバへ少し待ってから送る
+// 設定を変える。画面へはすぐ当て、表示は端末に書き、色と並びはサーバへ少し待ってから送る
 export function updateCalendarPrefs(prefs: CalendarPrefs): void {
   const previous = state.prefs;
   writeCopy(prefs);
   emit({ ...state, prefs });
-  if (!colorsChanged(previous, prefs)) {
+  if (!syncedChanged(previous, prefs)) {
     return;
   }
   clearTimeout(saveTimer);

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { PasteIcon } from "@/components/icons";
+import { DAY_SORTS, type DaySort } from "../event/calendarPrefs";
 import { holidayName } from "../event/holidays";
 import { relativeDayLabel } from "../event/relativeDay";
 
@@ -23,17 +24,60 @@ export function dayTitle(day: string): string {
 const HEADER_BUTTON_CLASS =
   "flex size-7 shrink-0 items-center justify-center rounded bg-white text-lg leading-none font-medium text-emerald-700 active:bg-gray-100";
 
+// 日の一覧の並び (手動・優先度順。docs/126 §1-44)。帯の幅は iPhone で狭いので、
+// 釦を並べず select にする (押すと OS の選択画面が出る)
+function SortSelect({ sort, onSort }: { sort: DaySort; onSort: (sort: DaySort) => void }) {
+  return (
+    <label className="flex h-7 shrink-0 items-center rounded bg-white pl-1 text-sm text-emerald-800">
+      <span aria-hidden="true">⇅</span>
+      <select
+        data-day-sort=""
+        aria-label="並び"
+        value={sort}
+        onChange={(e) => onSort(e.target.value as DaySort)}
+        className="h-7 cursor-pointer appearance-none bg-transparent pr-1 pl-0.5 text-sm text-emerald-800"
+      >
+        {DAY_SORTS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+// コピーした予定をこの日に貼る釦 (§1-40)
+function PasteButton({ onPaste }: { onPaste: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onPaste}
+      aria-label="予定をペースト"
+      title="コピーした予定をこの日に貼る"
+      className={`${HEADER_BUTTON_CLASS} [&_svg]:size-5`}
+    >
+      <PasteIcon />
+    </button>
+  );
+}
+
 // 見出しの帯 (SaiSuke2 と同じ緑)。日付の後ろに「(今日)」「(3日前)」など (docs/126 §1-42)。
-// onPaste があればペーストの釦を「+」の左に出す (予定をコピーしてあるときだけ。§1-40)
+// onPaste があればペーストの釦を「+」の左に出す (予定をコピーしてあるときだけ。§1-40)。
+// 並び (§1-44) はペーストの左
 export function DayHeader({
   day,
   today,
+  sort,
+  onSort,
   onAdd,
   onPaste,
   trailing,
 }: {
   day: string;
   today: string;
+  sort: DaySort;
+  onSort: (sort: DaySort) => void;
   onAdd: (button: HTMLElement) => void;
   onPaste?: () => void;
   trailing?: ReactNode;
@@ -48,17 +92,8 @@ export function DayHeader({
         </span>
         {holiday !== null && <span className="ml-2 text-base">{holiday}</span>}
       </h3>
-      {onPaste !== undefined && (
-        <button
-          type="button"
-          onClick={onPaste}
-          aria-label="予定をペースト"
-          title="コピーした予定をこの日に貼る"
-          className={`${HEADER_BUTTON_CLASS} [&_svg]:size-5`}
-        >
-          <PasteIcon />
-        </button>
-      )}
+      <SortSelect sort={sort} onSort={onSort} />
+      {onPaste !== undefined && <PasteButton onPaste={onPaste} />}
       <button
         type="button"
         onClick={(e) => onAdd(e.currentTarget)}
