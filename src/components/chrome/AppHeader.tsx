@@ -21,6 +21,8 @@ interface AppHeaderProps {
   // ヘッダの QR が指すサイトの URL と、その QR 画像 (data URL)
   siteUrl: string;
   siteQrDataUrl: string;
+  // Claude (MCP) のログに、まだ見ていない大事な出来事がある (メニューに印)
+  mcpAlert: boolean;
 }
 
 // 全ページ共通のヘッダーの帯 (docs/11-アプリ的UIUX計画.md §5・§6)。
@@ -39,6 +41,7 @@ export function AppHeader({
   photoMetaMode,
   siteUrl,
   siteQrDataUrl,
+  mcpAlert,
 }: AppHeaderProps) {
   // ヘッダーの帯の地色。ハンバーガーボタンにも同じ色を渡す — 帯は横スクロール
   // するようになり、貼り付いたままのボタンの下を文字が潜るので、ボタン側にも
@@ -103,6 +106,7 @@ export function AppHeader({
           photoMetaMode={photoMetaMode}
           siteUrl={siteUrl}
           siteQrDataUrl={siteQrDataUrl}
+          mcpAlert={mcpAlert}
         />
         {/* アイコンとバージョンもホームリンクに含める。押せる的が広がるうえ、
             アイコン・サイト名・版が別々の当たり判定に割れるのを避ける

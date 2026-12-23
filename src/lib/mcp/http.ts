@@ -7,7 +7,7 @@
 //
 // 認証は Bearer だけ (lib/oauth/bearer.ts)。無い・切れたトークンは 401 と
 // WWW-Authenticate を返し、Claude はそれを手掛かりに OAuth をやり直す
-import { authenticateBearer } from '../oauth/bearer'
+import { authenticateBearer, readBearerToken } from '../oauth/bearer'
 import { bearerChallenge } from '../oauth/metadata'
 import type { AccessTokenOwner } from '../oauth/store'
 import { readBodyBounded } from '../route/boundedBody'
@@ -31,6 +31,8 @@ export interface McpHttpDeps<Ctx> {
   // enabled で決める)
   readonly urlKey: string
   readonly findAccessToken: (token: string) => Promise<AccessTokenOwner | null>
+  // 付いてきたトークンが通らなかった (記録する)。Bearer の形でなければ null
+  readonly onInvalidToken?: (token: string | null) => Promise<void>
   // トークンの持ち主 (権限) に合わせて、見せるツールと使い方を組む
   readonly open: (owner: AccessTokenOwner) => McpSession<Ctx>
 }
@@ -39,6 +41,8 @@ export interface McpSession<Ctx> {
   readonly tools: readonly McpTool<Ctx>[]
   readonly info: ServerInfo
   readonly context: Ctx
+  // 認証を通った JSON-RPC を 1 通受けた (記録する)
+  readonly received?: (method: string) => Promise<void>
 }
 
 function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
@@ -66,6 +70,11 @@ function hasUnsupportedVersionHeader(request: Request): boolean {
   return version !== null && !(SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(version)
 }
 
+function methodOf(message: unknown): string {
+  const method = typeof message === 'object' && message !== null ? (message as { method?: unknown }).method : null
+  return typeof method === 'string' ? method : ''
+}
+
 export async function handleMcpPost<Ctx>(request: Request, deps: McpHttpDeps<Ctx>): Promise<Response> {
   if (!deps.enabled) {
     return plain(404)
@@ -75,7 +84,11 @@ export async function handleMcpPost<Ctx>(request: Request, deps: McpHttpDeps<Ctx
   }
   const owner = await authenticateBearer(request.headers.get('authorization'), deps.findAccessToken)
   if (owner === null) {
-    const hadToken = request.headers.get('authorization') !== null
+    const authorization = request.headers.get('authorization')
+    const hadToken = authorization !== null
+    if (hadToken) {
+      await deps.onInvalidToken?.(readBearerToken(authorization))
+    }
     return json({ error: 'unauthorized' }, 401, {
       'www-authenticate': bearerChallenge(deps.issuer, deps.urlKey, hadToken ? 'invalid_token' : undefined),
     })
@@ -102,7 +115,8 @@ export async function handleMcpPost<Ctx>(request: Request, deps: McpHttpDeps<Ctx
     }
     return json(response, 400)
   }
-  const { tools, info, context } = deps.open(owner)
+  const { tools, info, context, received } = deps.open(owner)
+  await received?.(methodOf(message))
   const response = await handleMessage(message, tools, info, context)
   return response === null ? plain(202) : json(response, 200)
 }

@@ -47,9 +47,12 @@ export function isMenuOpen(openedOn: OpenedOn, pathname: string | null): boolean
 export function HeaderMenu({
   children,
   bgClass,
+  hasAlert = false,
 }: {
   children: React.ReactNode;
   bgClass: string;
+  // 開かなくても気づけるように、釦に赤い点を付ける
+  hasAlert?: boolean;
 }) {
   const pathname = usePathname();
   const [openedOn, setOpenedOn] = useState<OpenedOn>(null);
@@ -137,6 +140,13 @@ export function HeaderMenu({
         {/* ☰ / ✕ の寸法 (h-[1cap]) とベースライン揃えの理由は
             MenuToggleIcon (icons/header.tsx) の注 */}
         <MenuToggleIcon isOpen={isOpen} />
+        {hasAlert && !isOpen && (
+          <span
+            role="status"
+            aria-label="Claude のログに新着があります"
+            className="absolute top-2 right-0 h-2 w-2 rounded-full bg-red-600"
+          />
+        )}
       </button>
 
       {isOpen &&

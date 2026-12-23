@@ -1,10 +1,12 @@
 // トークンの口 (docs/138-MCP対応計画.md §3-4)。Claude のサーバが直接叩く。
 // 門番 (proxy) は素通しし (lib/oauth/paths.ts)、ここが認可コードと PKCE で確かめる
 import type { NextResponse } from 'next/server'
+import { logTokenFailure, tokenRecorders } from '@/lib/mcp/audit/tokenRecord'
+import { requestIp } from '@/lib/mcp/audit/source'
 import { consumeCode } from '@/lib/oauth/codeStore'
 import { isMcpEnabled } from '@/lib/oauth/config'
 import { oauthDisabled, oauthError } from '@/lib/oauth/responses'
-import { findClient, issueTokens, rotateRefreshToken } from '@/lib/oauth/store'
+import { findClient } from '@/lib/oauth/store'
 import { handleTokenRequest } from '@/lib/oauth/tokenEndpoint'
 import { runCommand } from '@/lib/api/runCommand'
 import { readBodyBounded } from '@/lib/route/boundedBody'
@@ -45,13 +47,17 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (form === null) {
     return oauthError('invalid_request', '本文を読めませんでした')
   }
-  return runCommand('OAuth のトークン発行', () =>
+  const ip = requestIp(request.headers)
+  const response = await runCommand('OAuth のトークン発行', () =>
     handleTokenRequest(form, request.headers.get('authorization'), {
       consumeCode: (code) => consumeCode(code),
       findClient,
-      issueTokens: (grant) => issueTokens(grant),
-      rotateRefreshToken: (token, clientId) => rotateRefreshToken(token, clientId),
+      ...tokenRecorders(ip),
       resourceUrlOf: mcpResourceUrlOf,
     }),
   )
+  if (response.status >= 400) {
+    await logTokenFailure(ip)
+  }
+  return response
 }

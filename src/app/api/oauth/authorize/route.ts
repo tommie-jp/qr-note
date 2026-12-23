@@ -15,7 +15,9 @@
 // 送り先の claude.ai を止める (Chrome はリダイレクト先まで form-action を当てる)
 import type { NextResponse } from 'next/server'
 import { runCommand } from '@/lib/api/runCommand'
-import { checkAuthorizeRequest, redirectWith } from '@/lib/oauth/authorizeRequest'
+import { logMcpEvent } from '@/lib/mcp/audit/eventStore'
+import { requestIp } from '@/lib/mcp/audit/source'
+import { checkAuthorizeRequest, redirectWith, type AuthorizeRequest } from '@/lib/oauth/authorizeRequest'
 import { issueCode } from '@/lib/oauth/codeStore'
 import {
   CONNECT_WINDOW_CLOSED_MESSAGE,
@@ -30,6 +32,41 @@ import { guardRequest } from '@/lib/route/guard'
 import { readJsonObject } from '@/lib/route/parse'
 import { apiFail, apiOk } from '@/lib/route/respond'
 import { mcpResourceUrlOf } from '@/lib/oauth/urlKeyStore'
+
+interface Decision {
+  readonly user: string
+  // 受付を閉じる時刻
+  readonly until: Date
+  readonly allowed: boolean
+  readonly ip: string
+}
+
+// 通った要求に、許可 / 拒否の返事を作る
+async function decide(req: AuthorizeRequest, { user, until, allowed, ip }: Decision): Promise<NextResponse> {
+  if (!isRegisteredInWindow(req.registeredAt, until)) {
+    return apiFail(CONNECT_WINDOW_STALE_CLIENT_MESSAGE, 403)
+  }
+  const consent = { userName: user, ip, clientName: req.clientName }
+  if (!allowed) {
+    await logMcpEvent({ kind: 'consent_deny', ...consent })
+    return apiOk({ redirect: redirectWith(req, oauthIssuer(), { error: 'access_denied' }) })
+  }
+  // 先に受付を使い切る。使えなかったらコードを出さない (もう 1 つの「許可する」が
+  // 先に通った・出してから閉じるのに失敗して受付が開いたまま残る、のどちらも防ぐ)
+  if ((await claimConnectWindow(user)) === null) {
+    return apiFail(CONNECT_WINDOW_CLOSED_MESSAGE, 403)
+  }
+  const code = issueCode({
+    clientId: req.clientId,
+    redirectUri: req.redirectUri,
+    codeChallenge: req.codeChallenge,
+    userName: user,
+    scope: req.scope,
+  })
+  await logMcpEvent({ kind: 'consent_allow', ...consent })
+  console.info(`MCP の接続を許可しました (user=${user}, client=${req.clientName})`)
+  return apiOk({ redirect: redirectWith(req, oauthIssuer(), { code }) })
+}
 
 export async function POST(request: Request): Promise<NextResponse> {
   if (!isMcpEnabled()) {
@@ -60,26 +97,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (!check.ok) {
       return apiFail(check.message, 400)
     }
-    const { request: req } = check
-    if (!isRegisteredInWindow(req.registeredAt, until)) {
-      return apiFail(CONNECT_WINDOW_STALE_CLIENT_MESSAGE, 403)
-    }
-    if (get('decision') !== 'allow') {
-      return apiOk({ redirect: redirectWith(req, oauthIssuer(), { error: 'access_denied' }) })
-    }
-    // 先に受付を使い切る。使えなかったらコードを出さない (もう 1 つの「許可する」が
-    // 先に通った・出してから閉じるのに失敗して受付が開いたまま残る、のどちらも防ぐ)
-    if ((await claimConnectWindow(guard.user)) === null) {
-      return apiFail(CONNECT_WINDOW_CLOSED_MESSAGE, 403)
-    }
-    const code = issueCode({
-      clientId: req.clientId,
-      redirectUri: req.redirectUri,
-      codeChallenge: req.codeChallenge,
-      userName: guard.user,
-      scope: req.scope,
+    return decide(check.request, {
+      user: guard.user,
+      until,
+      allowed: get('decision') === 'allow',
+      ip: requestIp(request.headers),
     })
-    console.info(`MCP の接続を許可しました (user=${guard.user}, client=${req.clientName})`)
-    return apiOk({ redirect: redirectWith(req, oauthIssuer(), { code }) })
   })
 }

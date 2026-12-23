@@ -4,7 +4,7 @@ import { handleMcpMethodNotAllowed, handleMcpPost, type McpHttpDeps } from './ht
 import type { McpTool } from './types'
 
 const ISSUER = 'https://qr.tommie.jp'
-const OWNER: AccessTokenOwner = { userName: 'tommie', clientId: 'c', scope: 'calendar' }
+const OWNER: AccessTokenOwner = { userName: 'tommie', clientId: 'c', scope: 'calendar', grantId: 'g' }
 
 const whoami: McpTool<{ user: string }> = {
   name: 'whoami',
@@ -64,6 +64,32 @@ describe('handleMcpPost', () => {
     )
     expect(response.status).toBe(401)
     expect(response.headers.get('www-authenticate')).toContain('error="invalid_token"')
+  })
+
+  test('通らないトークンは知らせ、トークンが無いだけのときは知らせない', async () => {
+    const onInvalidToken = vi.fn(async () => {})
+
+    await handleMcpPost(post({ jsonrpc: '2.0', id: 1, method: 'ping' }, {}), deps({ onInvalidToken }))
+    expect(onInvalidToken).not.toHaveBeenCalled()
+
+    await handleMcpPost(
+      post({ jsonrpc: '2.0', id: 1, method: 'ping' }, { authorization: 'Bearer bad' }),
+      deps({ onInvalidToken }),
+    )
+    expect(onInvalidToken).toHaveBeenCalledTimes(1)
+    expect(onInvalidToken).toHaveBeenCalledWith('bad')
+  })
+
+  test('認証を通った要求の手続き名を知らせる', async () => {
+    const received = vi.fn(async () => {})
+    const open = deps().open
+
+    await handleMcpPost(
+      post({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
+      deps({ open: (owner) => ({ ...open(owner), received }) }),
+    )
+
+    expect(received).toHaveBeenCalledWith('initialize')
   })
 
   test('セッションの Cookie だけでは通さない', async () => {

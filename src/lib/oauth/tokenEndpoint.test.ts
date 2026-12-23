@@ -17,6 +17,8 @@ const GRANT: CodeGrant = {
 }
 
 const TOKENS: IssuedTokens = {
+  grantId: 'grant-1',
+  userName: 'tommie',
   accessToken: 'access',
   refreshToken: 'refresh',
   expiresInSeconds: 3600,

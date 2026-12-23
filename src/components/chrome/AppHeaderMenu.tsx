@@ -29,7 +29,7 @@ import { TextSizeMenuItem } from "@/components/bottombar/TextSizeMenuItem";
 import { HEADER_MENU_ITEM_CLASS } from "@/components/ui";
 import { isAdminUser } from "@/lib/auth/admin";
 import { isMcpEnabled } from "@/lib/oauth/config";
-import { MCP_SETTINGS_PATH } from "@/lib/oauth/paths";
+import { MCP_LOG_PATH, MCP_SETTINGS_PATH } from "@/lib/oauth/paths";
 import { isPerfLogEnabled } from "@/lib/perf/perfSwitch";
 import { PASSKEY_SETTINGS_PATH } from "@/lib/auth/paths";
 import type { PhotoMetaMode } from "@/lib/prefs/photoMeta";
@@ -46,6 +46,8 @@ interface AppHeaderMenuProps {
   photoMetaMode: PhotoMetaMode;
   siteUrl: string;
   siteQrDataUrl: string;
+  // Claude (MCP) に、まだ見ていない大事な出来事がある (docs/142 §5)
+  mcpAlert: boolean;
 }
 
 // ヘッダーのハンバーガーメニューに畳んだ項目 (docs/11-アプリ的UIUX計画.md §6)。
@@ -62,9 +64,10 @@ export function AppHeaderMenu({
   photoMetaMode,
   siteUrl,
   siteQrDataUrl,
+  mcpAlert,
 }: AppHeaderMenuProps) {
   return (
-    <HeaderMenu bgClass={bgClass}>
+    <HeaderMenu bgClass={bgClass} hasAlert={mcpAlert}>
       <HeaderQrButton qrDataUrl={siteQrDataUrl} url={siteUrl} variant="menu" />
       <a
         href={QR_NOTE_GITHUB_URL}
@@ -189,10 +192,19 @@ export function AppHeaderMenu({
                   新しい接続はここで受付を開いた 10 分の間だけ通るので、
                   ここが接続を足すときの入口になる。MCP を開けていなければ出さない */}
               {isMcpEnabled() && (
-                <Link href={MCP_SETTINGS_PATH} className={HEADER_MENU_ITEM_CLASS}>
-                  <KeyIcon />
-                  Claude との接続
-                </Link>
+                <>
+                  <Link href={MCP_SETTINGS_PATH} className={HEADER_MENU_ITEM_CLASS}>
+                    <KeyIcon />
+                    Claude との接続
+                  </Link>
+                  {/* 接続して来た記録と緊急停止 (docs/142)。印は、新しい接続や
+                      不審な出来事をまだ見ていないとき */}
+                  <Link href={MCP_LOG_PATH} className={HEADER_MENU_ITEM_CLASS}>
+                    <LogIcon />
+                    Claude のログ
+                    {mcpAlert && <span className="ml-1 text-xs font-bold text-red-600">● 新着</span>}
+                  </Link>
+                </>
               )}
               {/* 写真の撮影情報 (docs/113-写真の撮影情報削除計画.md §4)。
                   シークレットの直後に置く — どちらも「他人に何が見えるか」の

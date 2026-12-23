@@ -8,11 +8,14 @@
 import type { NextResponse } from 'next/server'
 import { runCommand } from '@/lib/api/runCommand'
 import { formatJstDateTime } from '@/lib/datetime'
+import { logMcpEvent, pruneMcpEvents } from '@/lib/mcp/audit/eventStore'
+import { requestIp } from '@/lib/mcp/audit/source'
+import { readMcpStopped } from '@/lib/mcp/control/state'
 import { closeConnectWindow, openConnectWindow } from '@/lib/oauth/connectWindowStore'
 import { isMcpEnabled } from '@/lib/oauth/config'
 import { oauthDisabled } from '@/lib/oauth/responses'
 import { guardRecentLogin, guardRequest } from '@/lib/route/guard'
-import { apiOk } from '@/lib/route/respond'
+import { apiFail, apiOk } from '@/lib/route/respond'
 
 export async function POST(request: Request): Promise<NextResponse> {
   if (!isMcpEnabled()) {
@@ -23,6 +26,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     return guard.response
   }
   return runCommand('接続の受付を開く', async () => {
+    if (await readMcpStopped(guard.user)) {
+      return apiFail('MCP を緊急停止しています。停止を解いてから受付を開いてください', 409)
+    }
+    await pruneMcpEvents()
+    await logMcpEvent({ kind: 'window_open', userName: guard.user, ip: requestIp(request.headers) })
     const until = await openConnectWindow(guard.user)
     console.info(`MCP の接続の受付を開きました (user=${guard.user})`)
     // 時刻はここで文字列にして返す (サーバとブラウザで書式がずれないように)
@@ -40,6 +48,7 @@ export async function DELETE(request: Request): Promise<NextResponse> {
   }
   return runCommand('接続の受付を閉じる', async () => {
     await closeConnectWindow(guard.user)
+    await logMcpEvent({ kind: 'window_close', userName: guard.user, ip: requestIp(request.headers) })
     return apiOk({ openUntil: null })
   })
 }

@@ -9,6 +9,8 @@
 // 止める側に倒す操作なので、門はログインと同じ出所だけ (再認証は求めない)
 import type { NextResponse } from 'next/server'
 import { runCommand } from '@/lib/api/runCommand'
+import { logMcpEvent } from '@/lib/mcp/audit/eventStore'
+import { requestIp } from '@/lib/mcp/audit/source'
 import { dropCodesOf } from '@/lib/oauth/codeStore'
 import { closeConnectWindow } from '@/lib/oauth/connectWindowStore'
 import { isMcpEnabled, mcpResourceUrl } from '@/lib/oauth/config'
@@ -31,6 +33,7 @@ export async function DELETE(request: Request): Promise<NextResponse> {
     dropCodesOf(guard.user)
     const revokedTokens = await revokeAllTokens(guard.user)
     const url = mcpResourceUrl(await rotateMcpUrlKey(guard.user))
+    await logMcpEvent({ kind: 'revoke_all', userName: guard.user, ip: requestIp(request.headers) })
     console.info(`MCP の接続をすべて切りました (user=${guard.user}, トークン ${revokedTokens} 件)`)
     return apiOk({ revokedTokens, url })
   })

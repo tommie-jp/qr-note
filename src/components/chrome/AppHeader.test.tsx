@@ -26,6 +26,7 @@ const render = (
       photoMetaMode="strip"
       siteUrl="https://qr.example.jp"
       siteQrDataUrl="data:image/png;base64,AA"
+      mcpAlert={false}
       {...overrides}
     />,
   );

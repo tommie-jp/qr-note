@@ -418,3 +418,29 @@ model OAuthToken {
   @@index([grantId])
   @@map("oauth_tokens")
 }
+
+// MCP の出来事の控え (docs/142)。いつ・どこから・何をしたか。
+//
+// 本文・トークン・URL の鍵は載せない。userName が '' の行は、相手が誰か
+// 分からない出来事 (接続の申し込み・違う URL)。古い行は掃除する (90 日)
+model McpEvent {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userName   String   @map("user_name")
+  kind       String
+  // null = 実行の途中 (書き込みは先に行を置いてから実行する)
+  ok         Boolean?
+  isWrite    Boolean  @default(false) @map("is_write")
+  ip         String   @default("")
+  clientName String?  @map("client_name")
+  grantId    String?  @map("grant_id")
+  tool       String?
+  itemId     String?  @map("item_id")
+  detail     String?
+  // 同じ出来事が続いたら 1 行にまとめて数える
+  count      Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at")
+  lastAt     DateTime @default(now()) @map("last_at")
+
+  @@index([lastAt])
+  @@map("mcp_events")
+}

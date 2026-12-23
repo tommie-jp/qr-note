@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import { PASSKEY_SETTINGS_PATH } from "@/lib/auth/paths";
-import { MCP_SETTINGS_PATH } from "@/lib/oauth/paths";
+import { MCP_LOG_PATH, MCP_SETTINGS_PATH } from "@/lib/oauth/paths";
 import { SECRET_SETTINGS_PATH } from "@/lib/secret/secrets";
 import { AppHeaderMenu } from "./AppHeaderMenu";
 
@@ -19,6 +19,7 @@ const renderItems = (
     photoMetaMode: "strip",
     siteUrl: "https://qr.example.jp",
     siteQrDataUrl: "data:image/png;base64,AA",
+    mcpAlert: false,
     ...overrides,
   });
   const { children } = menu.props as { children: React.ReactNode };
@@ -138,4 +139,20 @@ test("「Claude との接続」は MCP を開けているときだけ出す (デ
   expect(closed).not.toContain(link);
   expect(open).toContain(link);
   expect(demo).not.toContain(link);
+});
+
+test("MCP を開けていれば、接続とログの入口を出し、見ていない出来事に印を付ける", () => {
+  // Arrange
+  vi.stubEnv("MCP_ENABLED", "1");
+  const quiet = renderItems();
+  const alerted = renderItems({ mcpAlert: true });
+  vi.unstubAllEnvs();
+
+  // Assert
+  for (const html of [quiet, alerted]) {
+    expect(html).toContain(`href="${MCP_SETTINGS_PATH}"`);
+    expect(html).toContain(`href="${MCP_LOG_PATH}"`);
+  }
+  expect(quiet).not.toContain("新着");
+  expect(alerted).toContain("新着");
 });

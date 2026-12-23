@@ -1,29 +1,30 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CopyTextButton } from "@/components/CopyTextButton";
+import { ConnectionList, type ConnectionView } from "@/components/oauth/ConnectionList";
+import { PanelError } from "@/components/oauth/PanelError";
+import { useServerState } from "@/components/oauth/useServerState";
 import { fetchEnvelope } from "@/lib/api/envelope";
-import { LOGIN_PATH } from "@/lib/auth/loginRedirect";
-import { MCP_SETTINGS_PATH, OAUTH_CONNECTIONS_PATH, OAUTH_WINDOW_PATH } from "@/lib/oauth/paths";
+import { refreshRouter } from "@/lib/client/navigation";
+import { OAUTH_CONNECTIONS_PATH, OAUTH_WINDOW_PATH } from "@/lib/oauth/paths";
 
 const PRIMARY_BUTTON_CLASS =
   "min-h-11 rounded bg-blue-600 px-4 font-bold text-white hover:bg-blue-700 disabled:opacity-60";
 const PLAIN_BUTTON_CLASS =
   "min-h-11 rounded border border-gray-300 px-4 text-gray-700 hover:bg-gray-50 disabled:opacity-60";
-const DANGER_BUTTON_CLASS =
-  "min-h-11 rounded border border-red-300 px-4 text-red-700 hover:bg-red-50 disabled:opacity-60";
 
 interface PanelProps {
   // 受付を閉じる時刻 (サーバが文字列にした物)。閉じていれば null
   openUntil: string | null;
-  // いまの接続の数
-  connections: number;
+  // いまの接続
+  connections: readonly ConnectionView[];
   // Claude に登録する URL (秘密の鍵つき)
   url: string;
 }
 
-// 接続の受付を開く / 閉じると、いまの接続を全部切る (docs/138-MCP対応計画.md §3-7)。
+// 接続の受付を開く / 閉じると、いまの接続を切る (docs/138-MCP対応計画.md §3-7)。
 //
 // 受付を開くのは「ログインし直して 10 分以内」だけ通る (api/oauth/window)。断られた
 // 文言にはログインし直す導線を添える (components/auth/PasskeyManager.tsx と同じ)
@@ -42,11 +43,12 @@ export function ConnectWindowPanel(props: PanelProps) {
       <UrlSection
         url={panel.url}
         isBusy={panel.isBusy}
-        onRenew={panel.connections === 0 ? panel.renewUrl : null}
+        onRenew={panel.connections.length === 0 ? panel.renewUrl : null}
       />
-      <ConnectionsSection
+      <ConnectionList
         connections={panel.connections}
         isBusy={panel.isBusy}
+        onRevoke={panel.revokeOne}
         onRevokeAll={panel.revokeAll}
       />
       {panel.error !== null && <PanelError message={panel.error} />}
@@ -72,11 +74,17 @@ async function cutAllConnections(question: string): Promise<string | null> {
   return data.url;
 }
 
-// 状態と 3 つの操作。操作の間は釦を止め、失敗は文言にして出す
-function useConnectWindow(initial: PanelProps) {
-  const [openUntil, setOpenUntil] = useState(initial.openUntil);
-  const [connections, setConnections] = useState(initial.connections);
-  const [url, setUrl] = useState(initial.url);
+// 接続を 1 つ切る。やめたら false
+async function cutOneConnection(connection: ConnectionView): Promise<boolean> {
+  if (!window.confirm(`「${connection.clientName}」の接続を切りますか?`)) {
+    return false;
+  }
+  await fetchEnvelope(`${OAUTH_CONNECTIONS_PATH}/${connection.grantId}`, { method: "DELETE" });
+  return true;
+}
+
+// 失敗を文言にして出し、操作の間は釦を止める
+function useBusyAction() {
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -94,6 +102,18 @@ function useConnectWindow(initial: PanelProps) {
     }
   }
 
+  return { isBusy, error, notice, setNotice, run };
+}
+
+// 状態と操作
+function useConnectWindow(initial: PanelProps) {
+  const router = useRouter();
+  // 緊急停止は別の部品の操作で受付を閉じる。描き直しで届いた値に合わせる
+  const [openUntil, setOpenUntil] = useServerState(initial.openUntil);
+  const [connections, setConnections] = useServerState(initial.connections);
+  const [url, setUrl] = useServerState(initial.url);
+  const { isBusy, error, notice, setNotice, run } = useBusyAction();
+
   const openWindow = () =>
     run(async () => {
       const data = await fetchEnvelope<{ openUntil?: unknown }>(OAUTH_WINDOW_PATH, { method: "POST" });
@@ -101,12 +121,15 @@ function useConnectWindow(initial: PanelProps) {
         throw new Error("受付を開けませんでした");
       }
       setOpenUntil(data.openUntil);
+      // 同じ画面の記録にも出す。サーバの値を今の値に合わせておくと、次に変わったとき気づける
+      refreshRouter(router);
     });
 
   const closeWindow = () =>
     run(async () => {
       await fetchEnvelope(OAUTH_WINDOW_PATH, { method: "DELETE" });
       setOpenUntil(null);
+      refreshRouter(router);
     });
 
   // 「切る」と「URL を作り直す」は同じ口。聞き方と知らせだけが違う
@@ -118,13 +141,22 @@ function useConnectWindow(initial: PanelProps) {
       }
       setUrl(nextUrl);
       setOpenUntil(null);
-      setConnections(0);
+      setConnections([]);
       setNotice(done);
+      refreshRouter(router);
+    });
+  const revokeOne = (connection: ConnectionView) =>
+    run(async () => {
+      if (await cutOneConnection(connection)) {
+        setConnections((all) => all.filter((one) => one.grantId !== connection.grantId));
+        setNotice("接続を切りました。");
+        refreshRouter(router);
+      }
     });
   const revokeAll = () => cut(CUT_QUESTION, "接続をすべて切り、URL を作り直しました。");
   const renewUrl = () => cut(RENEW_QUESTION, "URL を作り直しました。");
 
-  return { openUntil, connections, url, isBusy, error, notice, openWindow, closeWindow, revokeAll, renewUrl };
+  return { openUntil, connections, url, isBusy, error, notice, openWindow, closeWindow, revokeOne, revokeAll, renewUrl };
 }
 
 function WindowSection({
@@ -189,48 +221,5 @@ function UrlSection({
         </button>
       )}
     </section>
-  );
-}
-
-function ConnectionsSection({
-  connections,
-  isBusy,
-  onRevokeAll,
-}: {
-  connections: number;
-  isBusy: boolean;
-  onRevokeAll: () => void;
-}) {
-  return (
-    <section className="space-y-3">
-      <h2 className="font-bold">いまの接続</h2>
-      <p className="text-gray-700">
-        {connections === 0 ? "接続はありません。" : `${connections} 件の接続があります。`}
-      </p>
-      {connections > 0 && (
-        <button type="button" onClick={onRevokeAll} disabled={isBusy} className={DANGER_BUTTON_CLASS}>
-          すべての接続を切る
-        </button>
-      )}
-    </section>
-  );
-}
-
-// 「ログインし直して 10 分以内」で断られたときは、ログインし直す導線を添える。
-// ログイン後はこの画面へ戻る (next)
-function PanelError({ message }: { message: string }) {
-  const reloginHref = `${LOGIN_PATH}?next=${encodeURIComponent(MCP_SETTINGS_PATH)}`;
-  return (
-    <p className="text-red-600">
-      {message}
-      {message.includes("ログインし直") && (
-        <>
-          {" "}
-          <Link href={reloginHref} className="underline">
-            ログインし直す
-          </Link>
-        </>
-      )}
-    </p>
   );
 }

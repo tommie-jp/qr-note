@@ -15,6 +15,8 @@ import { loadPhotoMetaMode } from "@/lib/prefs/photoMetaStore";
 import { demoLoginHintEnv, isDemoMode, isProductionEnv } from "@/lib/appEnv";
 import { currentUser } from "@/lib/auth/session";
 import { isPerfLogEnabled } from "@/lib/perf/perfSwitch";
+import { hasMcpAlert } from "@/lib/mcp/audit/view";
+import { isMcpEnabled } from "@/lib/oauth/config";
 import { qrBaseUrl } from "@/lib/site";
 import { CONTENT_WIDTH_CLASS } from "@/components/ui";
 import { NONCE_HEADER } from "@/lib/security/csp";
@@ -61,9 +63,13 @@ export default async function RootLayout({
   // 写真の撮影情報を消すか (docs/113-写真の撮影情報削除計画.md) もメニューの行が
   // 今の値を出すためにここで読む。どちらも user_settings の 1 行なので並べて引く。
   // 未ログイン・デモは DB を引かない (loadPhotoMetaMode が畳む)
-  const [rowTintId, photoMetaMode] = await Promise.all([
+  //
+  // Claude (MCP) に見ていない大事な出来事があるか (docs/142 §5) もここで引く。
+  // MCP を開けていないとき・未ログイン・デモは引かない
+  const [rowTintId, photoMetaMode, mcpAlert] = await Promise.all([
     loadRowTintId(user),
     loadPhotoMetaMode(user),
+    user !== null && isMcpEnabled() ? hasMcpAlert(user) : false,
   ]);
 
   // 非本番は画面全体をピンクに塗る。Tailwind はソース中のクラス名を文字列として
@@ -116,6 +122,7 @@ export default async function RootLayout({
             photoMetaMode={photoMetaMode}
             siteUrl={siteUrl}
             siteQrDataUrl={siteQrDataUrl}
+            mcpAlert={mcpAlert}
           />
           {/* デモの常時バナー (docs/38-デモモード計画.md §6)。ヘッダ直後に置く。
               ログイン案内 (docs/39 §4) は env をここで読んで props で降ろす
