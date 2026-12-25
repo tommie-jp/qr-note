@@ -8,6 +8,9 @@
 // (端末が immutable で覚えた /api/circuits/svg/<hash> は前の SVG のままだが、
 // 見た目は同じ)。
 //
+// 字体を @import する行は飛ばす。TeX で描いていた頃の控えで、もう引かれず、
+// 安全検査も通らない (docs/91 の 2026-12-26 の追記)。
+//
 // 使い方: npx tsx --conditions=react-server scripts/optimizeCircuitSvgs.ts
 //   (本番へは doDeploy.sh の手順 6 が SSH トンネル経由で流す)
 import 'dotenv/config'
@@ -25,7 +28,7 @@ async function main(): Promise<void> {
   for (;;) {
     const rows = await prisma.$queryRaw<{ hash: string; svg: string }[]>`
       SELECT hash, svg FROM circuit_svgs
-      WHERE svg ~ ${UNOPTIMIZED_SVG_PATTERN} AND hash > ${after}
+      WHERE svg ~ ${UNOPTIMIZED_SVG_PATTERN} AND position('@import' in svg) = 0 AND hash > ${after}
       ORDER BY hash
       LIMIT ${BATCH}
     `
