@@ -1,7 +1,7 @@
 // フェンスの抽出が、描画の parser (remark-gfm あり) と抽出用の parser
 // (remark-gfm なし) で全ノート一致するかを確かめる (docs/122 §2)。読むだけ。
 //
-// 回路 (circuit・circuitikz) に限らず、全言語のフェンスの「言語と中身」の並びを
+// 回路 (circuit) に限らず、全言語のフェンスの「言語と中身」の並びを
 // 比べる (matrix・health も同じ抽出の道を通るため)。1 件でも違えば終了コード 1。
 //
 // 使い方: npx tsx --conditions=react-server scripts/checkFenceParsers.ts

@@ -17,15 +17,13 @@
 //      出力は解析した木から作る (検査した物と出す物を同じにする)
 //   2. CSS の外部参照の見逃し。`url(` と `@import "…"` の形しか見ておらず、
 //      `image-set(…)`・CSS エスケープ (`u\72l`)・`@\69mport` が通り、
-//      \special{dvisvgm:raw …} 経由で読者のブラウザから外へ取りに行けた
+//      読者のブラウザから外へ取りに行けた
 // 解析は依存にある fast-xml-parser (純 JS。Node とブラウザの両方で動く)
 
 import { XMLBuilder, XMLParser, XMLValidator } from 'fast-xml-parser'
 import { CircuitRenderError } from '../circuit/renderError'
 
-// TikZJax が実際に出力する要素。多様な回路 (抵抗・トランジスタ・op-amp・
-// ダイオード・接地) で調べたところ svg / g / defs / style / path / text の
-// 6 種類しか現れないが、図形系は将来出てき得るので少し広めに許す。
+// 図として許す要素。図形系は将来出てき得るので少し広めに許す。
 // 板の 2 つが出すのは svg / g / rect / circle / line / path / text だけで、
 // どれもこの中に入る (実測 2026-09-21)
 const ALLOWED_ELEMENTS = new Set([
@@ -34,9 +32,6 @@ const ALLOWED_ELEMENTS = new Set([
   'clippath', 'mask', 'lineargradient', 'radialgradient', 'stop', 'marker',
   'pattern', 'title', 'desc',
 ])
-
-// style の @import で参照してよい唯一の URL (自前配信のフォント)
-const ALLOWED_URL = '/tikzjax/fonts.css'
 
 // fast-xml-parser (preserveOrder) の木の鍵
 const TEXT = '#text'
@@ -203,9 +198,9 @@ function checkAttribute(attribute: string, value: string): void {
 //   image-set("https://…")   … url() を使わずに取りに行く
 //   u\72l(https://…)          … CSS のエスケープで url を隠す
 //   @\69mport "…"             … 同じく @import を隠す
-// エスケープ (バックスラッシュ) は、正当な出力 (dvisvgm・vendor の板と計器) が
-// 使わないので丸ごと断る。許すのは字体の @import 1 本 (docs/124 §1) と、
-// 文書内参照の url(#…) だけ
+// エスケープ (バックスラッシュ) は、正当な出力 (vendor の回路図・板・計器) が
+// 使わないので丸ごと断る。許すのは文書内参照の url(#…) だけ。@import は
+// 形を問わず断る
 function checkCss(css: string): void {
   if (css.includes('\\')) {
     fail('SVG の CSS にエスケープが含まれていました')
@@ -214,17 +209,13 @@ function checkCss(css: string): void {
     fail('SVG の CSS に外部を読む書き方が含まれていました')
   }
   for (const [, url] of css.matchAll(/url\(\s*['"]?([^'")]*)/gi)) {
-    if (url.trim() !== ALLOWED_URL && !url.startsWith('#')) {
+    if (!url.startsWith('#')) {
       fail(`想定外の SVG 参照 url(${url}) が含まれていました`)
     }
   }
-  // url() を使わない @import ("…" の書き方) も外を読みに行ける。@import は
-  // 字体の CSS を url() で読むものだけを許す (docs/124 §1。口から直に開くと
-  // CSP が止めるが、画像表示のタイルはページに埋め込むのでこちらで断る)
-  for (const [statement] of css.matchAll(/@import[^;]*/gi)) {
-    const target = /^@import\s+url\(\s*['"]?([^'")]*)['"]?\s*\)\s*$/i.exec(statement.trim())?.[1]
-    if (target?.trim() !== ALLOWED_URL) {
-      fail(`想定外の SVG の読み込み ${statement.trim()} が含まれていました`)
-    }
+  // url() を使わない @import ("…" の書き方) も外を読みに行ける
+  const [statement] = /@import[^;]*/i.exec(css) ?? []
+  if (statement !== undefined) {
+    fail(`想定外の SVG の読み込み ${statement.trim()} が含まれていました`)
   }
 }

@@ -27,7 +27,7 @@ const legacyParser = () =>
 // ページ分割・チェック・フェンス抽出が読むノード (水平線・listItem・code・定義)
 const TRICKY_NOTES: Record<string, string> = {
   'リストの中のフェンス':
-    '1. 手順\n\n    ```circuitikz\n    \\draw (0,0) to[R] (2,0);\n    ```\n2. つぎ\n',
+    '1. 手順\n\n    ```circuit\n    parts: []\n    ```\n2. つぎ\n',
   '折りたたみと知らない囲い':
     ':::details[まとめ]\n本文\n\n---\n\n:::\n\n:::foo\n**太字**\n:::\n\n型:int 12:30:45 ::note[x]\n',
   '閉じていない折りたたみ': ':::details\n中身\n\n- [ ] a\n',

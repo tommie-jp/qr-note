@@ -58,14 +58,13 @@ test("QR Note 自身の版を出す", () => {
   expect(html()).toContain(`v${pkg.version}`);
 });
 
-// 第三者ライセンスの一覧 (ビルド時に生成) と、同梱しているモデル・フォント。
+// 第三者ライセンスの一覧 (ビルド時に生成) と、同梱しているモデル。
 // ブラウザへ配っているので、ライセンス上の表記が要る
-test("第三者ライセンスの一覧へのリンクと、モデル・フォントの表記を出す", () => {
+test("第三者ライセンスの一覧へのリンクと、モデルの表記を出す", () => {
   const out = html();
   expect(out).toContain('href="/third-party-licenses.txt"');
   expect(out).toContain("PP-OCRv5");
   expect(out).toContain("DINOv2");
-  expect(out).toContain("BaKoMa");
   expect(out).toContain("Apache-2.0");
 });
 

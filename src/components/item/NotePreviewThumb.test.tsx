@@ -46,8 +46,8 @@ test("mermaid フェンスはプレースホルダにする (描画中スピナ�
   expect(html).not.toContain("<code");
 });
 
-test("circuitikz フェンスもプレースホルダにする (未描画の図の受け皿)", () => {
-  const html = render("```circuitikz\n\\draw (0,0) to[R] (2,0);\n```");
+test("circuit フェンスもプレースホルダにする (未描画の図の受け皿)", () => {
+  const html = render("```circuit\nparts: []\n```");
   expect(html).toContain("fence-placeholder");
   expect(html).not.toContain("<code");
 });
@@ -132,7 +132,7 @@ test("画像も回路図も無いノートだけプレビューを作る", () =>
     [
       item("1", "文字だけのノート"),
       item("2", `写真\n![](/api/images/${IMAGE})`),
-      item("3", "```circuitikz\n\\draw;\n```"),
+      item("3", "```circuit\nparts: []\n```"),
       item("5", ""),
     ],
     { "3": ["<svg/>"] },
@@ -143,7 +143,7 @@ test("画像も回路図も無いノートだけプレビューを作る", () =>
 
 test("回路図サムネが未描画のノートにはプレビューを作る (受け皿)", () => {
   const previews = buildNotePreviews(
-    [item("3", "説明\n```circuitikz\n\\draw;\n```")],
+    [item("3", "説明\n```circuit\nparts: []\n```")],
     {},
     "lg",
   );

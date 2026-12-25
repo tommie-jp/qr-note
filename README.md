@@ -19,7 +19,7 @@ QR シールで電子部品を管理する様子を実際に触れます。タ�
 <!-- markdownlint-disable MD013 MD033 -->
 <p>
   <img src="docs/assets/hero-search.png" width="230" alt="タグ検索と特性表">
-  <img src="docs/assets/hero-circuit.png" width="230" alt="回路図 (CircuiTikZ)">
+  <img src="docs/assets/hero-circuit.png" width="230" alt="回路図">
   <img src="docs/assets/hero-print.png" width="230" alt="QR シール印刷">
 </p>
 <!-- markdownlint-enable MD013 MD033 -->
@@ -39,7 +39,7 @@ QR シールで電子部品を管理する様子を実際に触れます。タ�
 | --- | --- | --- |
 | ノート | Markdown 本文、タグ `#tag`、プロパティ `hFE=208`、画像・動画・音声の添付、ページ分け、タスクリスト | [docs/メモ記法.md](docs/メモ記法.md) |
 | 検索 | 全文検索 (PGroonga)。AND / OR / NOT・括弧・タグ・`is:todo`、登録順 / 更新順 / アクセス順 / タイトル順 | [docs/05-全文検索の使い方.md](docs/05-全文検索の使い方.md) |
-| 電子工作の記法 | CircuiTikZ と YAML の回路図、ブレッドボード・ユニバーサル基板の実体配線図、VNA・オシロ・スペアナ・ロジアナの画面、x-y グラフ、銅張り基板の寸法図 | [docs/91](docs/91-回路YAMLフェンス計画.md)・[97](docs/97-実体配線図フェンス計画.md)・[103](docs/103-計器の画面と寸法図フェンス計画.md) |
+| 電子工作の記法 | YAML の回路図、ブレッドボード・ユニバーサル基板の実体配線図、VNA・オシロ・スペアナ・ロジアナの画面、x-y グラフ、銅張り基板の寸法図 | [docs/91](docs/91-回路YAMLフェンス計画.md)・[97](docs/97-実体配線図フェンス計画.md)・[103](docs/103-計器の画面と寸法図フェンス計画.md) |
 | 学習の記法 | 数式 (KaTeX)、mermaid、問題 (quiz)、答え隠し、学習状況の表 (matrix)、日々の記録のグラフ (health)、単語の読み上げ | [docs/58](docs/58-CBT問題集計画.md)・[77](docs/77-進捗マトリックス計画.md)・[83](docs/83-健康管理フェンス計画.md) |
 | スキャン | QR・JAN・ISBN の読み取り。JAN は Yahoo!ショッピング、ISBN は openBD・NDL・楽天ブックスから書誌と書影を引く | [docs/09](docs/09-スキャン計画.md)・[13](docs/13-書誌自動取得計画.md)・[14](docs/14-JAN商品情報取得計画.md) |
 | 画像 | OCR (端末内で実行)、お絵かき、画像の類似検索、回転、動画のアニメサムネ | [docs/24](docs/24-画像OCR計画.md)・[25](docs/25-画像検索計画.md)・[34](docs/34-お絵かき計画.md) |

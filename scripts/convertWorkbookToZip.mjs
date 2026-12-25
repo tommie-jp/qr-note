@@ -48,7 +48,7 @@ if (!root || !book || !outPath) {
 }
 
 const SUPPORTED = new Set([
-  'circuit', 'circuitikz', 'breadboard', 'bread', 'perfboard', 'perf',
+  'circuit', 'breadboard', 'bread', 'perfboard', 'perf',
   'vna', 'scope', 'spectrum', 'graph', 'logic', 'copper', 'mermaid',
 ])
 const ALIASES = new Map([['bread', 'breadboard'], ['perf', 'perfboard']])

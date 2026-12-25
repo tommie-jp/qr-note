@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { circuitHash } from '@/lib/circuit/hash'
 
 // 同期の口の中身 (docs/65 §3-1・docs/124 §4)。DB だけを差し替え、全件と差分の
 // 取り合わせ (どのノートの本文・どの図を運ぶか) を固定する
@@ -18,8 +17,9 @@ vi.mock('@/lib/db', () => ({
 }))
 
 const { loadOfflineSyncDelta, loadOfflineSyncPayload } = await import('./syncItems')
+const { circuitYamlHash } = await import('@/lib/circuit/yaml')
 
-const fence = (source: string) => `\`\`\`circuitikz\n${source}\n\`\`\``
+const fence = (source: string) => `\`\`\`circuit\n${source}\n\`\`\``
 const row = (itemId: string, updatedAt: string, memo: string) => ({
   itemId,
   memo,
@@ -44,10 +44,10 @@ beforeEach(() => {
     row('old', '2026-10-01T00:00:00.000Z', `古い\n${fence('B')}\n${fence('C')}`),
   ]
   mocks.svgs = [
-    { hash: circuitHash('A'), svg: '<svg id="a"/>', createdAt: new Date('2026-09-01T00:00:00.000Z') },
-    { hash: circuitHash('B'), svg: '<svg id="b"/>', createdAt: new Date('2026-09-01T00:00:00.000Z') },
+    { hash: circuitYamlHash('A'), svg: '<svg id="a"/>', createdAt: new Date('2026-09-01T00:00:00.000Z') },
+    { hash: circuitYamlHash('B'), svg: '<svg id="b"/>', createdAt: new Date('2026-09-01T00:00:00.000Z') },
     // C は起点の後に描けた (古いノートの図)
-    { hash: circuitHash('C'), svg: '<svg id="c"/>', createdAt: new Date('2026-10-30T12:10:00.000Z') },
+    { hash: circuitYamlHash('C'), svg: '<svg id="c"/>', createdAt: new Date('2026-10-30T12:10:00.000Z') },
   ]
 })
 
@@ -58,7 +58,7 @@ describe('loadOfflineSyncPayload (全件)', () => {
 
     // Assert
     expect(payload.items.map((i) => i.itemId)).toEqual(['new', 'old'])
-    expect(payload.circuits.map((c) => c.hash)).toEqual([circuitHash('A'), circuitHash('B'), circuitHash('C')])
+    expect(payload.circuits.map((c) => c.hash)).toEqual([circuitYamlHash('A'), circuitYamlHash('B'), circuitYamlHash('C')])
     expect(payload.circuits[0]).not.toHaveProperty('createdAt')
     expect(Date.parse(payload.cursor ?? '')).toBeLessThanOrEqual(Date.parse(payload.syncedAt))
   })
@@ -83,8 +83,8 @@ describe('loadOfflineSyncDelta (差分)', () => {
     const delta = await loadOfflineSyncDelta(SINCE)
 
     // Assert: A は new の図、C は描けたばかり。B は古いノートの古い図なので運ばない
-    expect(delta.circuits.map((c) => c.hash)).toEqual([circuitHash('A'), circuitHash('C')])
-    expect(delta.circuitHashes).toEqual([circuitHash('A'), circuitHash('B'), circuitHash('C')])
+    expect(delta.circuits.map((c) => c.hash)).toEqual([circuitYamlHash('A'), circuitYamlHash('C')])
+    expect(delta.circuitHashes).toEqual([circuitYamlHash('A'), circuitYamlHash('B'), circuitYamlHash('C')])
   })
 
   test('起点の少し前 (10 秒以内) に書き換わったノートも運ぶ (時計のずれを吸う)', async () => {

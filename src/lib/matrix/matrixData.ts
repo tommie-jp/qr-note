@@ -53,7 +53,7 @@ export type MatrixResult =
 export type MatrixMap = ReadonlyMap<string, MatrixResult>
 
 // 本文から ```matrix フェンスの中身を重複なしで取り出す。
-// 正規表現ではなく remark で解析するのは extractCircuitSources と同じ理由
+// 正規表現ではなく remark で解析するのは extractCircuitFences と同じ理由
 // (react-markdown 側の解釈とズレると、集計済みの表を引けない)
 export function extractMatrixSources(markdown: string): string[] {
   // 中身が空でも表は作れる (検索式なし = チェックを持つ全ノート) ので、

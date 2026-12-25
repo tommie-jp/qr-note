@@ -55,11 +55,17 @@ describe('CSS の外部参照 (b)', () => {
     ).toThrow(/SVG の CSS にエスケープ/)
   })
 
-  test('字体の @import と文書内の url(#…) は通す', () => {
-    const inner =
-      '<style>@import url(/tikzjax/fonts.css);</style><rect style="fill:url(#grad)" width="1"/>'
+  test('文書内の url(#…) は通す', () => {
+    const inner = '<style>.a{fill:none}</style><rect style="fill:url(#grad)" width="1"/>'
     expect(assertSafeSvg(SVG(inner))).toBe(SVG(inner))
   })
+
+  test.each(['@import url(/tikzjax/fonts.css);', '@import "/x.css";', '@IMPORT url(#a);'])(
+    '<style> の @import は行き先を問わず断る: %s',
+    (css) => {
+      expect(() => assertSafeSvg(SVG(`<style>${css}</style>`))).toThrow(/想定外の SVG/)
+    },
+  )
 
   test('<style> の外部 url は今までどおり断る', () => {
     expect(() =>

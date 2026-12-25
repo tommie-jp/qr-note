@@ -28,7 +28,7 @@ export interface PublicCheckable {
 export function isPublicItem<T extends PublicCheckable>(item: T | null): item is T {
   // デモインスタンスでは公開を一切認めない (docs/38-デモモード計画.md §3)。
   // ここが公開判定の正本なので、未ログイン閲覧の口 (item/print ページ・公開画像の
-  // 配信・公開ノート閲覧で起動する TeX 子プロセス) がまとめて閉じる。再シードの
+  // 配信・公開ノートの回路図の描画) がまとめて閉じる。再シードの
   // 種を本番 dump から作って public_at 付きの行が紛れても、ここ 1 箇所で塞がる。
   if (isDemoMode()) {
     return false

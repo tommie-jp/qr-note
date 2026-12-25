@@ -32,16 +32,11 @@ describe("drawableFence", () => {
     expect(drawableFence(MERMAID)).toEqual({ kind: "mermaid", code: "graph TD;\n  A-->B;" });
   });
 
-  test("circuitikz も対象 (描くのはサーバ)", () => {
-    expect(drawableFence("```circuitikz\n\\draw;\n```")).toEqual({
-      kind: "circuitikz",
-      code: "\\draw;",
-    });
+  test("旧記法の circuitikz は描かない (コードブロックのまま)", () => {
+    expect(drawableFence("```circuitikz\n\\draw;\n```")).toBeNull();
   });
 
-  // 回路フェンスは 2 つ (docs/91)。種類が言語名そのものなので、
-  // 控えの鍵 (kind:code) も自然に分かれる
-  test("circuit (YAML) も対象", () => {
+  test("circuit も対象 (描くのはサーバ)", () => {
     expect(drawableFence("```circuit\nparts:\n  R1: resistor 1,1 3,1\n```")).toEqual({
       kind: "circuit",
       code: "parts:\n  R1: resistor 1,1 3,1",
@@ -103,8 +98,8 @@ describe("buildFenceBlocks", () => {
     expect(foldedCount(MERMAID, MERMAID.length)).toBe(0);
   });
 
-  test("circuitikz も畳む (中身はサーバから受け取る)", () => {
-    const doc = "```circuitikz\n\\draw;\n```\n\nあと";
+  test("circuit も畳む (中身はサーバから受け取る)", () => {
+    const doc = "```circuit\nparts: []\n```\n\nあと";
     expect(foldedCount(doc, doc.length)).toBe(1);
   });
 

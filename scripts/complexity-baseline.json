@@ -1,7 +1,7 @@
 {
   "circular": 0,
   "totals": {
-    "max-lines-per-function": 119,
+    "max-lines-per-function": 116,
     "complexity": 14,
     "max-depth": 0,
     "max-params": 1,
@@ -18,9 +18,6 @@
       "max-lines-per-function": 1
     },
     "src/app/api/images/[name]/route.ts": {
-      "max-lines-per-function": 1
-    },
-    "src/app/api/images/route.ts": {
       "max-lines-per-function": 1
     },
     "src/app/api/import/route.ts": {
@@ -286,9 +283,6 @@
     },
     "src/lib/attachments/restore.ts": {
       "complexity": 1
-    },
-    "src/lib/circuit/circuitikz.ts": {
-      "max-lines-per-function": 2
     },
     "src/lib/client/resourceCache.ts": {
       "max-lines-per-function": 2

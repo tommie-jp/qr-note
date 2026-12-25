@@ -2,19 +2,19 @@
 # 重い処理のピークメモリを測る (docs/127 §3)。
 #
 # 処理ごとに新しいプロセスで scripts/peakMemoryTask.ts を流し、/usr/bin/time -v の
-# 「Maximum resident set size」を取る。これは子孫 (TeX の描画プロセス) まで含めた
+# 「Maximum resident set size」を取る。これは子孫まで含めた
 # 一番大きなプロセスの値。各処理を RUNS 回流して中央値・最小・最大を出す。
 #
 #   ./scripts/profilePeakMemory.sh [出力先.json] [回数]
 #
-# 本番では流さない (TeX は 1 本で約 400MB。同居のコンテナを圧迫する)。
+# 本番では流さない (同居のコンテナを圧迫する)。
 # 本番の余裕は、ここの値とベンチ画面の cgroup の平常値から見積もる
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 OUT="${1:-perf-baseline/peak-memory.json}"
 RUNS="${2:-5}"
-TASKS=(noop parse thumb tex zip)
+TASKS=(noop parse thumb zip)
 
 mkdir -p "$(dirname "$OUT")"
 tmp="$(mktemp -d)"

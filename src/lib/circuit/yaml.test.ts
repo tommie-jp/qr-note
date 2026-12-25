@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 // DB だけを差し替えて、compile → 仕上げ → キャッシュの分岐を見る。
-// circuit-fence は本物を使う (同期の純関数で TeX も起動しない。差し替えると
+// circuit-fence は本物を使う (同期の純関数。差し替えると
 // 「どの版でどう返るか」というこの層の要点が見えなくなる)
 const findUnique = vi.fn()
 const create = vi.fn()
@@ -37,7 +37,7 @@ describe('renderCircuitYaml', () => {
     // 仕上げが当たっている: 刻印 (markSvg) と、地の文字色への塗り替え
     expect(svg).toContain('data-circuit-fence=')
     expect(svg).toContain('currentColor')
-    // TeX の字体は要らない
+    // 外の字体を読みに行かない
     expect(svg).not.toContain('@import')
     expect(create).toHaveBeenCalledWith({ data: { hash: circuitYamlHash(SOURCE), svg } })
   })
@@ -78,13 +78,6 @@ notes:
     // 閲覧は DB の本文そのまま (CRLF が残りうる)、編集プレビューは
     // CodeMirror が LF に揃えた後。同じ図を 2 度描かせない
     expect(circuitYamlHash(SOURCE.replace(/\n/g, '\r\n'))).toBe(hash)
-  })
-
-  test('circuitikz フェンスと鍵がぶつからない', async () => {
-    const { circuitHash } = await import('./hash')
-
-    // 同じ本文でも言語が違えば別の図。版の綴りが違うので鍵も分かれる
-    expect(circuitYamlHash(SOURCE)).not.toBe(circuitHash(SOURCE))
   })
 })
 

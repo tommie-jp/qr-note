@@ -142,9 +142,9 @@ body {
   zoom: var(--bottom-bar-scale-cap);
 }
 
-/* 図 (circuitikz / mermaid) だけは root の rem に追随しないので個別に掛ける
+/* 図 (回路図 / mermaid) だけは root の rem に追随しないので個別に掛ける
    (docs/61 §4)。
-   circuitikz の SVG はサーバ生成で width="222.046" のような固定 px 属性を
+   回路図の SVG はサーバ生成で width="222.046" のような固定 px 属性を
    持つため、font-size では動かない。transform: scale() はレイアウト箱が
    変わらず余白だけ崩れるので、レイアウトごと拡縮する zoom を使う
    (Safari/Chrome は昔から、Firefox は 126+。非対応では等倍のまま = 安全な劣化)。
@@ -484,7 +484,7 @@ select,
   font-weight: 600;
 }
 
-/* 編集画面のライブプレビューで出す図 (mermaid / circuitikz。
+/* 編集画面のライブプレビューで出す図 (mermaid / 回路図。
    docs/70-編集ライブプレビュー計画.md §7)。読み取り専用で、
    カーソルが入れば原文に戻る。
 

@@ -9,9 +9,9 @@ const { memoHash } = await import('./fenceMemo')
 
 const F = '```'
 const memoA = [`${F}circuit`, 'a', F].join('\n')
-const memoB = [`${F}circuitikz`, 'b', F].join('\n')
+const memoB = [`${F}circuit`, 'b', F].join('\n')
 const FENCE_A: CircuitFence = { lang: 'circuit', source: 'a' }
-const FENCE_B: CircuitFence = { lang: 'circuitikz', source: 'b' }
+const FENCE_B: CircuitFence = { lang: 'circuit', source: 'b' }
 
 function fakeDeps(stored: Record<string, unknown> = {}) {
   const parsed: string[] = []

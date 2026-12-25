@@ -112,8 +112,8 @@ describe('parseSyncPayload', () => {
 // 落とすだけで同期そのものは成功させる。
 describe('parseSyncPayload の回路図', () => {
   const circuit = {
-    source: '\\draw (0,0) to[R] (2,0);',
-    lang: 'circuitikz' as const,
+    source: 'parts: []',
+    lang: 'circuit' as const,
     svg: '<svg></svg>',
   }
 
@@ -122,24 +122,14 @@ describe('parseSyncPayload の回路図', () => {
     expect(parsed?.circuits).toEqual([circuit])
   })
 
-  // 言語を持たない保存は circuitikz しか無かった頃のもの (docs/91)。
-  // 図は既に描けているので、言語が欠けただけで持ち出しを捨てない
-  test('言語の無い古い保存は circuitikz とみなす', () => {
-    const old = { source: '\\draw (0,0);', svg: '<svg></svg>' }
+  // 旧記法 (circuitikz) の頃に端末へ写した図。もう描かないフェンスのもので、
+  // 言語の無い行はさらに古い (その頃は circuitikz しか無かった)
+  test.each([undefined, 'circuitikz', 'circuitish'])('回路でない言語 (%s) の 1 枚だけを落とす', (lang) => {
+    const old = { source: '\\draw (0,0);', lang, svg: '<svg></svg>' }
 
-    const parsed = parseSyncPayload({ ...payload([]), circuits: [old] })
+    const parsed = parseSyncPayload({ ...payload([]), circuits: [old, circuit] })
 
-    expect(parsed?.circuits).toEqual([{ ...old, lang: 'circuitikz' }])
-  })
-
-  test('知らない綴りの言語も circuitikz へ倒す', () => {
-    const odd = { source: '\\draw (0,0);', lang: 'circuitish', svg: '<svg></svg>' }
-
-    const parsed = parseSyncPayload({ ...payload([]), circuits: [odd] })
-
-    expect(parsed?.circuits).toEqual([
-      { source: odd.source, lang: 'circuitikz', svg: odd.svg },
-    ])
+    expect(parsed?.circuits).toEqual([circuit])
   })
 
   test('回路図が無い応答は空配列になる (古い版のサーバ・保存)', () => {

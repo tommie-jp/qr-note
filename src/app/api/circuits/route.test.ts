@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { CircuitRenderError } from '@/lib/circuit/renderError'
 import { MAX_TEXT_LENGTH } from '@/lib/validation'
 import {
   failEnvelope,
@@ -9,12 +8,11 @@ import {
 } from '@/test/routeResponse'
 
 // 編集画面のライブプレビューが回路図を描かせる口 (docs/70-編集ライブプレビュー計画.md §7)。
-// 描画 (circuitCache / circuitYaml) は差し替え、門番・本文の検算・結果の包み方を見る。
+// 描画 (circuit/yaml.ts) は差し替え、門番・本文の検算・結果の包み方を見る。
 // 描画そのものは lib 側のテストが受け持つ
 const mocks = vi.hoisted(() => ({
   sessionToken: null as string | null,
   validToken: 'valid-session-token',
-  renderTikz: vi.fn(),
   renderYaml: vi.fn(),
 }))
 
@@ -38,10 +36,6 @@ vi.mock('@/lib/auth/sessionStore', () => ({
       : null,
 }))
 
-vi.mock('@/lib/circuit/cache', () => ({
-  getOrRenderCircuit: (source: string) => mocks.renderTikz(source),
-}))
-
 vi.mock('@/lib/circuit/yaml', () => ({
   renderCircuitYaml: (source: string) => mocks.renderYaml(source),
 }))
@@ -60,7 +54,6 @@ const NO_SOURCE = failEnvelope('回路図のソースがありません')
 
 beforeEach(() => {
   mocks.sessionToken = mocks.validToken
-  mocks.renderTikz.mockReset().mockResolvedValue('<svg>tikz</svg>')
   mocks.renderYaml.mockReset().mockResolvedValue({ svg: '<svg>yaml</svg>', notices: [] })
 })
 
@@ -77,7 +70,7 @@ describe('拒否系 (描く前に弾く)', () => {
     expect(await responseContract(res)).toEqual(
       jsonContract(401, failEnvelope('ログインが必要です')),
     )
-    expect(mocks.renderTikz).not.toHaveBeenCalled()
+    expect(mocks.renderYaml).not.toHaveBeenCalled()
   })
 
   test('クロスサイトは 403', async () => {
@@ -86,7 +79,7 @@ describe('拒否系 (描く前に弾く)', () => {
     expect(await responseContract(res)).toEqual(
       jsonContract(403, failEnvelope('クロスサイトからの呼び出しは許可されていません')),
     )
-    expect(mocks.renderTikz).not.toHaveBeenCalled()
+    expect(mocks.renderYaml).not.toHaveBeenCalled()
   })
 
   test('JSON にならない本文は 400 (ソースが無い扱い)', async () => {
@@ -115,12 +108,14 @@ describe('拒否系 (描く前に弾く)', () => {
     )
   })
 
-  test('知らないフェンス言語は 400', async () => {
-    const res = await POST(circuitRequest({ source: 'x', lang: 'mermaid' }))
+  // circuitikz は 2026-12 に描画を削除した。開いたままの古い画面が送ってくる
+  test.each(['mermaid', 'circuitikz', undefined])('描かないフェンス言語 (%s) は 400', async (lang) => {
+    const res = await POST(circuitRequest({ source: 'x', lang }))
 
     expect(await responseContract(res)).toEqual(
       jsonContract(400, failEnvelope('知らないフェンス言語です')),
     )
+    expect(mocks.renderYaml).not.toHaveBeenCalled()
   })
 })
 
@@ -129,64 +124,30 @@ describe('描画', () => {
   test('デモでも断らない', async () => {
     vi.stubEnv('DEMO_MODE', '1')
 
-    const res = await POST(circuitRequest({ source: 'x' }))
+    const res = await POST(circuitRequest({ source: 'x', lang: 'circuit' }))
 
     expect(res.status).toBe(200)
   })
 
-  test('言語の省略は circuitikz として、trim したソースで描く', async () => {
+  test('trim したソースで描き、結果をそのまま包んで返す', async () => {
     const res = await POST(
-      circuitRequest({ source: '  \\draw (0,0);\n' }, { 'sec-fetch-site': 'same-origin' }),
+      circuitRequest({ source: ' parts: []\n', lang: 'circuit' }, { 'sec-fetch-site': 'same-origin' }),
     )
-
-    expect(await responseContract(res)).toEqual(
-      jsonContract(200, okEnvelope({ svg: '<svg>tikz</svg>' })),
-    )
-    expect(mocks.renderTikz).toHaveBeenCalledWith('\\draw (0,0);')
-  })
-
-  test('circuit (YAML) は結果をそのまま包んで返す', async () => {
-    const res = await POST(circuitRequest({ source: ' parts: []\n', lang: 'circuit' }))
 
     expect(await responseContract(res)).toEqual(
       jsonContract(200, okEnvelope({ svg: '<svg>yaml</svg>', notices: [] })),
     )
     expect(mocks.renderYaml).toHaveBeenCalledWith('parts: []')
-    expect(mocks.renderTikz).not.toHaveBeenCalled()
   })
 
   // 書き間違いは普通のことなので 5xx にしない
-  test('描画エラーは 200 で理由 (TeX のログ) を返す', async () => {
-    mocks.renderTikz.mockRejectedValue(new CircuitRenderError('描けません', '! Undefined'))
+  test('描けなかった理由は 200 で返す', async () => {
+    mocks.renderYaml.mockResolvedValue({ error: '1 行目: 読めません', notices: [] })
 
-    const res = await POST(circuitRequest({ source: 'x' }))
-
-    expect(await responseContract(res)).toEqual(
-      jsonContract(200, okEnvelope({ error: '描けません', texLog: '! Undefined' })),
-    )
-  })
-
-  // 待ち行列が満杯 (circuitikz.ts の MAX_QUEUED_RENDERS。2026-11 の監査 M-13)
-  test('描画の待ち行列が満杯なら 429 と Retry-After', async () => {
-    const { CircuitQueueFullError } = await import('@/lib/circuit/circuitikz')
-    mocks.renderTikz.mockRejectedValue(new CircuitQueueFullError())
-
-    const res = await POST(
-      circuitRequest({ source: '\\draw (0,0) -- (1,0);' }, { 'sec-fetch-site': 'same-origin' }),
-    )
-
-    expect(res.status).toBe(429)
-    expect(res.headers.get('Retry-After')).toBe('10')
-    expect((await res.json()).error).toContain('混み合って')
-  })
-
-  test('想定外の失敗は 500', async () => {
-    mocks.renderTikz.mockRejectedValue(new Error('spawn failed'))
-
-    const res = await POST(circuitRequest({ source: 'x' }))
+    const res = await POST(circuitRequest({ source: 'x', lang: 'circuit' }))
 
     expect(await responseContract(res)).toEqual(
-      jsonContract(500, failEnvelope('回路図を描画できませんでした')),
+      jsonContract(200, okEnvelope({ error: '1 行目: 読めません', notices: [] })),
     )
   })
 })

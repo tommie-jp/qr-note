@@ -24,7 +24,7 @@ const STORED: OfflineSyncPayload = {
   cursor: '2026-10-30T11:00:00.000Z',
   items: [note('b', '2026-10-29T00:00:00.000Z'), note('a', '2026-10-28T00:00:00.000Z')],
   truncated: false,
-  circuits: [{ source: 'R', lang: 'circuitikz', svg: '<svg/>', hash: H1 }],
+  circuits: [{ source: 'R', lang: 'circuit', svg: '<svg/>', hash: H1 }],
   circuitsOmitted: 0,
   etag: '"v-1"',
 }
@@ -56,7 +56,7 @@ describe('canSyncByDelta', () => {
     ['写しが無い', null],
     ['起点が無い (古い版の写し)', { ...STORED, cursor: undefined }],
     ['古すぎる', { ...STORED, cursor: new Date(NOW - SYNC_DELTA_MAX_AGE_MS - 1).toISOString() }],
-    ['hash の無い回路図がある', { ...STORED, circuits: [{ source: 'R', lang: 'circuitikz' as const, svg: '<svg/>' }] }],
+    ['hash の無い回路図がある', { ...STORED, circuits: [{ source: 'R', lang: 'circuit' as const, svg: '<svg/>' }] }],
   ])('%s なら全件', (_label, stored) => {
     expect(canSyncByDelta(stored, NOW)).toBe(false)
   })
@@ -84,8 +84,8 @@ describe('parseSyncDelta', () => {
     const parsed = parseSyncDelta({
       ...delta(),
       circuits: [
-        { source: 'C', lang: 'circuitikz', svg: '<svg/>', hash: H2 },
-        { source: 'D', lang: 'circuitikz', svg: '<svg/>' },
+        { source: 'C', lang: 'circuit', svg: '<svg/>', hash: H2 },
+        { source: 'D', lang: 'circuit', svg: '<svg/>' },
       ],
     })
 
@@ -157,7 +157,7 @@ describe('mergeSyncDelta', () => {
     const merged = mergeSyncDelta(
       STORED,
       delta({
-        circuits: [{ source: 'C', lang: 'circuitikz', svg: '<svg id="c"/>', hash: H2 }],
+        circuits: [{ source: 'C', lang: 'circuit', svg: '<svg id="c"/>', hash: H2 }],
         circuitHashes: [H2, 'c'.repeat(64)],
       }),
     )

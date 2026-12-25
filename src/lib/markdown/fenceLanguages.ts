@@ -1,22 +1,18 @@
 // フェンス言語まわりの単一ソース。
 // エディタ (client) からも読むため、remark/mdast などの重い依存は持たない
-// 葉モジュールにしている (circuitFences はここから CIRCUITIKZ_LANG を re-export する)。
+// 葉モジュールにしている (circuit/fences.ts はここから CIRCUIT_LANG を re-export する)。
 
 // 特別に図として描画するフェンス言語。
-// 回路図は素の TeX を書く circuitikz と、YAML を書く circuit (docs/91) の
-// 2 つがある。名前を実体に合わせてあるのは、後から足すほうを CIRCUIT_LANG に
-// したときに「どちらの回路フェンスか」を読み違えないため
-export const CIRCUITIKZ_LANG = 'circuitikz'
 
 // 回路図を YAML で書くフェンス (docs/91-回路YAMLフェンス計画.md)。
-// circuitikz の上位互換ではなく**別の言語**で、2 つは共存する
-// (TeX を直に書きたい図があり、既存ノートは全部そちらで書かれている)
+// TeX で書く旧記法 (circuitikz) は 2026-12 に描画ごと削除した。残っていても
+// 知らない言語と同じく、ただのコードブロックとして出る
 export const CIRCUIT_LANG = 'circuit'
 
 // 回路図になるフェンスの一覧と、描画結果を引くときの鍵。
 // **葉モジュールに置く** — 閲覧 (MarkdownView) とエディタの両方が鍵を作るので、
 // remark を抱えた circuitFences に置くと client のバンドルへ引きずり込む
-export const CIRCUIT_LANGS = [CIRCUITIKZ_LANG, CIRCUIT_LANG] as const
+export const CIRCUIT_LANGS = [CIRCUIT_LANG] as const
 export type CircuitLang = (typeof CIRCUIT_LANGS)[number]
 
 // unknown を受けるのは、API の本文など**外から来た値**をそのまま渡せるように
@@ -25,8 +21,7 @@ export function isCircuitLang(lang: unknown): lang is CircuitLang {
   return CIRCUIT_LANGS.some((candidate) => candidate === lang)
 }
 
-// 描画結果を引く鍵。**言語を混ぜる**のが要点 — 同じ文字列が 2 つの言語で
-// 書かれても別の図なので、本文だけを鍵にすると片方の図がもう片方の場所に出る。
+// 描画結果を引く鍵。言語を混ぜる (回路の言語が増えても図を取り違えない)。
 // DB のキャッシュキー (circuitHash) とは別物で、あちらは版を混ぜる
 export function circuitKey(lang: CircuitLang, source: string): string {
   return `${lang}\n${source}`
@@ -50,8 +45,8 @@ export const MATRIX_LANG = 'matrix'
 export const HEALTH_LANG = 'health'
 
 // ブレッドボードの実体配線図を描くフェンス言語 (docs/97)。
-// 回路図と違って **TeX を使わない** — 中身から SVG を直に組む同期の純関数なので、
-// 図はブラウザで描く (mermaid と同じ扱い)。サーバの描画キューも DB の控えも要らない
+// 中身から SVG を直に組む同期の純関数なので、図はブラウザで描く
+// (mermaid と同じ扱い)。回路図と違って DB の控えも要らない
 export const BREADBOARD_LANG = 'breadboard'
 
 // ユニバーサル基板 (穴が独立した板) の実体配線図を描くフェンス言語 (docs/97)。
@@ -69,7 +64,7 @@ export const LOGIC_LANG = 'logic'
 export const COPPER_LANG = 'copper'
 
 // 図の中身がフェンスの本文 (と、`data:` が指す添付) だけで決まるもの。
-// 回路図の一族と違い TeX も DB の控えも要らない
+// 回路図の一族と違い DB の控えも要らない
 export const INSTRUMENT_LANGS = [
   VNA_LANG,
   SCOPE_LANG,
@@ -80,7 +75,7 @@ export const INSTRUMENT_LANGS = [
 ] as const
 
 // 実体配線図・計器の画面・寸法図になるフェンスの一覧。**回路図 (CIRCUIT_LANGS) とは
-// 別の一族**で、描き方が違う (あちらは TeX をサーバで回して DB に控える)。
+// 別の一族**で、描き方が違う (あちらはサーバで描いて DB に控える)。
 // 図の中身はフェンスの本文だけで決まるので、引くための鍵も控えも要らない
 export const BOARD_LANGS = [BREADBOARD_LANG, PERFBOARD_LANG, ...INSTRUMENT_LANGS] as const
 export type BoardLang = (typeof BOARD_LANGS)[number]
@@ -91,8 +86,7 @@ export function isBoardLang(lang: unknown): lang is BoardLang {
 }
 
 // 図を掴んで動かす殻 (上流のマップ) で開けるフェンス (docs/99)。
-// 回路図は YAML の circuit だけ (docs/100)。素の TeX (circuitikz) は上流に editor が
-// 無い — TeX の図からは部品の位置が読めない。**描き方の一族 (BOARD_LANGS・
+// **描き方の一族 (BOARD_LANGS・
 // CIRCUIT_LANGS) とは別に持つ** — 回路図は描くのがサーバで板はブラウザ、と
 // 描き方が違っても、殻で開けるかどうかは editor の有無だけで決まる
 export const GUI_FENCE_LANGS = [BREADBOARD_LANG, PERFBOARD_LANG, CIRCUIT_LANG] as const
@@ -107,7 +101,6 @@ export function isGuiFenceLang(lang: unknown): lang is GuiFenceLang {
 // 打ち間違えると「図やカードになるはずが黙ってコードブロック」になる言語。
 // linter はこの綴りの近傍だけを警告する (下記 suggestFenceLang)
 export const RENDERED_LANGS = [
-  CIRCUITIKZ_LANG,
   CIRCUIT_LANG,
   BREADBOARD_LANG,
   PERFBOARD_LANG,
@@ -118,11 +111,10 @@ export const RENDERED_LANGS = [
   HEALTH_LANG,
 ] as const
 
-// 補完に出す言語 (広め)。特別扱いする 14 個 + メモでよく書くコード言語。
+// 補完に出す言語 (広め)。特別扱いする 13 個 + メモでよく書くコード言語。
 // ここに無い言語を書いても普通のコードブロックとして表示されるだけで、
 // これは「打ちやすくする」ための候補にすぎない
 export const FENCE_LANGUAGES: readonly string[] = [
-  CIRCUITIKZ_LANG,
   CIRCUIT_LANG,
   BREADBOARD_LANG,
   PERFBOARD_LANG,

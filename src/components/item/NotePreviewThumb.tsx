@@ -55,7 +55,7 @@ import "katex/dist/katex.min.css";
 // 件数 (NOTE_PREVIEW_MAX_ITEMS) とソース切り詰めで重さを抑える
 export type NotePreviewMap = Record<string, ReactNode>;
 
-// 図・カードのフェンス (mermaid / circuitikz / quiz) の代役。mermaid は
+// 図・カードのフェンス (mermaid / circuit / quiz) の代役。mermaid は
 // ブラウザでしか描けず (MermaidDiagram は client + 動的 import)、一覧に
 // スピナーを 60 個並べるわけにもいかないので、Phase 1 は形だけ示す。
 // 回路図は普段ここへ来ない (キャッシュ済みなら優先順位 2 の CircuitThumb が

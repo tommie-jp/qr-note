@@ -131,7 +131,7 @@ describe('saveNote', () => {
 
   test('応答後の図の描画は保存した本文で走り、失敗しても投げない', async () => {
     vi.mocked(saveItemIfUnchanged).mockResolvedValue({ ok: true, item: item() })
-    vi.mocked(renderCircuits).mockRejectedValue(new Error('TeX error'))
+    vi.mocked(renderCircuits).mockRejectedValue(new Error('描けません'))
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     await saveNote(ID, '新しい本文', BASE, false)
 

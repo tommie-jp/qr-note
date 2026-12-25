@@ -1,23 +1,17 @@
 // 回路図まわりの型と定数だけを置く葉 (docs/93-リファクタリング計画.md §2-2)。
 //
-// **prisma も node:child_process も引き込まない。** 描画とキャッシュの本体
-// (circuit/cache.ts / circuit/circuitikz.ts / circuit/thumbs.ts) はサーバ専用で、
+// **prisma を引き込まない。** 描画とキャッシュの本体
+// (circuit/cache.ts / circuit/yaml.ts / circuit/thumbs.ts) はサーバ専用で、
 // client component (CircuitDiagram・MarkdownView・NoteBody・OfflineNote・
 // 一覧の部品) が欲しいのはここにある型だけ。型の置き場をサーバ側の
 // module と分けておけば、クライアントは合法的にここを import できる。
-// このファイルに値の依存 (db・sharp・子プロセス) を足さないこと
+// このファイルに値の依存 (db・sharp) を足さないこと
 
 // 1 つのメモで描く回路図の上限。
-// 描画は 1 枚ずつ順に行い、1 枚あたり最大 CIRCUIT_TIMEOUT_MS かかる。
-// 本文はもう待たない (planCircuits) が、際限なく並べられると 1 回の表示で
-// 数十枚ぶんの TeX が走り、本番の 2GB / 3 コアを図だけで埋めてしまう
-// (10,000 字あれば数十個書ける)。
+// 描画はこのプロセスの中で走る同期の処理なので、際限なく並べられると
+// 1 回の表示のあいだ他の要求が止まる (10,000 字あれば数十個書ける)。
 // 一覧サムネの取得 (circuit/thumbs.ts) も同じ上限で切り、9 個目以降は
-// 「描かれない図」なので引きにも行かない。
-//
-// **2 つの回路フェンス (circuitikz / circuit) の合算で数える** (docs/91 §4)。
-// 上限の理由は「1 回の表示で描く総量」で、言語ごとに 8 枚にすると、上限の
-// 意味が黙って倍になる (circuit は 0.71.0 から TeX を使わず軽いが、上限は揃える)
+// 「描かれない図」なので引きにも行かない
 export const MAX_CIRCUITS_PER_MEMO = 8
 
 // 回路 YAML フェンスが返す「行番号つきの 1 件」(docs/91)。
@@ -38,7 +32,7 @@ export interface CircuitIssue {
 // 失敗 (error) は図を 1 つも組めなかったときで、そのとき errors は無い
 // (言うことは error の字にすべて入っている)。実体配線図と同じ扱い (docs/97)。
 //
-// notices は circuit フェンス (YAML) だけが持つ。**成功にも失敗にも付く** —
+// notices は**成功にも失敗にも付く** —
 // 図が描けたときこそ「見えている絵と繋がりが違う」を伝える必要がある。
 // 書き手が `style: debug: off` と書いた図では空になる。
 // **errors はその対象ではない** — 読めなかった行は直さない限り図が変わらないので、
@@ -49,7 +43,7 @@ export type CircuitResult =
       notices?: readonly CircuitIssue[]
       errors?: readonly CircuitIssue[]
     }
-  | { error: string; texLog: string; notices?: readonly CircuitIssue[] }
+  | { error: string; notices?: readonly CircuitIssue[] }
 
 // 描画結果、または「まだ描いている最中」の約束
 // (docs/85-回路図表示待ち計画.md §2)。

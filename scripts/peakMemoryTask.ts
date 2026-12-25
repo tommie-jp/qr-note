@@ -1,6 +1,6 @@
 // 重い処理を 1 つだけ流す (docs/127 §3)。scripts/profilePeakMemory.sh が
-// 処理ごとに新しいプロセスで呼び、`/usr/bin/time -v` で子孫 (TeX の描画は
-// 子プロセス) まで含めたピーク RSS を取る。ここは処理の前後の自分の数字を
+// 処理ごとに新しいプロセスで呼び、`/usr/bin/time -v` で子孫まで
+// 含めたピーク RSS を取る。ここは処理の前後の自分の数字を
 // 1 行の JSON で stdout に出す。
 //
 //   npx tsx --conditions=react-server scripts/peakMemoryTask.ts <task>
@@ -11,7 +11,6 @@ import { zipSync } from 'fflate'
 import { BENCH_FIXTURE_MD } from '../src/lib/diag/benchFixture'
 import { parseBatch } from '../src/lib/diag/parseBench'
 import { makeNoiseJpeg } from '../src/lib/diag/noiseJpeg'
-import { renderCircuit } from '../src/lib/circuit/circuitikz'
 import { makeThumbnail } from '../src/lib/images/thumbnail'
 import { readZipStream } from '../src/lib/zip/readZip'
 
@@ -24,14 +23,6 @@ const ZIP_ENTRIES = 64
 const ZIP_ENTRY_BYTES = MB
 const ZIP_CHUNK_BYTES = 64 * 1024
 const PARSE_REPEAT = 10
-
-function circuitikzSource(): string {
-  const match = /```circuitikz\n([\s\S]*?)```/.exec(BENCH_FIXTURE_MD)
-  if (!match) {
-    throw new Error('見本に circuitikz のフェンスが無い')
-  }
-  return match[1]
-}
 
 // 決まった種の擬似乱数で埋める (圧縮が効きすぎないように)
 function fixedBytes(size: number, seed: number): Uint8Array {
@@ -61,10 +52,6 @@ const TASKS: Record<string, () => Promise<string>> = {
     const jpeg = await makeNoiseJpeg(PHOTO_WIDTH, PHOTO_HEIGHT)
     const thumb = await makeThumbnail(jpeg, 'peak')
     return `${PHOTO_WIDTH}×${PHOTO_HEIGHT} ${(jpeg.byteLength / MB).toFixed(1)}MB → ${Math.round((thumb?.byteLength ?? 0) / 1024)}KB`
-  },
-  tex: async () => {
-    const svg = await renderCircuit(circuitikzSource())
-    return `circuitikz → SVG ${Math.round(svg.length / 1024)}KB`
   },
   zip: async () => {
     const files = Object.fromEntries(

@@ -2,11 +2,11 @@ import { describe, expect, test } from 'vitest'
 import { optimizeCircuitSvg, UNOPTIMIZED_SVG_PATTERN } from './optimizeSvg'
 
 // 回路図の SVG を控える前に軽くする (docs/124 §2)。数を丸めることと、後から
-// 正規表現で読まれる形 (刻印・字体・@import・viewBox) を残すことを固定する
+// 正規表現で読まれる形 (刻印・字体・viewBox) を残すことを固定する
 
 const SVG = [
   '<svg data-circuit-fence="0.38.1" xmlns="http://www.w3.org/2000/svg" width="120.123456" height="80" viewBox="-72 -72 120.123456 80">',
-  '<defs><style>@import url(/tikzjax/fonts.css);</style></defs>',
+  '<defs><style>.a{fill:none}</style></defs>',
   '<g stroke="currentColor" stroke-width=".8">',
   '<path d="M-42.232000000000006-24.071l10.5 0" fill="none"/>',
   '<text x="-42.892" y="-24.071" font-family="cmr7" font-size="7">R1</text>',
@@ -25,14 +25,14 @@ describe('optimizeCircuitSvg', () => {
     expect(out).toContain('-42.23')
   })
 
-  test('刻印・viewBox・@import・<text> ごとの font-family を残す', () => {
+  test('刻印・viewBox・<style>・<text> ごとの font-family を残す', () => {
     // Act
     const out = optimizeCircuitSvg(SVG)
 
     // Assert
     expect(out).toContain('data-circuit-fence="0.38.1"')
     expect(out).toContain('viewBox=')
-    expect(out).toContain('@import url(/tikzjax/fonts.css)')
+    expect(out).toContain('<style>.a{fill:none}</style>')
     expect(out.match(/<text\b[^>]*font-family="cmr7"/g)).toHaveLength(2)
   })
 

@@ -62,9 +62,6 @@ next-env.d.ts
 # 第三者ライセンスの一覧 (npm run licenses が .glf.json の設定で生成する)
 /public/third-party-licenses.txt
 
-# node-tikzjax の webfont (scripts/assets.mjs が node_modules から複製する)
-/public/tikzjax
-
 # スキャナの読み取りエンジン (scripts/assets.mjs が node_modules から複製する)
 /public/zxing
 

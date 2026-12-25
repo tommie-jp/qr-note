@@ -13,7 +13,7 @@ import { ERROR_SOURCE_CLASS } from "../ui";
 // ```breadboard / ```perfboard フェンスを実体配線図として、```vna / scope / spectrum /
 // graph / logic / copper を計器の画面・寸法図として描く (docs/97・docs/103)。
 //
-// **ブラウザで描く** — 処理系は 1 枚 1〜11 ms の同期の純関数で、TeX も
+// **ブラウザで描く** — 処理系は 1 枚 1〜11 ms の同期の純関数で、子プロセスも
 // サーバも要らない。mermaid と同じ形にしてあるのはそのため。読み込み・描画・
 // 検査は @/lib/markdown/boardRender に寄せた (編集画面のライブプレビューも
 // 同じものを呼ぶ)

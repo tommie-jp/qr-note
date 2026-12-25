@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { extractCircuitFences, type CircuitFence } from './fences'
 import { circuitFencesOf, createFenceMemo } from './fenceMemo'
 
-const TIKZ = (body: string) => `前置き\n\n\`\`\`circuitikz\n${body}\n\`\`\`\n`
+const MEMO = (body: string) => `前置き\n\n\`\`\`circuit\n${body}\n\`\`\`\n`
 
 describe('createFenceMemo', () => {
   test('同じ本文の 2 回目は解析しない', () => {
@@ -11,8 +11,8 @@ describe('createFenceMemo', () => {
     const fencesOf = createFenceMemo(parse)
 
     // Act
-    const first = fencesOf(TIKZ('A'))
-    const second = fencesOf(TIKZ('A'))
+    const first = fencesOf(MEMO('A'))
+    const second = fencesOf(MEMO('A'))
 
     // Assert
     expect(parse).toHaveBeenCalledTimes(1)
@@ -23,8 +23,8 @@ describe('createFenceMemo', () => {
     const parse = vi.fn(extractCircuitFences)
     const fencesOf = createFenceMemo(parse)
 
-    fencesOf(TIKZ('A'))
-    const changed = fencesOf(TIKZ('B'))
+    fencesOf(MEMO('A'))
+    const changed = fencesOf(MEMO('B'))
 
     expect(parse).toHaveBeenCalledTimes(2)
     expect(changed.map((f) => f.source)).toEqual(['B'])
@@ -48,7 +48,7 @@ describe('createFenceMemo', () => {
   test('覚えた結果は呼び出し側から書き換えられない', () => {
     const fencesOf = createFenceMemo(extractCircuitFences)
 
-    const fences = fencesOf(TIKZ('A'))
+    const fences = fencesOf(MEMO('A'))
 
     expect(Object.isFrozen(fences)).toBe(true)
   })
@@ -57,9 +57,9 @@ describe('createFenceMemo', () => {
 describe('circuitFencesOf', () => {
   test('extractCircuitFences と同じ結果を返す', () => {
     const md = [
-      '```circuitikz\nA\n```',
+      '```circuit\nA\n```',
       '```circuit\nparts: []\n```',
-      '```circuitikz\nA\n```',
+      '```circuit\nA\n```',
       '```bash\nls\n```',
     ].join('\n\n')
 

@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { CircuitDiagram } from "./CircuitDiagram";
 
 const SVG = '<svg id="drawn"><path/></svg>';
-const CODE = String.raw`\draw (0,0) to[R=$R_1$] (2,0);`;
+const CODE = "parts:\n  R1: resistor 1,1 3,1 10k";
 
 // 本番と同じ流し込み (Suspense のストリーミング) で最後まで描き切らせる。
 // renderToStaticMarkup は待てないので、後から届く図はこちらでしか見られない
@@ -66,24 +66,21 @@ test("描き上がった図が後から流れてくる", async () => {
 test("描画に失敗した図は理由と書いた中身を出す", () => {
   const html = renderToStaticMarkup(
     <CircuitDiagram
-      result={{ error: "TeX error", texLog: "! Undefined control sequence." }}
+      result={{ error: "3 行目: 部品の種類を読めません" }}
       code={CODE}
     />,
   );
 
-  expect(html).toContain("TeX error");
-  expect(html).toContain("Undefined control sequence");
-  expect(html).toContain("to[R=$R_1$]");
+  expect(html).toContain("3 行目: 部品の種類を読めません");
+  expect(html).toContain("R1: resistor 1,1 3,1 10k");
 });
 
-// 理由は複数行になりうる (TeX が落ちた理由 + 読めなかった行、YAML が
-// 壊れていて指摘が 2 件以上)。改行を空白に潰されると 1 行に繋がって読めない
+// 理由は複数行になりうる (YAML が壊れていて指摘が 2 件以上など)。改行を空白に潰されると 1 行に繋がって読めない
 test("複数行の理由は改行のまま出す", () => {
   const html = renderToStaticMarkup(
     <CircuitDiagram
       result={{
-        error: "TeX error\n3 行目: zz9 は番地の形ではありません",
-        texLog: "",
+        error: "描けません\n3 行目: zz9 は番地の形ではありません",
       }}
       code={CODE}
     />,

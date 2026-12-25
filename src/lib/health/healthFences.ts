@@ -6,7 +6,7 @@ export { HEALTH_LANG }
 
 // 本文から ```health フェンスの中身を重複なしで取り出す。
 //
-// 正規表現ではなく remark で解析するのは extractCircuitSources と同じ理由
+// 正規表現ではなく remark で解析するのは extractCircuitFences と同じ理由
 // (フェンスの入れ子やインデントの解釈を react-markdown 側と必ず一致させる。
 // ズレると集計済みのグラフを引けず、コードブロックのまま出てしまう)。
 //

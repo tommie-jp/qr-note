@@ -12,7 +12,6 @@
     "type-fest": "./node_modules/type-fest/license-mit"
   },
   "append": [
-    "./licenses/bundled-models.txt",
-    "./node_modules/node-tikzjax/css/bakoma/LICENCE"
+    "./licenses/bundled-models.txt"
   ]
 }

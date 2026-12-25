@@ -89,9 +89,9 @@ const FENCES = [
   },
 ] as const;
 
-// 同梱・取得しているモデルとフォント。npm の依存ではないので一覧の生成器
-// (.glf.json) からは見えない。全文は licenses/bundled-models.txt と BaKoMa の
-// LICENCE を一覧の末尾に足してあり、ここは要約
+// 同梱・取得しているモデル。npm の依存ではないので一覧の生成器
+// (.glf.json) からは見えない。全文は licenses/bundled-models.txt を
+// 一覧の末尾に足してあり、ここは要約
 const BUNDLED_ASSETS = [
   {
     name: "PP-OCRv5 (PaddleOCR)",
@@ -102,11 +102,6 @@ const BUNDLED_ASSETS = [
     name: "DINOv2 small (Meta, ONNX 変換 Xenova/dinov2-small)",
     use: "画像の類似検索",
     license: "Apache-2.0",
-  },
-  {
-    name: "BaKoMa Fonts (Computer Modern)",
-    use: "TikZ の回路図の文字",
-    license: "BaKoMa Fonts Licence",
   },
 ] as const;
 
@@ -267,7 +262,7 @@ export default function AboutPage() {
           <a href={THIRD_PARTY_LICENSES_PATH} className={LINK_CLASS}>
             第三者ライセンスの一覧
           </a>
-          にまとめています。同梱・取得しているモデルとフォントは次のとおりです
+          にまとめています。同梱・取得しているモデルは次のとおりです
           (全文は同じ一覧の末尾)。
         </p>
         <ul className="list-disc space-y-0.5 pl-5 text-gray-600">

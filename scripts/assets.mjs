@@ -81,24 +81,6 @@ const toMb = (bytes) => (bytes / MB).toFixed(2)
  */
 const ASSETS = [
   {
-    // node-tikzjax が出力する SVG は輪郭パスではなく <text font-family="cmmi10"> を使うため、
-    // Computer Modern の webfont を配らないと文字が化ける
-    // (renderCircuit.cjs が fontCssUrl: '/tikzjax/fonts.css' を渡している)。
-    // リポジトリに 3.7MB の TTF を抱え込まず、パッケージ同梱のものを複製する。
-    //
-    // fonts.css は 'bakoma/ttf/cmr10.ttf' のような相対 URL を持つため、
-    // fonts.css と bakoma/ を同じ階層に置く必要がある
-    name: 'tikzjax fonts',
-    dest: 'public/tikzjax',
-    root: () => packageDir('node-tikzjax'),
-    copies: [
-      { mode: 'file', from: 'css/fonts.css', to: 'fonts.css' },
-      { mode: 'dir', from: 'css/bakoma', to: 'bakoma', recursive: true },
-    ],
-    summary: (files) =>
-      `${files.filter((f) => path.dirname(f.to) === 'bakoma/ttf').length} files -> public/tikzjax/`,
-  },
-  {
     // スキャナの読み取りエンジン (barcode-detector → zxing-wasm)
     // (components/camera/ScannerModal.tsx が locateFile: () => '/zxing/zxing_reader.wasm' を渡している)。
     // reader ビルドを使う (読み取り専用。書き込み側は QR 生成の qrcode パッケージが持つ)

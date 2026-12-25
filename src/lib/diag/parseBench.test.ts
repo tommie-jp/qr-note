@@ -11,10 +11,10 @@ test('段階に分けた抽出は本番の extractCircuitFences と同じ結果�
   expect(fences).toEqual(extractCircuitFences(BENCH_FIXTURE_MD))
 })
 
-test('見本には回路フェンスが 5 つ (circuit 4 + circuitikz 1) ある', () => {
+test('見本には回路フェンスが 5 つある', () => {
   const { fences } = parseCircuitStaged(BENCH_FIXTURE_MD)
 
-  expect(fences.map((f) => f.lang)).toEqual(['circuit', 'circuit', 'circuit', 'circuit', 'circuitikz'])
+  expect(fences.map((f) => f.lang)).toEqual(['circuit', 'circuit', 'circuit', 'circuit', 'circuit'])
 })
 
 test('重複と空のフェンスは本番と同じく畳む', () => {

@@ -20,8 +20,7 @@ import { errorText } from '../errorMessage'
 // 大きさでも断る (sourceLimits.ts)
 
 // キャッシュキーに混ぜる版。同じ YAML でも circuit-fence が変われば絵が変わる。
-// circuitikz フェンスとは版の綴りが違うので、同じ本文が 2 つの言語で書かれても
-// 別の行になる (取り違えは起きない)
+// **綴りを変えないこと** — 変えると控えてある図を全部描き直すことになる
 const YAML_RENDERER_VERSION = `circuit-fence-${VERSION}`
 
 // フェンスの中身から決まる、キャッシュの主キー
@@ -48,14 +47,14 @@ export async function renderCircuitYaml(source: string): Promise<CircuitResult> 
   try {
     return await compileAndStore(source)
   } catch (e) {
-    return { error: errorText(e), texLog: '', notices: [] }
+    return { error: errorText(e), notices: [] }
   }
 }
 
 async function compileAndStore(source: string): Promise<CircuitResult> {
   const line = tooLongLine(source)
   if (line !== null) {
-    return { error: formatFenceError({ line, message: LONG_LINE_MESSAGE }), texLog: '', notices: [] }
+    return { error: formatFenceError({ line, message: LONG_LINE_MESSAGE }), notices: [] }
   }
 
   const compiled = compileCircuit(source)
@@ -69,11 +68,10 @@ async function compileAndStore(source: string): Promise<CircuitResult> {
   // **図を 1 つも組めなかったときだけエラー**にする (circuit-fence 0.8.0)。
   // 読めない行があっても、組めた分があれば描いて見せたほうが直しやすい —
   // 実体配線図 (docs/97) と同じ扱い。
-  // **行番号は YAML のもの**で、これが circuitikz フェンスに対する取り柄
+  // **行番号は YAML のもの**で、書いた行をそのまま指せる
   if (compiled.svg === null) {
     return {
       error: compiled.errors.map(formatFenceError).join('\n') || '回路図を組み立てられませんでした',
-      texLog: '',
       notices,
     }
   }
@@ -98,7 +96,6 @@ async function compileAndStore(source: string): Promise<CircuitResult> {
     // 失敗の理由の後ろに並べる (捨てると、直すべき行が画面から消える)
     return {
       error: [errorText(e), ...compiled.errors.map(formatFenceError)].join('\n'),
-      texLog: '',
       notices,
     }
   }
@@ -108,7 +105,7 @@ async function readOrStore(hash: string, finish: () => string): Promise<string> 
   const cached = await prisma.circuitSvg.findUnique({ where: { hash } }).catch(() => null)
   if (cached) {
     // キャッシュ済みも毎回検査する。検査を書き換えたときに版を上げ忘れても
-    // 古い行が素通りしないようにするため (circuitCache と同じ)
+    // 古い行が素通りしないようにするため 
     return assertSafeCircuitSvg(cached.svg)
   }
 

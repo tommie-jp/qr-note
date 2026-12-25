@@ -53,7 +53,7 @@ export function memoPreview(memo: string): string {
   // カードのタイトルに出ている行をちょうど 1 つだけ飛ばす
   let titlePassed = false
 
-  // 描画フェンス (circuitikz 等) の中身は落とす。図やカードに化けて
+  // 描画フェンス (circuit 等) の中身は落とす。図やカードに化けて
   // テキストとして表示されない物で、図は回路図サムネとして右端に出ている
   // (画像の alt を落とすのと同じ理屈)。タイトル判定より前に通すことで、
   // memoSummary と同じ行選択を保つ

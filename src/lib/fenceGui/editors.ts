@@ -12,7 +12,7 @@ import type { GuiFenceLang } from '@/lib/markdown/fenceLanguages'
 type Factory = () => FenceEditor
 
 // 言語ごとの読み込み先。回路図の editor は掴む用の簡略図を自分で描くので、
-// TeX もサーバも要らない (上流 52 の docs/08)。引数 (注釈の枠) は既定のまま
+// サーバは要らない (上流 52 の docs/08)。引数 (注釈の枠) は既定のまま
 const LOADERS: Readonly<Record<GuiFenceLang, () => Promise<Factory>>> = {
   breadboard: () => import('breadboard-fence/core').then((core) => core.createBreadboardEditor),
   perfboard: () => import('perfboard-fence/core').then((core) => core.createPerfboardEditor),

@@ -23,8 +23,8 @@ export interface BenchEnv {
   kernel?: string
 }
 
-// 1 時点のメモリ (docs/127 §2)。MB の小数 1 桁。cgroup はコンテナ全体 (TeX の
-// 子プロセスも含む) で、手元の素の node や v1 の環境では null
+// 1 時点のメモリ (docs/127 §2)。MB の小数 1 桁。cgroup はコンテナ全体
+// (子プロセスも含む) で、手元の素の node や v1 の環境では null
 export interface MemorySnapshot {
   rssMB: number
   heapUsedMB: number

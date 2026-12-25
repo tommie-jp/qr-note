@@ -12,11 +12,7 @@
 // 応答は IndexedDB へそのまま沈むので、形の違う値を混ぜると次にオフラインで
 // 開いたときに描画側が落ちる — 圏外で初めて気づく壊れ方になる。
 
-import {
-  CIRCUITIKZ_LANG,
-  type CircuitLang,
-  isCircuitLang,
-} from '@/lib/markdown/fenceLanguages'
+import { type CircuitLang, isCircuitLang } from '@/lib/markdown/fenceLanguages'
 
 // 同期の口。クライアントとテストが同じ定数を見る
 export const SYNC_ITEMS_PATH = '/api/sync/items'
@@ -46,13 +42,12 @@ export interface OfflineItem {
 //
 // **フェンスの中身そのものを鍵にする**。サーバ側のキャッシュ (circuit_svgs) は
 // sha256 を鍵にしているが、その計算には Node の crypto が要り、写すと
-// RENDERER_VERSION の混ぜ方まで二重に持つことになる。MarkdownView が引くのは
+// レンダラの版の混ぜ方まで二重に持つことになる。MarkdownView が引くのは
 // フェンスの中身 (trim 済み) なので、そのまま鍵にすれば写す規則がゼロで済む。
 export interface OfflineCircuit {
   // 回路フェンスの中身 (trim 済み)
   source: string
-  // どちらの回路フェンスか (docs/91)。**古い保存には無い** — その頃は
-  // circuitikz しか無かったので、欠けていたら circuitikz とみなす
+  // 回路フェンスの言語 (docs/91)
   lang: CircuitLang
   // 描画済みの SVG。サーバ側で assertSafeCircuitSvg を通ったものだけを運ぶ
   svg: string
@@ -73,7 +68,7 @@ export const OFFLINE_SYNC_LIMIT = 5000
 
 // 1 回の同期で運ぶ回路図の総量 (docs/65-オフライン対応計画.md §8)。
 //
-// 本文が全件で数百 KB なのに対し、TikZ の SVG は 1 枚で数十 KB になる。
+// 本文が全件で数百 KB なのに対し、回路図の SVG は 1 枚で数十 KB になる。
 // 上限を置かないと、回路図の多いノートが増えた日から**同期そのものが重くなる**
 // — しかも増えるのは端末側の保存量だけでなく、VPS (RAM 2GB) が 1 応答のために
 // 積む文字列の量でもある。
@@ -151,6 +146,8 @@ export function parseOfflineItem(value: unknown): OfflineItem | null {
 }
 
 // 回路図 1 枚の検算。source か svg が欠けたら null (その 1 枚だけ落とす)。
+// 言語が欠けているか回路でないものも落とす — 旧記法 (circuitikz) の頃に
+// 端末へ写した図で、もう描かないフェンスのもの
 //
 // **中身の妥当性 (SVG として安全か) はここでは見ない**。検査の正本は
 // サーバ側の assertSafeCircuitSvg で、写すと二重管理になる。ここを通った
@@ -163,14 +160,12 @@ export function parseOfflineCircuit(value: unknown): OfflineCircuit | null {
     return null
   }
   const row = value as Record<string, unknown>
-  if (!isNonEmptyString(row.source) || !isNonEmptyString(row.svg)) {
+  if (!isNonEmptyString(row.source) || !isNonEmptyString(row.svg) || !isCircuitLang(row.lang)) {
     return null
   }
   return {
     source: row.source,
-    // 知らない綴りも circuitikz へ倒す。図は既に描けているので、
-    // 言語を読み損ねただけで持ち出しを捨てる理由がない
-    lang: isCircuitLang(row.lang) ? row.lang : CIRCUITIKZ_LANG,
+    lang: row.lang,
     svg: row.svg,
     ...(typeof row.hash === 'string' && CIRCUIT_HASH.test(row.hash) ? { hash: row.hash } : {}),
   }

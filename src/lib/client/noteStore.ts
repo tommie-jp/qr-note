@@ -133,7 +133,6 @@ export const neighborsCache = createResourceCache<NeighborsKey, Neighbors>({
 // ずれたとき (書き換えの直後) で、そのときは図の場所に断りを出す
 const MISSING_CIRCUIT: CircuitResult = {
   error: '回路図を読み込めませんでした。画面を開き直してください',
-  texLog: '',
 }
 
 export class PendingCircuits extends Map<string, CircuitResult | Promise<CircuitResult>> {
@@ -156,7 +155,6 @@ export class PendingCircuits extends Map<string, CircuitResult | Promise<Circuit
       (map) => map.get(key) ?? MISSING_CIRCUIT,
       (): CircuitResult => ({
         error: '回路図を読み込めませんでした (通信の失敗)',
-        texLog: '',
       }),
     )
     super.set(key, pending)

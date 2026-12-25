@@ -3,8 +3,7 @@
 // **画面が使うのと同じ描画コア**に通す。手元の版で読めない図は、ノートを開いても
 // 図にならないので、書き込む前に返してモデルに直させる。
 //
-// 検査するのは tommie-fence の 9 種類。circuitikz (TeX) と mermaid などは
-// 見ない (TeX を回すのは重く、今までも画面で直す物)
+// 検査するのは tommie-fence の 9 種類。mermaid などは見ない (画面で直す物)
 import { compileCircuit } from 'circuit-fence/core'
 import { LARGE_SVG_MESSAGE, LONG_LINE_MESSAGE, MAX_SVG_CHARS, tooLongLine } from '../../circuit/sourceLimits'
 import { errorText } from '../../errorMessage'

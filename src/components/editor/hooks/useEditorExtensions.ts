@@ -80,7 +80,7 @@ export function useEditorExtensions({
       // ```<言語> の補完 (basicSetup が autocompletion を既定で有効化済み)。
       // override せず language data 経由で登録し、組み込み補完と共存させる
       md.language.data.of({ autocomplete: fenceLanguageCompletion }),
-      // circuitikz / mermaid の打ち間違いに警告を出す (補完だけでは
+      // circuit / mermaid の打ち間違いに警告を出す (補完だけでは
       // 入れ替わり誤字が無反応で確定してしまうため)
       fenceLanguageLinter,
       // ```quiz の中身の書き方 (docs/58 §2)。間違いに気づく場所が

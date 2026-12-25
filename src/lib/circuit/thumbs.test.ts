@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { circuitHash } from './hash'
 
 // DB は差し替えて、足切り・突き合わせの分岐だけを見る。返すのは SVG の hash
-// (docs/124 §1)。描画 (renderCircuit) はこのモジュールから決して呼ばれない —
+// (docs/124 §1)。描画 (renderCircuitYaml) はこのモジュールから決して呼ばれない —
 // 一覧は「引くだけ」の約束 (docs/68-一覧回路図サムネ計画.md §2)
 const queryRaw = vi.fn()
 
@@ -16,12 +15,13 @@ vi.mock('../db', () => ({
 }))
 
 const { MAX_CIRCUIT_THUMB_BYTES, loadCircuitThumbs } = await import('./thumbs')
+const { circuitYamlHash } = await import('./yaml')
 
-const A = circuitHash('A')
-const B = circuitHash('B')
+const A = circuitYamlHash('A')
+const B = circuitYamlHash('B')
 const IMAGE = '0421547b-ee29-4613-a6d4-da0f41f94054.jpg'
 
-const fence = (source: string) => `\`\`\`circuitikz\n${source}\n\`\`\``
+const fence = (source: string) => `\`\`\`circuit\n${source}\n\`\`\``
 const makeItem = (itemId: string, memo: string) => ({ itemId, memo })
 const stored = (...hashes: string[]) => hashes.map((hash) => ({ hash, bytes: 3000 }))
 
@@ -104,7 +104,7 @@ describe('キャッシュとの突き合わせ', () => {
   test('9 個目以降のフェンスは引きにも行かない (描画側の上限と同じ 8 個)', async () => {
     // Arrange
     const sources = Array.from({ length: 9 }, (_, i) => `S${i}`)
-    queryRaw.mockResolvedValue(stored(...sources.map((s) => circuitHash(s))))
+    queryRaw.mockResolvedValue(stored(...sources.map((s) => circuitYamlHash(s))))
 
     // Act
     await loadCircuitThumbs([makeItem('1', sources.map(fence).join('\n\n'))], 'all')

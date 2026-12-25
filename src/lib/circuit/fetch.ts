@@ -3,14 +3,14 @@
 // 閲覧はページを描くサーバが済ませて props で渡すが、編集画面はクライアント
 // なのでその結果を持っていない。/api/circuits に投げて SVG を受け取る。
 //
-// **同じソースは 1 回しか投げない。** 描画は 1 秒強かかる LaTeX の実行で、
-// カーソルが出入りするたびに投げると待ち時間も負荷も積み上がる。結果は
+// **同じソースは 1 回しか投げない。** カーソルが出入りするたびに投げると、
+// 待ち時間も負荷も積み上がる。結果は
 // 中身をキーに覚え、進行中の約束も同じ表で共有する (同じ図が 2 つ並んでいても
 // 要求は 1 本)。
 
-import { CIRCUITIKZ_LANG, type CircuitLang, circuitKey } from '../markdown/fenceLanguages'
+import { type CircuitLang, circuitKey } from '../markdown/fenceLanguages'
 
-// 行番号つきの 1 件 (docs/91)。circuit フェンス (YAML) だけが持つ。
+// 行番号つきの 1 件 (docs/91)。
 // **読めなかった行 (errors) と、お知らせ (notices) の両方**に使う —
 // お知らせは図が描けたが思ったとおりには出ていないもの
 export interface CircuitFetchIssue {
@@ -27,14 +27,12 @@ export type CircuitFetchResult =
   | { error: string; notices?: readonly CircuitFetchIssue[] }
 
 // 鍵 → 結果 (または進行中の約束)。上限を超えたら古いものから捨てる。
-// **鍵に言語を混ぜる** — 同じ本文が 2 つの言語で書かれても別の図なので、
-// 本文だけを鍵にすると片方の図がもう片方の場所に出る
 const cache = new Map<string, Promise<CircuitFetchResult>>()
 const CACHE_MAX = 30
 
 export async function fetchCircuitSvg(
   source: string,
-  lang: CircuitLang = CIRCUITIKZ_LANG,
+  lang: CircuitLang,
 ): Promise<CircuitFetchResult> {
   const trimmed = source.trim()
   const key = circuitKey(lang, trimmed)

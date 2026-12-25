@@ -54,7 +54,7 @@ describe('loadNoteCircuits', () => {
     mocks.planCircuits.mockReturnValue(
       new Map<string, PendingCircuit>([
         ['a', { svg: '<svg/>' }],
-        ['b', Promise.resolve({ error: 'TeX', texLog: 'log' })],
+        ['b', Promise.resolve({ error: '描けません' })],
       ]),
     )
 
@@ -64,7 +64,7 @@ describe('loadNoteCircuits', () => {
     // Assert
     expect(circuits).toEqual([
       ['a', { svg: '<svg/>' }],
-      ['b', { error: 'TeX', texLog: 'log' }],
+      ['b', { error: '描けません' }],
     ])
   })
 })

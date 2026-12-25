@@ -87,7 +87,7 @@ function MenuRow({
       onClick={() => onSelect(item.action)}
       className={SLOT_MENU_ITEM_CLASS}
     >
-      {/* 記法は等幅で桁を揃える。文字数が違う (`#` と `circuitikz`) ので、
+      {/* 記法は等幅で桁を揃える。文字数が違う (`#` と `breadboard`) ので、
           幅を決めておかないとラベルの左端が行ごとにずれる */}
       <span
         aria-hidden

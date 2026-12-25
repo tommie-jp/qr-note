@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import { MarkdownView } from "./MarkdownView";
-import { CIRCUITIKZ_LANG, CIRCUIT_LANG, circuitKey } from "@/lib/markdown/fenceLanguages";
+import { CIRCUIT_LANG, circuitKey } from "@/lib/markdown/fenceLanguages";
 import { extractHealthSources } from "@/lib/health/healthFences";
 import { buildHealthSeries } from "@/lib/health/healthSeries";
 
@@ -31,12 +31,16 @@ test("単一改行を改行として表示する (breaks)", () => {
   expect(html).toContain("<br/>");
 });
 
-test("circuitikz フェンスは描画済み SVG に差し替える", () => {
-  const code = "\\draw (0,0) to[R=$R_1$] (2,0);";
+const CIRCUIT_CODE = "parts:\n  R1: resistor 1,1 3,1 10k";
+const CIRCUIT_FENCE = "```circuit\n" + CIRCUIT_CODE + "\n```";
+
+test("circuit フェンスは描画済み SVG に差し替える", () => {
   const html = renderToStaticMarkup(
     <MarkdownView
-      markdown={"```circuitikz\n" + code + "\n```"}
-      circuits={new Map([[circuitKey(CIRCUITIKZ_LANG, code), { svg: "<svg><path d='M0 0'/></svg>" }]])}
+      markdown={CIRCUIT_FENCE}
+      circuits={
+        new Map([[circuitKey(CIRCUIT_LANG, CIRCUIT_CODE), { svg: "<svg><path d='M0 0'/></svg>" }]])
+      }
     />,
   );
   expect(html).toContain("circuit-diagram");
@@ -44,30 +48,32 @@ test("circuitikz フェンスは描画済み SVG に差し替える", () => {
   expect(html).not.toContain("<code");
 });
 
-test("circuitikz の描画エラーは TeX ログとソースを添えて赤枠で出す", () => {
-  const code = "\\draw (0,0) to[NOPE] (2,0);";
+test("回路図の描画エラーは理由とソースを添えて赤枠で出す", () => {
   const html = renderToStaticMarkup(
     <MarkdownView
-      markdown={"```circuitikz\n" + code + "\n```"}
+      markdown={CIRCUIT_FENCE}
       circuits={
-        new Map([
-          [
-            circuitKey(CIRCUITIKZ_LANG, code),
-            { error: "回路図を描画できませんでした", texLog: "! Package pgfkeys Error" },
-          ],
-        ])
+        new Map([[circuitKey(CIRCUIT_LANG, CIRCUIT_CODE), { error: "2 行目: 読めません" }]])
       }
     />,
   );
-  expect(html).toContain("回路図を描画できませんでした");
-  expect(html).toContain("! Package pgfkeys Error");
-  expect(html).toContain("to[NOPE]");
+  expect(html).toContain("2 行目: 読めません");
+  expect(html).toContain("resistor 1,1 3,1 10k");
 });
 
 // circuits を渡さないページ (docs など) で図が消えたりせず、素直にコードで出る
-test("circuits を渡さなければ circuitikz はコードブロックのまま", () => {
+test("circuits を渡さなければ circuit はコードブロックのまま", () => {
+  const html = render(CIRCUIT_FENCE);
+  expect(html).toContain("<code");
+  expect(html).not.toContain("circuit-diagram");
+});
+
+// TeX で書く旧記法は描画をやめた (docs/91)。書いた中身は失わずコードで見せる
+test("旧記法の circuitikz は中身をコードブロックで出す", () => {
   const html = render("```circuitikz\n\\draw (0,0) to[R] (2,0);\n```");
   expect(html).toContain("<code");
+  expect(html).toContain("\\draw (0,0) to[R] (2,0);");
+  expect(html).toContain(COPY_LABEL);
   expect(html).not.toContain("circuit-diagram");
 });
 
@@ -487,11 +493,10 @@ test("mermaid の図にはコピーボタンを出さない", () => {
 });
 
 test("描画済みの回路図にはコピーボタンを出さない", () => {
-  const code = "\\draw (0,0) to[R] (2,0);";
   const html = renderToStaticMarkup(
     <MarkdownView
-      markdown={"```circuitikz\n" + code + "\n```"}
-      circuits={new Map([[circuitKey(CIRCUITIKZ_LANG, code), { svg: "<svg></svg>" }]])}
+      markdown={CIRCUIT_FENCE}
+      circuits={new Map([[circuitKey(CIRCUIT_LANG, CIRCUIT_CODE), { svg: "<svg></svg>" }]])}
     />,
   );
   expect(html).not.toContain(COPY_LABEL);
@@ -740,38 +745,6 @@ test("表の中の `||` は記法にしない (空セルのまま)", () => {
   const html = render("| a || b |\n| --- | --- | --- |\n| 1 | 2 | 3 |");
   expect(html).toContain("<table>");
   expect(html).not.toContain("▶");
-});
-
-// 回路フェンスは 2 つ (docs/91)。YAML 側も同じ仕組みで図に差し替わる
-test("circuit フェンス (YAML) も描画済み SVG に差し替える", () => {
-  const code = "parts:\n  R1: resistor 1,1 3,1 10k";
-  const html = renderToStaticMarkup(
-    <MarkdownView
-      markdown={"```circuit\n" + code + "\n```"}
-      circuits={
-        new Map([[circuitKey(CIRCUIT_LANG, code), { svg: "<svg><path d='M0 0'/></svg>" }]])
-      }
-    />,
-  );
-  expect(html).toContain("circuit-diagram");
-  expect(html).toContain("<path");
-  expect(html).not.toContain("<code");
-});
-
-// 鍵に言語が入っていないと、片方の図がもう片方の場所に出る
-test("同じ本文でも言語が違えば図を取り違えない", () => {
-  const code = "A";
-  const html = renderToStaticMarkup(
-    <MarkdownView
-      markdown={"```circuit\n" + code + "\n```"}
-      circuits={
-        // 用意してあるのは circuitikz の図だけ。YAML の場所には出さない
-        new Map([[circuitKey(CIRCUITIKZ_LANG, code), { svg: "<svg><path d='M0 0'/></svg>" }]])
-      }
-    />,
-  );
-  expect(html).not.toContain("circuit-diagram");
-  expect(html).toContain("<code");
 });
 
 // お知らせは図が描けたときにこそ要る (見えている絵と繋がりが違う、を伝える)

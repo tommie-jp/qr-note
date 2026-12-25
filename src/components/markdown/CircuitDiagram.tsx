@@ -14,12 +14,12 @@ interface CircuitDiagramProps {
   code: string;
 }
 
-// ```circuitikz フェンスの描画結果を表示する
+// 回路フェンスの描画結果を表示する
 // (docs/85-回路図表示待ち計画.md §3)。
 //
 // 描くのはサーバーの仕事のままだが、**描き上がるのを待ってから本文を出すのは
-// やめた。** TeX は 1 枚 1〜3 秒かかり、待つ作りだとノートまるごと — 見出しも
-// 問題文も — が白いまま止まる。ここは描画中の約束も受け取れるようにし、
+// やめた。** 待つ作りだとノートまるごと — 見出しも問題文も — が白いまま
+// 止まる。ここは描画中の約束も受け取れるようにし、
 // 待たせるのを図の場所 1 つに閉じ込める。
 //
 // use() のために "use client" が要る。オフラインの画面 (OfflineNote) は
@@ -64,17 +64,11 @@ function SettledCircuit({ result, code }: CircuitDiagramProps) {
   if ("error" in settled) {
     return (
       <div className="circuit-diagram rounded border border-red-300 bg-red-50 p-3">
-        {/* 理由は複数行になりうる (読めなかった行を TeX の理由の後ろに
-            並べる・YAML が壊れていて指摘が 2 件以上)。既定の折りたたみだと
+        {/* 理由は複数行になりうる (YAML が壊れていて指摘が 2 件以上など)。既定の折りたたみだと
             改行が空白に潰れて 1 行に繋がるので、改行はそのまま出す */}
         <p className="whitespace-pre-line text-red-700">
           回路図のエラー: {settled.error}
         </p>
-        {settled.texLog && (
-          <pre className="mt-2 overflow-x-auto text-sm text-red-900">
-            {settled.texLog}
-          </pre>
-        )}
         <pre className={ERROR_SOURCE_CLASS}>{code}</pre>
         <CircuitIssues notices={settled.notices} />
       </div>

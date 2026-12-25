@@ -7,18 +7,16 @@
 // 同じ図を検索のたびに運び直していた。
 //
 // **描画はしない。** circuit_svgs にキャッシュ済みの SVG を引くだけで、
-// 未描画の図は黙って飛ばす (ノートを開けば描かれて次から出る)。描画は 1 枚
-// 最大 10 秒かかるため、一覧の表示に混ぜられない — オフライン同期の口が
-// 描かないのと同じ理由 (syncItems.ts の loadOfflineCircuits)。
+// 未描画の図は黙って飛ばす (ノートを開けば描かれて次から出る)。描画は
+// サーバの手を塞ぐ同期の処理なので、何十件も並ぶ一覧の表示に混ぜない —
+// オフライン同期の口が描かないのと同じ理由 (syncItems.ts の loadOfflineCircuits)。
 //
 // このモジュールは prisma を引き込むサーバ専用。client component からは
 // 値を import しないこと。返り値の型 (CircuitThumbMap) は葉の
 // circuit/types.ts に置いてあり、表示側はそちらを import する
 import 'server-only'
 import { prisma } from '../db'
-import { circuitHash } from './hash'
 import { type CircuitThumbMap, MAX_CIRCUITS_PER_MEMO } from './types'
-import { CIRCUITIKZ_LANG, type CircuitFence } from './fences'
 import { circuitFencesOfMany } from './fenceStore'
 import { circuitYamlHash } from './yaml'
 import { hasRowThumb } from '../images/externalThumbs'
@@ -33,14 +31,6 @@ export const MAX_CIRCUIT_THUMB_BYTES = 32 * 1024
 
 // 一覧に必要な列だけに絞る (Item を丸ごと要求しない)。テストも軽くなる
 type ThumbSource = { itemId: string; memo: string }
-
-// フェンス 1 つの DB 主キー。**言語ごとに版の混ぜ方が違う** — YAML は
-// レンダラの版に circuit-fence の版も繋ぐ (docs/91 §2)。ここを取り違えると
-// 引きに行く鍵が描画側とずれ、サムネだけ永久に出ない
-const hashOfFence = (fence: CircuitFence): string =>
-  fence.lang === CIRCUITIKZ_LANG
-    ? circuitHash(fence.source)
-    : circuitYamlHash(fence.source)
 
 // ページ内アイテムの回路図サムネをまとめて引く。
 // 対象が無ければクエリ 0 回。DB エラー・検査 NG・未描画は全て
@@ -59,13 +49,12 @@ export async function loadCircuitThumbs(
   // 追加読み込みは 1〜N ページを描き直すので、控えが無いと同じノートを毎回解析し直す
   const fencesByItem = await circuitFencesOfMany(candidates.map((item) => item.memo))
   const wants = candidates.flatMap((item, index) => {
-    // 9 個目以降は描画側 (planCircuits) が描かないので引きにも行かない。
-    // **上限は 2 言語の合算**なので、切るのも 1 本に並べた後 (docs/91 §4)
+    // 9 個目以降は描画側 (planCircuits) が描かないので引きにも行かない
     const fences = fencesByItem[index].slice(0, MAX_CIRCUITS_PER_MEMO)
     if (fences.length === 0) {
       return []
     }
-    return [{ itemId: item.itemId, hashes: fences.map(hashOfFence) }]
+    return [{ itemId: item.itemId, hashes: fences.map((fence) => circuitYamlHash(fence.source)) }]
   })
   if (wants.length === 0) {
     return {}

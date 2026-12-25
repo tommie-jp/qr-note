@@ -1,6 +1,6 @@
 // ベンチのメモリの記録 (docs/127-リファクタリング前プロファイル計画.md §2)。
 //
-// process.memoryUsage() はこのプロセスだけ。TeX の描画は子プロセスなので、
+// process.memoryUsage() はこのプロセスだけで、子プロセス (git など) を含まない。
 // コンテナ全体は cgroup v2 の memory.current / memory.peak で見る (本番の
 // mem_limit 1600m までの余裕はこちらで読む)。手元の素の node では cgroup の
 // ファイルがホスト全体を指すか読めないので、その値は参考にしない。

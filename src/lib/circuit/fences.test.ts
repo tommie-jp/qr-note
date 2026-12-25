@@ -1,65 +1,41 @@
 import { describe, expect, test } from 'vitest'
-import { extractCircuitFences, extractCircuitSources } from './fences'
+import { extractCircuitFences } from './fences'
 
-describe('extractCircuitSources', () => {
-  test('extracts a circuitikz fence', () => {
-    const md = '前置き\n\n```circuitikz\n\\draw (0,0) to[R] (2,0);\n```\n'
-    expect(extractCircuitSources(md)).toEqual(['\\draw (0,0) to[R] (2,0);'])
+const sourcesOf = (md: string) => extractCircuitFences(md).map((fence) => fence.source)
+
+describe('extractCircuitFences', () => {
+  test('言語と中身を本文に出てくる順で返す', () => {
+    const md = '前置き\n\n```circuit\nA\n```\n\n```mermaid\nX\n```\n\n```circuit\nB\n```\n'
+    expect(extractCircuitFences(md)).toEqual([
+      { lang: 'circuit', source: 'A' },
+      { lang: 'circuit', source: 'B' },
+    ])
   })
 
-  test('ignores other languages', () => {
-    const md = '```mermaid\ngraph TD; A-->B;\n```\n\n```bash\nls\n```\n'
-    expect(extractCircuitSources(md)).toEqual([])
+  test('ほかの言語は取り出さない (旧記法の circuitikz も)', () => {
+    const md = '```mermaid\ngraph TD;\n```\n\n```bash\nls\n```\n\n```circuitikz\n\\draw;\n```\n'
+    expect(extractCircuitFences(md)).toEqual([])
   })
 
-  test('extracts multiple fences in order', () => {
-    const md = '```circuitikz\nA\n```\n\ntext\n\n```circuitikz\nB\n```\n'
-    expect(extractCircuitSources(md)).toEqual(['A', 'B'])
+  test('同じ中身は 1 つにまとめる', () => {
+    expect(sourcesOf('```circuit\nA\n```\n\n```circuit\nA\n```\n')).toEqual(['A'])
   })
 
-  test('deduplicates identical sources', () => {
-    const md = '```circuitikz\nA\n```\n\n```circuitikz\nA\n```\n'
-    expect(extractCircuitSources(md)).toEqual(['A'])
+  test('空のフェンスは捨てる', () => {
+    expect(sourcesOf('```circuit\n\n```\n\n```circuit\nA\n```\n')).toEqual(['A'])
   })
 
-  test('finds fences nested in lists and quotes', () => {
-    const md = '- 項目\n\n  ```circuitikz\n  A\n  ```\n'
-    expect(extractCircuitSources(md)).toEqual(['A'])
+  test('リストや引用の中のフェンスも見つける', () => {
+    expect(sourcesOf('- 項目\n\n  ```circuit\n  A\n  ```\n')).toEqual(['A'])
   })
 
   // インデントや言語指定の揺れは react-markdown と同じ解釈にしたいので
   // 正規表現ではなく remark でパースしている
-  test('ignores a circuitikz fence inside a larger code fence', () => {
-    const md = '````markdown\n```circuitikz\nA\n```\n````\n'
-    expect(extractCircuitSources(md)).toEqual([])
+  test('大きなコードフェンスの中の circuit は数えない', () => {
+    expect(sourcesOf('````markdown\n```circuit\nA\n```\n````\n')).toEqual([])
   })
 
-  test('returns an empty list for markdown without fences', () => {
-    expect(extractCircuitSources('ただのメモ #タグ')).toEqual([])
-  })
-})
-
-describe('extractCircuitFences', () => {
-  test('returns both circuit languages in document order', () => {
-    const md = '```circuit\nA\n```\n\n```mermaid\nX\n```\n\n```circuitikz\nB\n```\n'
-    expect(extractCircuitFences(md)).toEqual([
-      { lang: 'circuit', source: 'A' },
-      { lang: 'circuitikz', source: 'B' },
-    ])
-  })
-
-  test('keeps the same source in different languages apart', () => {
-    const md = '```circuitikz\nA\n```\n\n```circuit\nA\n```\n\n```circuit\nA\n```\n'
-    expect(extractCircuitFences(md)).toEqual([
-      { lang: 'circuitikz', source: 'A' },
-      { lang: 'circuit', source: 'A' },
-    ])
-  })
-
-  test('drops empty fences and filters by the given language', () => {
-    const md = '```circuit\n\n```\n\n```circuit\nA\n```\n\n```circuitikz\nB\n```\n'
-    expect(extractCircuitFences(md, 'circuit')).toEqual([
-      { lang: 'circuit', source: 'A' },
-    ])
+  test('フェンスの無い本文は空', () => {
+    expect(sourcesOf('ただのメモ #タグ')).toEqual([])
   })
 })

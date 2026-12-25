@@ -20,7 +20,7 @@ describe('planAddressMigration', () => {
     expect(planAddressMigration(memo)).toEqual({ kind: 'unchanged' })
   })
 
-  test('leaves circuitikz and plain text alone', () => {
+  test('leaves other fences and plain text alone', () => {
     const memo = '```circuitikz\n\\draw (0,0) to[R] (2,0);\n```\n\nresistor a1 a3\n'
 
     expect(planAddressMigration(memo)).toEqual({ kind: 'unchanged' })

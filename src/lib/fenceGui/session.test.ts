@@ -12,7 +12,7 @@ import { createFenceGuiSession } from './session'
 const CASES = [
   { lang: 'breadboard', body: 'board: half\nparts:\n  R1: resistor a5 a10 330', to: 'a7', value: '330', next: '1k' },
   { lang: 'perfboard', body: 'board: 16x8\nparts:\n  R1: resistor c3 c7 330', to: 'c4', value: '330', next: '1k' },
-  // 回路図 (docs/100)。掴むのは清書ではなく、つながりだけの簡略図 (TeX は要らない)
+  // 回路図 (docs/100)。掴むのは清書ではなく、つながりだけの簡略図
   { lang: 'circuit', body: 'parts:\n  R1: resistor 1,1 2,1 10k', to: '1,2', value: '10k', next: '4k7' },
 ] as const
 

@@ -159,7 +159,7 @@ describe('差分', () => {
     cursor,
     items: [item('a', '2026-10-28T00:00:00.000Z')],
     truncated: false,
-    circuits: [{ source: 'R', lang: 'circuitikz', svg: '<svg/>', hash: H1 }],
+    circuits: [{ source: 'R', lang: 'circuit', svg: '<svg/>', hash: H1 }],
     circuitsOmitted: 0,
     etag: '"v-1"',
   }

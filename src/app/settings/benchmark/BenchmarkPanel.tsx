@@ -147,7 +147,7 @@ function ServerTable({ server }: { server: ServerBenchResult }) {
           </ul>
           <p className="text-xs text-gray-500">
             本計測の後に同じ処理を 4 周回した RSS です。周回のたびに伸び続けるならリークを疑います。cgroup はコンテナ全体
-            (TeX の子プロセスを含む) の値です。
+            (子プロセスを含む) の値です。
           </p>
         </div>
       )}

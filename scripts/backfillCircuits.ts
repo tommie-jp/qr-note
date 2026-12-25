@@ -1,4 +1,4 @@
-// 既存の全ノートの ```circuitikz フェンスを描画して circuit_svgs を埋める。
+// 既存の全ノートの回路フェンス (circuit) を描画して circuit_svgs を埋める。
 //
 // 一覧の回路図サムネ (src/lib/circuit/thumbs.ts) は「キャッシュを引くだけ」で
 // 描画しないため、一度も開かれていないノートの図はこれを流すまでサムネに
@@ -12,30 +12,13 @@
 //   (本番/デモへは ./doBackfill.sh circuits 経由。リモートにはソースが無い)
 import 'dotenv/config'
 import { prisma } from '@/lib/db'
-import { getOrRenderCircuit } from '@/lib/circuit/cache'
-import { circuitHash } from '@/lib/circuit/hash'
 import { MAX_CIRCUITS_PER_MEMO } from '@/lib/circuit/types'
-import {
-  CIRCUITIKZ_LANG,
-  type CircuitFence,
-  extractCircuitFences,
-  hasNoCircuitFence,
-} from '@/lib/circuit/fences'
+import { type CircuitFence, extractCircuitFences, hasNoCircuitFence } from '@/lib/circuit/fences'
 import { circuitYamlHash, renderCircuitYaml } from '@/lib/circuit/yaml'
 
-// フェンス 1 つの DB 主キー。**言語ごとに版の混ぜ方が違う** (docs/91 §2)
-const hashOfFence = (fence: CircuitFence): string =>
-  fence.lang === CIRCUITIKZ_LANG
-    ? circuitHash(fence.source)
-    : circuitYamlHash(fence.source)
-
-// 1 図を描く。YAML 側は投げない造り (結果に畳んで返す) なので、
+// 1 図を描く。描画は投げない造り (結果に畳んで返す) なので、
 // **ここで投げ直す** — 下の catch が数えている「失敗」に載せるため
 async function renderOne(fence: CircuitFence): Promise<void> {
-  if (fence.lang === CIRCUITIKZ_LANG) {
-    await getOrRenderCircuit(fence.source)
-    return
-  }
   const result = await renderCircuitYaml(fence.source)
   if ('error' in result) {
     throw new Error(result.error)
@@ -53,7 +36,6 @@ async function main(): Promise<void> {
 
   // 同じ図が複数ノートにあっても 1 回で済むよう hash で束ねる。
   // 9 個目以降のフェンスは表示側 (renderCircuits) が描かないので対象外
-  // **上限は 2 言語の合算**なので、切るのも 1 本に並べた後 (docs/91 §4)
   const sources = new Map<string, CircuitFence>()
   for (const item of items) {
     if (hasNoCircuitFence(item.memo)) {
@@ -61,12 +43,12 @@ async function main(): Promise<void> {
     }
     const fences = extractCircuitFences(item.memo).slice(0, MAX_CIRCUITS_PER_MEMO)
     for (const fence of fences) {
-      sources.set(hashOfFence(fence), fence)
+      sources.set(circuitYamlHash(fence.source), fence)
     }
   }
   console.log(`全 ${items.length} ノート中、回路図は ${sources.size} 図`)
 
-  // 描画済みを除外 (描画は 1 図 1 秒強。引くだけで済む物に使う時間はない)
+  // 描画済みを除外 (描き直しても同じ物になるだけ)
   const cached = await prisma.circuitSvg.findMany({
     where: { hash: { in: [...sources.keys()] } },
     select: { hash: true },
@@ -86,8 +68,8 @@ async function main(): Promise<void> {
       made += 1
       console.log(`  描画: ${head}`)
     } catch (e) {
-      // TeX の文法エラー等は何度流しても同じ失敗をするだけ。ノートを開けば
-      // エラーと TeX ログが本人に見える (CircuitDiagram) ので、ここは数えて進む
+      // 書き間違いは何度流しても同じ失敗をするだけ。ノートを開けば
+      // エラーが本人に見える (CircuitDiagram) ので、ここは数えて進む
       failed += 1
       console.error(`  失敗: ${head} — ${e instanceof Error ? e.message : e}`)
     }

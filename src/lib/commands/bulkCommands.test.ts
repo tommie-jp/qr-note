@@ -265,7 +265,7 @@ describe('setOfflinePins', () => {
 
   test('描画に失敗しても残りの印は止めない', async () => {
     vi.mocked(getItem).mockImplementation(async (itemId) => item(itemId, '回路'))
-    vi.mocked(renderCircuits).mockRejectedValue(new Error('TeX error'))
+    vi.mocked(renderCircuits).mockRejectedValue(new Error('描けません'))
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     await setOfflinePins([ID1, ID2], true)

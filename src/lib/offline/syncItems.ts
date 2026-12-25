@@ -12,13 +12,9 @@
 
 import 'server-only'
 import { prisma } from '@/lib/db'
-import {
-  CIRCUITIKZ_LANG,
-  type CircuitFence,
-  circuitKey,
-} from '@/lib/circuit/fences'
+import { type CircuitFence, circuitKey } from '@/lib/circuit/fences'
 import { circuitYamlHash } from '@/lib/circuit/yaml'
-import { assertSafeCircuitSvg, circuitHash } from '@/lib/circuit/hash'
+import { assertSafeCircuitSvg } from '@/lib/circuit/hash'
 import {
   OFFLINE_CIRCUIT_BUDGET,
   OFFLINE_SYNC_LIMIT,
@@ -153,15 +149,8 @@ async function loadOfflineCircuits(
   // DB の主キーは sha256 なので、引く前にフェンス → hash を作っておく
   // (1 本ずつ 2 回計算しないため。数百件で効く差ではないが、対応表が
   // 1 つあるほうが「どちらの向きで引いたか」を追わずに読める)
-  // **言語ごとに版の混ぜ方が違う** (docs/91 §2)。取り違えると描画側と
-  // 鍵がずれ、描いてある図をオフラインへ持ち出せない
   const hashOf = new Map(
-    fences.map((fence) => [
-      circuitKey(fence.lang, fence.source),
-      fence.lang === CIRCUITIKZ_LANG
-        ? circuitHash(fence.source)
-        : circuitYamlHash(fence.source),
-    ]),
+    fences.map((fence) => [circuitKey(fence.lang, fence.source), circuitYamlHash(fence.source)]),
   )
   // 落ちても本文の同期は続ける。図が出ないだけで、ノートは読める
   const svgAt = performance.now()

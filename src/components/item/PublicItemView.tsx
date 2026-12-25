@@ -30,7 +30,7 @@ interface PublicItemViewProps {
 // /print も同じ公開判定を通してあるので、押せば実際に開く。
 export async function PublicItemView({ itemId, item }: PublicItemViewProps) {
   const memo = item.memo;
-  // ```circuitikz の描画は始めるだけで待たない (ItemView と同じ理由。
+  // 回路図の描画は始めるだけで待たない (ItemView と同じ理由。
   // docs/85-回路図表示待ち計画.md §3)
   const circuits = planCircuits(memo);
 

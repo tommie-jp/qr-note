@@ -59,8 +59,8 @@ import "katex/dist/katex.min.css";
 
 interface MarkdownViewProps {
   markdown: string;
-  // ```circuitikz の描画結果 (planCircuits / renderCircuits の戻り値)。
-  // TeX の描画は非同期なのにこのコンポーネントは同期に描くため、
+  // 回路フェンスの描画結果 (planCircuits / renderCircuits の戻り値)。
+  // 描画は非同期なのにこのコンポーネントは同期に描くため、
   // ページ側で始めた描画をここへ渡す。渡さなければ回路図フェンスは
   // ただのコードブロックとして表示される。
   //
@@ -185,7 +185,7 @@ interface RenderDataHolder {
   current: RenderData;
 }
 
-// フェンスコードの中身 (pre > code) が mermaid / circuitikz なら図に、
+// フェンスコードの中身 (pre > code) が mermaid / circuit なら図に、
 // quiz なら問題カードに差し替え、それ以外はコピーボタン付きのコードブロックに
 // する (docs/54 §1、docs/58-CBT問題集計画.md §1)
 function preOrDiagram(holder: RenderDataHolder) {
@@ -205,7 +205,7 @@ function preOrDiagram(holder: RenderDataHolder) {
     }
 
     // 実体配線図も mermaid と同じくブラウザで描く (docs/97)。渡すものが無いのは
-    // **図が本文だけで決まる**ため — TeX も DB の控えも要らないので、
+    // **図が本文だけで決まる**ため — DB の控えも要らないので、
     // 公開ビューでもオフラインでも同じように出る
     if (isBoardLang(fence.lang)) {
       return (
@@ -224,11 +224,8 @@ function preOrDiagram(holder: RenderDataHolder) {
     }
 
     // 描画済みの結果が無いフェンス (circuits を渡していないページ) は
-    // コードブロックのまま表示する。
-    //
-    // 回路フェンスは 2 つ (素の TeX / YAML)。**引く鍵に言語を混ぜる** —
-    // 同じ本文が両方で書かれても別の図なので、本文だけで引くと
-    // 片方の図がもう片方の場所に出る (docs/91)
+    // コードブロックのまま表示する。TeX で書く旧記法 (circuitikz) は描画を
+    // やめた (docs/91) ので、ここを通らずいつもコードブロックになる
     if (isCircuitLang(fence.lang)) {
       const circuit = circuits.get(circuitKey(fence.lang, fence.code));
       if (circuit) {

@@ -6,7 +6,7 @@ import nextConfig from "../next.config";
 // outputFileTracingIncludes のキーは picomatch のルート glob で、どのルートにも
 // 当たらなくても**黙って何も同梱しない** (ビルドもエラーにならない)。
 // docs/107 でルートを [itemNo] → [itemId] に改名したとき、回路図の描画
-// スクリプトのキーだけ旧名のまま残っていた。ルートの改名に追随しているかを
+// スクリプト (今は無い) のキーだけ旧名のまま残っていた。ルートの改名に追随しているかを
 // ここで見る。キーのエスケープ (`\\[`) を外して src/app の下に在るかを調べる
 const APP_DIR = path.join(process.cwd(), "src", "app");
 

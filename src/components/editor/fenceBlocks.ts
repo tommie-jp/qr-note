@@ -7,7 +7,7 @@
 //
 // **描き方はフェンスの種類で違う。**
 //   - mermaid … mermaid.render() がブラウザで SVG 文字列を返すので直接呼ぶ
-//   - circuitikz・circuit (YAML) … 描くのはサーバ (node-tikzjax)。閲覧はページを描くサーバが
+//   - circuit (回路図) … 描くのはサーバ。閲覧はページを描くサーバが
 //     先に済ませて props で渡すが、編集画面はその結果を持っていないので
 //     /api/circuits に投げて受け取る (lib/circuit/fetch.ts)
 //   - breadboard / perfboard と計器の 6 つ (vna・scope・spectrum・graph・logic・
@@ -121,7 +121,7 @@ class FenceWidget extends WidgetType {
     return box;
   }
 
-  // 種類ごとに描き分ける。mermaid はブラウザで、circuitikz はサーバに頼む
+  // 種類ごとに描き分ける。mermaid はブラウザで、回路図はサーバに頼む
   private get cacheKey(): string {
     return `${this.kind}:${this.code}`;
   }

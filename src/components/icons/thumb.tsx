@@ -33,7 +33,7 @@ export function VideoThumbIcon() {
   );
 }
 
-// 図・カードのフェンス (mermaid / circuitikz / quiz) の代役に描く図柄
+// 図・カードのフェンス (mermaid / circuit / quiz) の代役に描く図柄
 // (箱 2 つをつなぐ線)。NotePreviewThumb の FencePlaceholder が囲む
 export function DiagramIcon() {
   return (
