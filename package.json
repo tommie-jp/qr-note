@@ -73,7 +73,7 @@
     "micromark-extension-directive": "^4.0.0",
     "micromark-extension-gfm-footnote": "^2.1.0",
     "next": "^16.4.6",
-    "onnxruntime-node": "1.30.0",
+    "onnxruntime-node": "1.31.1",
     "onnxruntime-web": "^1.31.1",
     "pdfjs-dist": "^6.4.299",
     "perfboard-fence": "file:vendor/perfboard-fence-0.88.0.tgz",
