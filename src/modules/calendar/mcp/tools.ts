@@ -27,6 +27,7 @@ import {
   eventTitleOf,
   moveEventDate,
   newEventMemo,
+  setEventCancelled,
   setEventDone,
   setEventPriority,
   setEventTime,
@@ -34,9 +35,11 @@ import {
 } from '../event/eventMemo'
 import { EVENT_TAG, eventOnlyQuery } from '../event/eventScope'
 import { addDays, jstDate, jstParts } from '../event/eventTime'
+import { isClosed } from '../event/monthLayout'
 import {
   eventPriority,
   PRIORITY_VALUES,
+  isEventCancelled,
   isEventDone,
   parseEvent,
   type EventFields,
@@ -138,6 +141,7 @@ function listedEvent(event: EventDto, origin: string): Record<string, unknown> {
       startDate: start.date,
       endDate: last < start.date ? start.date : last,
       done: event.done === true,
+      cancelled: event.cancelled === true,
       priority: event.priority ?? 'normal',
       url: noteUrl(origin, event.itemId),
     }
@@ -152,6 +156,7 @@ function listedEvent(event: EventDto, origin: string): Record<string, unknown> {
     endDate: end.date,
     endTime: end.time,
     done: event.done === true,
+    cancelled: event.cancelled === true,
     priority: event.priority ?? 'normal',
     url: noteUrl(origin, event.itemId),
   }
@@ -192,6 +197,7 @@ function memoView(itemId: string, memo: string, origin: string): Record<string, 
     // 終わりを書いていない予定は、始まりから 1 時間とみなされる
     end: fields?.end ?? null,
     done: isEventDone(props),
+    cancelled: isEventCancelled(props),
     priority: eventPriority(props),
     url: noteUrl(origin, itemId),
   }
@@ -224,7 +230,7 @@ const listEvents: McpTool<CalendarToolContext> = {
         type: 'string',
         description: 'QR ノートの検索式で絞る (例: "#仕事"、"歯医者")。省くと全部の予定',
       },
-      include_done: { type: 'boolean', description: '済みの予定も含めるか。省くと true' },
+      include_done: { type: 'boolean', description: '済みとキャンセルした予定も含めるか。省くと true' },
     },
     required: ['from'],
     additionalProperties: false,
@@ -243,7 +249,7 @@ const listEvents: McpTool<CalendarToolContext> = {
       jstDate(addDays(to, 1)),
     )
     const events = payload.events
-      .filter((e) => includeDone || e.done !== true)
+      .filter((e) => includeDone || !isClosed(e))
       .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
       .map((e) => listedEvent(e, ctx.origin))
     return {
@@ -342,6 +348,7 @@ interface EventChanges {
   allDay?: boolean
   priority?: EventPriority
   done?: boolean
+  cancelled?: boolean
 }
 
 function hasChanges(changes: EventChanges): boolean {
@@ -395,6 +402,9 @@ export function applyChanges(memo: string, fields: EventFields, changes: EventCh
   if (changes.done !== undefined) {
     next = setEventDone(next, changes.done ? today : null)
   }
+  if (changes.cancelled !== undefined) {
+    next = setEventCancelled(next, changes.cancelled ? today : null)
+  }
   return next
 }
 
@@ -412,6 +422,10 @@ function readChanges(args: Record<string, unknown>): EventChanges {
     allDay: optionalBoolean(args, 'all_day'),
     priority: optionalPriority(args),
     done: optionalBoolean(args, 'done'),
+    cancelled: optionalBoolean(args, 'cancelled'),
+  }
+  if (changes.done === true && changes.cancelled === true) {
+    throw new ToolError('done と cancelled は、どちらか片方だけを true にしてください')
   }
   if (changes.allDay === true && (changes.start !== undefined || changes.end !== undefined)) {
     throw new ToolError('all_day を true にするときは start と end を渡さないでください')
@@ -432,7 +446,7 @@ const updateEvent: McpTool<CalendarToolContext> = {
   name: 'update_event',
   title: '予定を変える',
   description:
-    '予定 1 件の題名・日付・時刻・優先度・済みを変える。渡した項目だけを変え、本文のほかの行は残す。' +
+    '予定 1 件の題名・日付・時刻・優先度・済み・キャンセルを変える。渡した項目だけを変え、本文のほかの行は残す。' +
     'start だけ変えると長さを保って end もずらす。all_day=true で終日にする。日時は日本時間。',
   inputSchema: {
     type: 'object',
@@ -445,6 +459,7 @@ const updateEvent: McpTool<CalendarToolContext> = {
       all_day: { type: 'boolean', description: 'true で終日の予定にする (時刻を外す)' },
       priority: { type: 'string', enum: [...PRIORITY_VALUES], description: '高い順に highest・high・normal・low・lowest' },
       done: { type: 'boolean', description: 'true で済みにする (今日の日付で印を付ける)。false で戻す' },
+      cancelled: { type: 'boolean', description: 'true で予定をキャンセルにする (消さずに印を付ける)。false で取り消す' },
     },
     required: ['itemId'],
     additionalProperties: false,
@@ -457,7 +472,7 @@ const updateEvent: McpTool<CalendarToolContext> = {
     openWorldHint: false,
   },
   async run(args, ctx) {
-    rejectUnknownKeys(args, ['itemId', 'title', 'date', 'start', 'end', 'all_day', 'priority', 'done'])
+    rejectUnknownKeys(args, ['itemId', 'title', 'date', 'start', 'end', 'all_day', 'priority', 'done', 'cancelled'])
     const itemId = requiredItemId(args)
     const changes = readChanges(args)
     const today = jstParts(ctx.now()).date
@@ -550,7 +565,7 @@ const findFreeTime: McpTool<CalendarToolContext> = {
       jstDate(from),
       jstDate(addDays(to, 1)),
     )
-    const active = payload.events.filter((e) => e.done !== true)
+    const active = payload.events.filter((e) => !isClosed(e))
     const busy = active
       .filter((e) => !e.allDay)
       .map((e) => ({ start: new Date(e.start), end: new Date(e.end) }))

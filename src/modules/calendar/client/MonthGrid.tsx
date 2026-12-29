@@ -3,7 +3,7 @@
 import type { CalendarPrefs } from "../event/calendarPrefs";
 import { dayProgress, type DayProgress } from "../event/dayProgress";
 import { holidayName } from "../event/holidays";
-import type { DayEvent } from "../event/monthLayout";
+import { isClosed, type DayEvent } from "../event/monthLayout";
 import { SIDE_PADDING_PX } from "@/lib/prefs/paneSidePadding";
 import { DATE_SIZE_CLASS, EVENT_SIZE_CLASS } from "./dateSize";
 import { useCalendarPrefs } from "./prefsStore";
@@ -115,13 +115,13 @@ function CellEvents({ events, prefs }: { events: readonly DayEvent[]; prefs: Cal
           <span
             key={event.itemId}
             style={color.style}
-            // 色は優先度 (高い 赤・標準 橙・低い 緑)。済みは灰に取り消し線
+            // 色は優先度 (高い 赤・標準 橙・低い 緑)。済みとキャンセルは灰に取り消し線
             // (日の中では最後に並ぶ。eventsByDay)
             data-priority={event.priority ?? "normal"}
             // はみ出した題名は「…」を付けずに切る (docs/126 §1-22。狭いマスでは
             // … が 1 文字ぶんを食い、読める字が減る)
             className={`shrink-0 overflow-hidden rounded-sm px-0.5 leading-5 whitespace-nowrap ${EVENT_SIZE_CLASS[prefs.eventSize]} ${color.className} ${
-              event.done ? "line-through" : ""
+              isClosed(event) ? "line-through" : ""
             }`}
           >
             {event.title || "(無題)"}

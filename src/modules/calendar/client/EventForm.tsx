@@ -9,10 +9,10 @@ import { noteCache } from "@/lib/client/noteStore";
 import { formatBase } from "@/lib/editor/saveBase";
 import { parseStoredProps } from "@/lib/markdown/props";
 import { extractTags } from "@/lib/markdown/tags/tags";
-import { applyEvent, eventTitleOf, newEventMemo, newEventTags, type EventInput } from "../event/eventMemo";
+import { applyEvent, eventTitleOf, newEventMemo, newEventTags, setEventCancelled, type EventInput } from "../event/eventMemo";
 import { applyEventTags, lockedTags } from "../event/eventTags";
 import { jstToday } from "../event/monthLayout";
-import { eventPriority, normalizeDate, normalizeTime, parseEvent } from "../event/parseEvent";
+import { eventPriority, isEventCancelled, normalizeDate, normalizeTime, parseEvent } from "../event/parseEvent";
 import { invalidateCalendar } from "./calendarStore";
 import { EventContentButton, EventContentPanel, useEventContent } from "./EventContent";
 import { DateFields, FormStatus, TagFields, TimeFields, TitleField, type Draft, type Status } from "./EventFormFields";
@@ -95,15 +95,15 @@ function useEventDraft(props: EventFormProps) {
   return { draft, status, setStatus, update };
 }
 
-// 保存・読み直し・ゴミ箱へ
+// 保存・キャンセル・読み直し・ゴミ箱へ
 function formActions(
   { itemId, item, query, fullscreen, onDone }: EventFormProps,
   draft: Draft,
   setStatus: (status: Status) => void,
 ) {
   const isNew = item === null;
-  const save = async (event: React.FormEvent) => {
-    event.preventDefault();
+  // edit は入力を当てた本文に、さらに書き足す物 (キャンセルの印)
+  const submit = async (edit: (memo: string) => string) => {
     const input = toInput(draft);
     if (typeof input === "string") {
       setStatus({ kind: "error", message: input });
@@ -111,7 +111,7 @@ function formActions(
     }
     setStatus({ kind: "saving" });
     const body = item === null ? newEventMemo(input, query) : applyEvent(item.memo, input);
-    const memo = applyEventTags(body, draft.tags);
+    const memo = edit(applyEventTags(body, draft.tags));
     const result = await putMemo(itemId, memo, formatBase(item?.updatedAt ?? null));
     if (result.kind !== "saved") {
       // 入力は消さない (打ち直しにさせない)
@@ -144,7 +144,38 @@ function formActions(
     invalidateCalendar();
     onDone?.();
   };
-  return { save, reload, trash };
+  return { submit, reload, trash };
+}
+
+// 追加済みの予定の操作 (キャンセル・ゴミ箱へ)。「キャンセル」だけだと入力をやめる釦に
+// 読めるので「予定を」まで書く (docs/126 §1-49)
+function ExistingEventActions({
+  item,
+  busy,
+  onCancel,
+  onTrash,
+}: {
+  item: Item;
+  busy: boolean;
+  onCancel: (cancelled: boolean) => void;
+  onTrash: () => void;
+}) {
+  const cancelled = isEventCancelled(parseStoredProps(item.props));
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => onCancel(!cancelled)}
+        className="min-h-10 rounded border border-red-600 px-3 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
+      >
+        {cancelled ? "キャンセルを取り消す" : "予定をキャンセル"}
+      </button>
+      <button type="button" onClick={onTrash} className="min-h-10 rounded px-3 text-sm text-red-700 hover:bg-red-50">
+        ゴミ箱へ
+      </button>
+    </div>
+  );
 }
 
 // 「予定」タブの中身 (docs/126 §1-4・§1-5)。本文をテキストで直させず、
@@ -156,8 +187,17 @@ export default function EventForm(props: EventFormProps) {
   const { prefs } = useCalendarPrefs();
   const id = useId();
   const isNew = item === null;
-  const { save, reload, trash } = formActions(props, draft, setStatus);
+  const { submit, reload, trash } = formActions(props, draft, setStatus);
+  const save = (event: React.FormEvent) => {
+    event.preventDefault();
+    void submit((memo) => memo);
+  };
+  // 打ちかけの入力も一緒に保存する (浮かせたフォームは閉じるので、捨てると気づけない)
+  const setCancelled = (cancelled: boolean) =>
+    void submit((memo) => setEventCancelled(memo, cancelled ? jstToday() : null));
   const content = useEventContent(props.itemId, item);
+  // 内容を付けている間は、同じ本文を同時に保存しない
+  const busy = status.kind === "saving" || content.state.kind === "saving";
 
   return (
     <div className="space-y-2">
@@ -172,20 +212,21 @@ export default function EventForm(props: EventFormProps) {
         <div className="flex items-center gap-2">
           <button
             type="submit"
-            // 内容を付けている間は、同じ本文を同時に保存しない
-            disabled={status.kind === "saving" || content.state.kind === "saving"}
+            disabled={busy}
             className="min-h-10 rounded bg-blue-600 px-4 font-medium text-white active:bg-blue-700 disabled:opacity-50"
           >
             {isNew ? "追加" : "保存"}
           </button>
           <EventContentButton content={content} saving={status.kind === "saving"} />
-          <span className="flex-1" />
-          {!isNew && item.deletedAt === null && (
-            <button type="button" onClick={() => void trash()} className="min-h-10 rounded px-3 text-sm text-red-700 hover:bg-red-50">
-              ゴミ箱へ
-            </button>
-          )}
         </div>
+        {!isNew && item.deletedAt === null && (
+          <ExistingEventActions
+            item={item}
+            busy={busy}
+            onCancel={setCancelled}
+            onTrash={() => void trash()}
+          />
+        )}
         {isNew && <p className="text-xs text-gray-500">「追加」を押すとノートが作られます。暗号化した内容は、追加した後に書けます。</p>}
       </form>
       {/* 欄と入力欄はフォームの外に置く。中の操作で予定の保存が走らないようにする (docs/140 §3) */}

@@ -64,6 +64,8 @@ export interface DayEvent {
   allDay: boolean
   // 済み (本文の done=)。古い応答には無い
   done?: boolean
+  // キャンセルした (本文の cancelled=)。済みとは同時に付かない。古い応答には無い
+  cancelled?: boolean
   // 優先度 (本文の priority=)。古い応答には無い (標準と見る)
   priority?: EventPriority
   // 日の中の並べ替えの番号 (本文の order=)。無い・古い応答は null / undefined
@@ -72,13 +74,18 @@ export interface DayEvent {
   tags?: readonly string[]
 }
 
-// 日の中の並び。済みは最後 (済ませた物より残っている物を先に見せる)。
+// もう残っていない予定か (済みかキャンセル)。並び・色・残りの数は、この 2 つを同じに扱う
+export function isClosed(event: Pick<DayEvent, 'done' | 'cancelled'>): boolean {
+  return event.done === true || event.cancelled === true
+}
+
+// 日の中の並び。済みとキャンセルは最後 (済ませた物より残っている物を先に見せる)。
 // 次に並べ替えた予定 (order=) を番号順に先へ。持たない予定はその後に、終日を先に、
 // その後は開始時刻順。同じなら番号順 (UUID v7 なので作った順)。
 // **題名では並べない** — 日の一覧で題名を直すたびに行が動いてしまう (§1-13)
 export function compareDayEvents(a: DayEvent, b: DayEvent): number {
   return (
-    Number(a.done === true) - Number(b.done === true) ||
+    Number(isClosed(a)) - Number(isClosed(b)) ||
     compareOrder(a.order ?? null, b.order ?? null) ||
     Number(b.allDay) - Number(a.allDay) ||
     Date.parse(a.start) - Date.parse(b.start) ||

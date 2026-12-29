@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { useKeyboardInset } from "@/lib/client/keyboardInset";
-import { eventEndLabel, eventTimeLabel, type DayEvent } from "../event/monthLayout";
+import { eventEndLabel, eventTimeLabel, isClosed, type DayEvent } from "../event/monthLayout";
 import { TitleText } from "./TitleText";
 
 // 日の一覧 (DayEventList) の 1 行を組む小さな部品。DayEventList から分けた (docs/128 §3-3)
@@ -22,7 +22,7 @@ export function TimeLabel({ event }: { event: DayEvent }) {
   );
 }
 
-// 済みの予定は題名に取り消し線を引く (マス目と同じ)。
+// 済みとキャンセルの予定は題名に取り消し線を引く (マス目と同じ)。
 // 題名の文字 (data-event-title) を押すとインライン編集 (DayEventList)。文字の幅だけを
 // 的にし、行の残り (余白) は器の動き (フォーム・ノートを開く) に残す。
 // 題名の中の URL は押すとブラウザで開く (TitleText。§1-37)。
@@ -31,7 +31,7 @@ export function DayRowContent({ event }: { event: DayEvent }) {
   return (
     // 長い題名は省略せず折り返す (英数字の長い連なりも途中で折る)。複数行の時は上下に 2px 空ける
     <span className="min-w-0 flex-1 py-0.5 wrap-anywhere">
-      <span data-event-title="" className={`cursor-text ${event.done ? "line-through" : ""}`}>
+      <span data-event-title="" className={`cursor-text ${isClosed(event) ? "line-through" : ""}`}>
         <TitleText title={event.title || "(無題)"} />
       </span>
     </span>
@@ -142,26 +142,36 @@ export function DragHandle({
   );
 }
 
+// 済みの釦の見た目。キャンセルは済み (緑の丸に ✓) と形も色も変え、赤い四角に ✕ にする (docs/126 §1-49)
+function markOf(event: DayEvent): { action: string; mark: string; className: string } {
+  if (event.cancelled === true) {
+    return { action: "のキャンセルを取り消す", mark: "✕", className: "rounded-xs border-red-600 bg-red-600 text-white" };
+  }
+  if (event.done === true) {
+    return { action: "を未済に戻す", mark: "✓", className: "rounded-full border-emerald-600 bg-emerald-600 text-white" };
+  }
+  return { action: "を済みにする", mark: "✓", className: "rounded-full border-gray-400 bg-white text-transparent" };
+}
+
 // 済みの釦。丸の中に ✓。押した側の値はすぐ見せ、保存は裏で行う (DayEventList)。
-// 未済の丸は灰の縁に白の中身 — 地の色 (設定で白にもできる) に溶けないように
+// 未済の丸は灰の縁に白の中身 — 地の色 (設定で白にもできる) に溶けないように。
+// キャンセルした予定では、押すとキャンセルを取り消す
 export function DoneButton({ event, onToggle }: { event: DayEvent; onToggle: () => void }) {
-  const done = event.done === true;
+  const { action, mark, className } = markOf(event);
   return (
     <button
       type="button"
-      aria-pressed={done}
-      aria-label={`${event.title || "(無題)"} を${done ? "未済に戻す" : "済みにする"}`}
-      title={done ? "未済に戻す" : "済みにする"}
+      aria-pressed={isClosed(event)}
+      aria-label={`${event.title || "(無題)"} ${action}`}
+      title={action.replace(/^[をの]/, "")}
       onClick={onToggle}
       className="flex w-6 shrink-0 items-center justify-center self-stretch"
     >
       <span
         aria-hidden="true"
-        className={`flex size-4 items-center justify-center rounded-full border-2 text-[0.625rem] leading-none font-bold ${
-          done ? "border-emerald-600 bg-emerald-600 text-white" : "border-gray-400 bg-white text-transparent"
-        }`}
+        className={`flex size-4 items-center justify-center border-2 text-[0.625rem] leading-none font-bold ${className}`}
       >
-        ✓
+        {mark}
       </span>
     </button>
   );

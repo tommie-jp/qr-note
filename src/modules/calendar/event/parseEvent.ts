@@ -84,8 +84,14 @@ export function parseEvent(props: readonly PropEntry[]): EventFields | null {
 
 // 済みの予定か (`done=2026-11-08`。値は済ませた日)。値の形は問わない —
 // 手で `done=yes` と書いても済みに見せる (予定として出なくなるより気づける)
+// キャンセルの印もあればキャンセルと見る (1 つの予定の状態は 1 つ)
 export function isEventDone(props: readonly PropEntry[]): boolean {
-  return (valueOf(props, 'done') ?? '') !== ''
+  return (valueOf(props, 'done') ?? '') !== '' && !isEventCancelled(props)
+}
+
+// キャンセルした予定か (`cancelled=2026-11-08`。値はキャンセルした日。docs/126 §1-49)
+export function isEventCancelled(props: readonly PropEntry[]): boolean {
+  return (valueOf(props, 'cancelled') ?? '') !== ''
 }
 
 // 予定の優先度 (`priority=highest` … `priority=lowest`。docs/126 §1-11・§1-43)。

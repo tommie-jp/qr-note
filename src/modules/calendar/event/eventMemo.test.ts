@@ -6,6 +6,7 @@ import {
   moveEventDate,
   newEventMemo,
   requiredTags,
+  setEventCancelled,
   setEventDone,
   setEventOrder,
   setEventPriority,
@@ -139,6 +140,36 @@ describe('setEventDone', () => {
     expect(applyEvent(memo, { title: '歯医者', date: '2026-11-06', start: null, end: null })).toBe(
       '# 歯医者\ndate=2026-11-06 done=2026-11-08\n',
     )
+  })
+})
+
+describe('setEventCancelled', () => {
+  test('予定の行の末尾に cancelled= を足す。他の行・トークンは触らない', () => {
+    const memo = '# 歯医者\n\n#予定\ndate=2026-11-05 start=10:00 place=駅前\n\n本文\n'
+    expect(setEventCancelled(memo, '2026-11-04')).toBe(
+      '# 歯医者\n\n#予定\ndate=2026-11-05 start=10:00 place=駅前 cancelled=2026-11-04\n\n本文\n',
+    )
+  })
+
+  test('取り消すと cancelled= だけを抜く', () => {
+    expect(setEventCancelled('date=2026-11-05 cancelled=2026-11-04 start=10:00\n', null)).toBe('date=2026-11-05 start=10:00\n')
+  })
+
+  test('済みとキャンセルは同時に付かない (後から付けたほうが残る)', () => {
+    expect(setEventCancelled('date=2026-11-05 done=2026-11-05\n', '2026-11-06')).toBe('date=2026-11-05 cancelled=2026-11-06\n')
+    expect(setEventDone('date=2026-11-05 cancelled=2026-11-04\n', '2026-11-06')).toBe('date=2026-11-05 done=2026-11-06\n')
+  })
+
+  test('未済に戻す操作は、もう片方の印に触らない', () => {
+    expect(setEventDone('date=2026-11-05 cancelled=2026-11-04\n', null)).toBe('date=2026-11-05 cancelled=2026-11-04\n')
+  })
+
+  test('applyEvent は cancelled= を残し、コピーは外す', () => {
+    const memo = '# 歯医者\ndate=2026-11-05 cancelled=2026-11-04\n'
+    expect(applyEvent(memo, { title: '歯医者', date: '2026-11-06', start: null, end: null })).toBe(
+      '# 歯医者\ndate=2026-11-06 cancelled=2026-11-04\n',
+    )
+    expect(copiedEventMemo(memo, '2026-11-10')).toBe('# 歯医者\ndate=2026-11-10\n')
   })
 })
 

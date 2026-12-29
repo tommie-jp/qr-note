@@ -37,6 +37,13 @@ describe('compareDayEventsBy (日の一覧の並び、docs/126 §1-44)', () => {
     expect(ids([...events].sort(compareDayEventsBy(PRIORITY)))).toEqual(['top', 'high1', 'high2', 'norm', 'low1', 'bottom'])
   })
 
+  test('キャンセルした予定も済みと同じく最後 (手動・優先度順とも)', () => {
+    const events = [ev('off', 'highest', { cancelled: true, order: 1 }), ev('low', 'low', { order: 2 })]
+    expect(ids([...events].sort(compareDayEventsBy(MANUAL)))).toEqual(['low', 'off'])
+    expect(ids([...events].sort(compareDayEventsBy(PRIORITY)))).toEqual(['low', 'off'])
+    expect(sortGroupOf(PRIORITY, events[0])).toBe(sortGroupOf(PRIORITY, ev('done', 'low', { done: true })))
+  })
+
   test('優先度順でも済みは最後 (済みの中は優先度で分けない)', () => {
     const events = [ev('doneTop', 'highest', { done: true, order: 1 }), ev('low', 'low', { order: 2 }), ev('doneLow', 'low', { done: true, order: 3 })]
     expect(ids([...events].sort(compareDayEventsBy(PRIORITY)))).toEqual(['low', 'doneTop', 'doneLow'])

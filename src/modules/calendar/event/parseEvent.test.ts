@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { extractProps } from '@/lib/markdown/props'
-import { eventOrder, eventPriority, isEventDone, parseEvent } from './parseEvent'
+import { eventOrder, eventPriority, isEventCancelled, isEventDone, parseEvent } from './parseEvent'
 
 const parse = (line: string) => parseEvent(extractProps(`# t\n\n${line}\n`))
 
@@ -63,6 +63,21 @@ describe('isEventDone', () => {
 
   test('done= が無ければ未済', () => {
     expect(isEventDone(props('date=2026-11-05 start=10:00'))).toBe(false)
+  })
+})
+
+describe('isEventCancelled', () => {
+  const props = (line: string) => extractProps(`# t\n\n${line}\n`)
+
+  test('cancelled= に値があればキャンセル', () => {
+    expect(isEventCancelled(props('date=2026-11-05 cancelled=2026-11-04'))).toBe(true)
+    expect(isEventCancelled(props('date=2026-11-05'))).toBe(false)
+  })
+
+  test('手で両方書いてあれば、済みではなくキャンセルと見る', () => {
+    const both = props('date=2026-11-05 done=2026-11-05 cancelled=2026-11-04')
+    expect(isEventCancelled(both)).toBe(true)
+    expect(isEventDone(both)).toBe(false)
   })
 })
 

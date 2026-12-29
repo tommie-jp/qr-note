@@ -249,6 +249,45 @@ test.describe('予定カレンダー', () => {
     expect(((await after.json()) as { data: { item: { memo: string } } }).data.item.memo).not.toContain('done=')
   })
 
+  test('フォームの「予定をキャンセル」で赤い四角の ✕ になり、打ちかけの入力も残る。四角を押すと戻る', async ({ page }) => {
+    const memoOf = async () => {
+      const res = await page.request.get(`/api/items/${NOTE.id}`)
+      return ((await res.json()) as { data: { item: { memo: string } } }).data.item.memo
+    }
+    await openCalendar(page)
+    await dayCell(page, DAY).click()
+    const pane = dayPane(page)
+    const progress = dayCell(page, DAY).locator('[data-day-progress]')
+    const dialog = page.getByRole('dialog', { name: '予定を直す' })
+
+    await eventRow(pane).click()
+    await dialog.getByLabel('終了').fill('14:45')
+    await dialog.getByRole('button', { name: '予定をキャンセル' }).click()
+    await expect(dialog).toHaveCount(0)
+
+    const restore = pane.getByRole('button', { name: new RegExp(`${NOTE.key}.* のキャンセルを取り消す`) })
+    await expect(restore).toHaveText('✕')
+    await expect(eventRow(pane).locator('.line-through')).toBeVisible()
+    await expect(progress).toHaveAttribute('data-day-progress', 'done')
+    expect(await memoOf()).toMatch(/date=2026-11-05 start=13:00 end=14:45 cancelled=\d{4}-\d{2}-\d{2}/)
+
+    // 行の四角で取り消す
+    await restore.click()
+    await expect(pane.getByRole('button', { name: new RegExp(`${NOTE.key}.* を済みにする`) })).toBeVisible()
+    await expect(progress).toHaveText('残1')
+    expect(await memoOf()).not.toContain('cancelled=')
+
+    // フォームからも取り消せる
+    await eventRow(pane).click()
+    await dialog.getByLabel('終了').fill('14:30')
+    await dialog.getByRole('button', { name: '予定をキャンセル' }).click()
+    await expect(restore).toBeVisible()
+    await eventRow(pane).click()
+    await dialog.getByRole('button', { name: 'キャンセルを取り消す' }).click()
+    await expect(restore).toHaveCount(0)
+    expect(await memoOf()).toContain('date=2026-11-05 start=13:00 end=14:30\n')
+  })
+
   test('月のマス目の高さは予定の数で変わらない', async ({ page }) => {
     await openCalendar(page)
     // 予定のある日 (DAY) と無い日は同じ高さ

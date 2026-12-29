@@ -5,7 +5,7 @@ import { eventSpan, jstParts } from "../event/eventTime";
 import { compareDayEventsBy, type DayOrder } from "../event/daySort";
 import type { DayEvent } from "../event/monthLayout";
 import type { TimeRange } from "../event/timeOptions";
-import { saveEventDate, saveEventDone, saveEventOrder, saveEventTime, saveEventTitle, trashEvent } from "./eventDone";
+import { restoreCancelledEvent, saveEventDate, saveEventDone, saveEventOrder, saveEventTime, saveEventTitle, trashEvent } from "./eventDone";
 
 // 日の一覧 (DayEventList) で直した値を、保存の応答より先に見せる控え。
 // DayEventList から分けた (docs/128 §3-3)
@@ -17,7 +17,7 @@ function withRange(event: DayEvent, range: TimeRange | null): Pick<DayEvent, "st
   return { start: span.start.toISOString(), end: span.end.toISOString(), allDay: span.allDay };
 }
 
-type EventFields = Partial<Pick<DayEvent, "done" | "title" | "start" | "end" | "allDay" | "order">>;
+type EventFields = Partial<Pick<DayEvent, "done" | "cancelled" | "title" | "start" | "end" | "allDay" | "order">>;
 // movedTo … 別の日へ移した・removed … ゴミ箱へ移した
 // (どちらも月の予定を取り直すまで、この日の一覧から隠す)
 type Override = EventFields & { movedTo?: string; removed?: boolean };
@@ -45,6 +45,16 @@ function applyOverrides(events: readonly DayEvent[], overrides: ReadonlyMap<stri
       return override === undefined ? event : { ...event, ...override };
     })
     .sort(compareDayEventsBy(order));
+}
+
+// 行の印を押したときの上書きと保存。未済 ⇄ 済み。キャンセルした予定は、キャンセルを
+// 取り消して未済に戻す (docs/126 §1-49)
+function toggled(event: DayEvent): [Override, Promise<string | null>] {
+  if (event.cancelled === true) {
+    return [{ cancelled: false }, restoreCancelledEvent(event.itemId)];
+  }
+  const done = event.done !== true;
+  return [{ done }, saveEventDone(event.itemId, done)];
 }
 
 // 押した「済み」・直した題名を、サーバの応答 (月の予定の取り直し) が追いつくまで
@@ -82,7 +92,7 @@ export function useEventOverrides(events: readonly DayEvent[], order: DayOrder) 
     });
   };
 
-  const toggle = (event: DayEvent, done: boolean) => apply(event.itemId, { done }, saveEventDone(event.itemId, done));
+  const toggle = (event: DayEvent) => apply(event.itemId, ...toggled(event));
   const rename = (event: DayEvent, title: string) => apply(event.itemId, { title }, saveEventTitle(event.itemId, title));
   // 並べ替えた順 (番号の並び) に order=1, 2, … を振る。変わった予定だけ保存する
   const reorder = (ids: readonly string[]) => {

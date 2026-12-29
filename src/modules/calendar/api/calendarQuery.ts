@@ -10,7 +10,7 @@ import { parseStoredProps } from '@/lib/markdown/props'
 import { EVENT_TAG } from '../event/eventScope'
 import { jstDate } from '../event/eventTime'
 import { monthGridRange } from '../event/monthLayout'
-import { eventOrder, eventPriority, isEventDone, parseEvent } from '../event/parseEvent'
+import { eventOrder, eventPriority, isEventCancelled, isEventDone, parseEvent } from '../event/parseEvent'
 import type { CalendarPayload, EventDto } from './calendarDto'
 
 interface EventRow {
@@ -64,6 +64,7 @@ export async function loadEventsBetween(query: string, from: Date, to: Date): Pr
       // 終日かは本文 (props) から読む。列の時刻からは 0 時始まりの予定と区別できない
       allDay: parseEvent(props)?.start === null,
       done: isEventDone(props),
+      cancelled: isEventCancelled(props),
       priority: eventPriority(props),
       order: eventOrder(props),
       tags: row.tags.filter((tag) => tag !== EVENT_TAG),

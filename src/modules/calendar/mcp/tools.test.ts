@@ -4,7 +4,7 @@ import { extractTags } from '@/lib/markdown/tags/tags'
 import { ToolError } from '@/lib/mcp/types'
 import type { EventDto } from '../api/calendarDto'
 import { eventSpan, jstDate } from '../event/eventTime'
-import { eventPriority, isEventDone, parseEvent } from '../event/parseEvent'
+import { eventPriority, isEventCancelled, isEventDone, parseEvent } from '../event/parseEvent'
 import { CALENDAR_TOOLS, type CalendarRepo, type CalendarToolContext, type EventNote } from './tools'
 
 const ORIGIN = 'https://qr.tommie.jp'
@@ -43,6 +43,7 @@ class FakeRepo implements CalendarRepo {
           end: span.end.toISOString(),
           allDay: span.allDay,
           done: isEventDone(props),
+          cancelled: isEventCancelled(props),
           priority: eventPriority(props),
           order: null,
         })
@@ -138,6 +139,7 @@ describe('list_events', () => {
         endDate: '2026-12-15',
         endTime: '11:00',
         done: false,
+        cancelled: false,
         priority: 'normal',
         url: `${ORIGIN}/item/${ID_A}`,
       },
@@ -148,6 +150,7 @@ describe('list_events', () => {
         startDate: '2026-12-16',
         endDate: '2026-12-16',
         done: false,
+        cancelled: false,
         priority: 'normal',
         url: `${ORIGIN}/item/${ID_B}`,
       },
@@ -388,5 +391,31 @@ describe('予定のツールからは、参照と伏せ字を書けない', () =
   test('update_event の題名', async () => {
     repo.put(ID_A, '# 歯医者\n\n#予定\ndate=2026-12-15\n')
     await expect(tool('update_event')({ itemId: ID_A, title: REF })).rejects.toThrow(/シークレット/)
+  })
+})
+
+describe('予定のキャンセル', () => {
+  test('update_event の cancelled で印を付け外しする', async () => {
+    const result = await tool('update_event')({ itemId: ID_A, cancelled: true })
+    expect(result).toMatchObject({ cancelled: true, done: false })
+    expect(repo.notes.get(ID_A)?.memo).toContain('date=2026-12-15 start=10:00 end=11:00 cancelled=2026-12-14\n')
+
+    await tool('update_event')({ itemId: ID_A, cancelled: false })
+    expect(repo.notes.get(ID_A)?.memo).toContain('date=2026-12-15 start=10:00 end=11:00\n')
+  })
+
+  test('済みとキャンセルを同時に付けるのは断る', async () => {
+    await expect(tool('update_event')({ itemId: ID_A, done: true, cancelled: true })).rejects.toThrow(/どちらか/)
+  })
+
+  test('キャンセルした予定は include_done=false の一覧から外れ、空き時間も塞がない', async () => {
+    const range = { from: '2026-12-15', day_start: '10:00', day_end: '11:00' }
+    expect(await tool('find_free_time')(range)).toMatchObject({ slots: [] })
+
+    await tool('update_event')({ itemId: ID_A, cancelled: true })
+
+    expect(await tool('list_events')({ from: '2026-12-15', include_done: false })).toMatchObject({ events: [] })
+    const { slots } = (await tool('find_free_time')(range)) as { slots: unknown[] }
+    expect(slots).toHaveLength(1)
   })
 })

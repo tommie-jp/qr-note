@@ -18,6 +18,11 @@ describe('dayProgress (日付の右の ✓ / 残n、docs/126 §1-21・§1-43)', 
     expect(dayProgress([ev(true), ev(true)], TODAY, TODAY)).toEqual({ kind: 'done' })
   })
 
+  test('キャンセルした予定は残りに数えない', () => {
+    expect(dayProgress([{ cancelled: true }, ev(false)], TODAY, TODAY)).toEqual({ kind: 'left', count: 1 })
+    expect(dayProgress([{ cancelled: true }, ev(true)], TODAY, TODAY)).toEqual({ kind: 'done' })
+  })
+
   test('済みでない予定があれば、その数を残す (done 無しの古い応答は未済)', () => {
     expect(dayProgress([ev(true), ev(false), ev()], TODAY, TODAY)).toEqual({ kind: 'left', count: 2 })
   })

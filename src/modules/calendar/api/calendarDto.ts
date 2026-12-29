@@ -20,6 +20,7 @@ export function isEventDto(value: unknown): value is EventDto {
   }
   const v = value as Record<string, unknown>
   return isString(v.itemId) && v.itemId !== '' && isString(v.title) && isIso(v.start) && isIso(v.end) && typeof v.allDay === 'boolean' && (v.done === undefined || typeof v.done === 'boolean') &&
+    (v.cancelled === undefined || typeof v.cancelled === 'boolean') &&
     (v.priority === undefined || isEventPriority(v.priority)) &&
     (v.order === undefined || v.order === null || typeof v.order === 'number') &&
     (v.tags === undefined || (Array.isArray(v.tags) && v.tags.every(isString)))

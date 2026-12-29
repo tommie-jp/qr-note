@@ -82,7 +82,7 @@ function makeRowActions({
   startDrag: EventRowActions["startDrag"];
   rename: (event: DayEvent, title: string) => void;
   reorder: (ids: readonly string[]) => void;
-  toggle: (event: DayEvent, done: boolean) => void;
+  toggle: (event: DayEvent) => void;
 }): EventRowActions {
   return {
     openTime: (event, anchor) => setTiming({ itemId: event.itemId, anchor }),
@@ -110,7 +110,7 @@ function makeRowActions({
         reorder(moveId(ids, event.itemId, to));
       }
     },
-    toggleDone: (event) => toggle(event, event.done !== true),
+    toggleDone: toggle,
   };
 }
 

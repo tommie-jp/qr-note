@@ -6,6 +6,7 @@
 //   - 日時 … `date=` を持つプロパティ行の date / start / end のトークン。
 //            同じ行の他のキー (until・done を含む)、タグ、本文、添付は触らない
 //   - 済み … 同じ行の done= のトークン (setEventDone)
+//   - キャンセル … 同じ行の cancelled= のトークン (setEventCancelled)
 //   - 優先度 … 同じ行の priority= のトークン (入力が優先度を持つときだけ)
 // 行を組み直さないことが、本文を正本と言い続ける条件
 import { parsePropToken } from '@/lib/markdown/props'
@@ -37,6 +38,7 @@ function managedKeys(input: EventInput): readonly string[] {
 const HEADING = /^#(?:\s+(.*))?$/
 const FENCE = /^\s*(`{3,}|~{3,})/
 const DONE_KEY = 'done'
+const CANCELLED_KEY = 'cancelled'
 
 function cleanTitle(title: string): string {
   return title.replace(/[\r\n]+/g, ' ').trim()
@@ -217,15 +219,27 @@ export function setEventTitle(memo: string, title: string): string {
 // 予定を済みにする (done=済ませた日) / 戻す (doneDate が null)。予定の行の
 // done= だけを差し替える。予定の行が無ければ本文をそのまま返す
 export function setEventDone(memo: string, doneDate: string | null): string {
+  return setEventMark(memo, DONE_KEY, doneDate)
+}
+
+// 予定をキャンセルする (cancelled=キャンセルした日) / 取り消す (cancelledDate が null)。docs/126 §1-49
+export function setEventCancelled(memo: string, cancelledDate: string | null): string {
+  return setEventMark(memo, CANCELLED_KEY, cancelledDate)
+}
+
+// 済みとキャンセルは同時に付けない。印を付けるときは、もう片方の印を外す。
+// 印を外すだけのときは、もう片方に触らない
+function setEventMark(memo: string, markKey: typeof DONE_KEY | typeof CANCELLED_KEY, date: string | null): string {
   const newline = memo.includes('\r\n') ? '\r\n' : '\n'
   const lines = memo.split(/\r?\n/)
   const eventLine = findEventLine(lines)
   if (eventLine < 0) {
     return memo
   }
-  const tokens = (eventLineTokens(lines[eventLine]) ?? []).filter((t) => parsePropToken(t)?.key !== DONE_KEY)
-  if (doneDate !== null) {
-    tokens.push(`${DONE_KEY}=${doneDate}`)
+  const dropped = date === null ? [markKey] : [DONE_KEY, CANCELLED_KEY]
+  const tokens = (eventLineTokens(lines[eventLine]) ?? []).filter((t) => !dropped.includes(parsePropToken(t)?.key ?? ''))
+  if (date !== null) {
+    tokens.push(`${markKey}=${date}`)
   }
   lines[eventLine] = tokens.join(' ')
   return lines.join(newline)
@@ -257,7 +271,7 @@ export function setEventPriority(memo: string, priority: EventPriority): string 
 
 // 予定をペーストする本文 (日の一覧の ︙ の「予定をペースト」。docs/126 §1-40)。
 // コピー元の本文を丸写しし、日付を貼る日へ移し (until= も同じ日数ずらす)、
-// done= (未済で始める) と order= (その日の末尾に並ぶ) を外す。暗号化した内容の参照も
+// done= と cancelled= (未済で始める) と order= (その日の末尾に並ぶ) を外す。暗号化した内容の参照も
 // 外す (同じ断片を共有すると、片方の直しがもう片方にも出る。docs/140 §4-4)
 export function copiedEventMemo(memo: string, date: string): string {
   const moved = moveEventDate(removeSecrets(memo), date)
@@ -270,7 +284,7 @@ export function copiedEventMemo(memo: string, date: string): string {
   lines[eventLine] = (eventLineTokens(lines[eventLine]) ?? [])
     .filter((t) => {
       const key = parsePropToken(t)?.key
-      return key !== DONE_KEY && key !== 'order'
+      return key !== DONE_KEY && key !== CANCELLED_KEY && key !== 'order'
     })
     .join(' ')
   return lines.join(newline)

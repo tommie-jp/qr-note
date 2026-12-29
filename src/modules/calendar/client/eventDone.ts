@@ -10,7 +10,7 @@ import { noteWritten } from "@/lib/client/invalidate";
 import { noteCache } from "@/lib/client/noteStore";
 import { formatBase } from "@/lib/editor/saveBase";
 import { newItemId } from "@/lib/items/itemId";
-import { copiedEventMemo, moveEventDate, setEventDone, setEventOrder, setEventTime, setEventTitle } from "../event/eventMemo";
+import { copiedEventMemo, moveEventDate, setEventCancelled, setEventDone, setEventOrder, setEventTime, setEventTitle } from "../event/eventMemo";
 import { jstToday } from "../event/monthLayout";
 import { invalidateCalendar } from "./calendarStore";
 import { putMemo } from "./saveMemo";
@@ -18,6 +18,11 @@ import { putMemo } from "./saveMemo";
 // 失敗したら利用者に見せる文を返す。保存できたら null
 export function saveEventDone(itemId: string, done: boolean): Promise<string | null> {
   return saveEventEdit(itemId, (memo) => setEventDone(memo, done ? jstToday() : null));
+}
+
+// 日の一覧の赤い四角を押してキャンセルを取り消す (docs/126 §1-49)。付けるのは予定のフォーム
+export function restoreCancelledEvent(itemId: string): Promise<string | null> {
+  return saveEventEdit(itemId, (memo) => setEventCancelled(memo, null));
 }
 
 export function saveEventTitle(itemId: string, title: string): Promise<string | null> {
